@@ -276,9 +276,11 @@ def _session_label(label: str) -> str:
 def _translator_backup_sources(plugin_path: str) -> List[Tuple[str, str]]:
     """
     Sauvegardes de l'éditeur de traductions : (libellé, dossier) de chaque
-    `<temp>/3_Translator/<session>/backups*` contenant au moins un .bak, la plus récente d'abord.
+    `<temp>/3_Translator/<session>/backups*` contenant au moins un .bak (sous-dossiers compris),
+    la plus récente d'abord.
     """
     from core.paths import find_session_dirs
+    from tools.toolbox.restore_backup import count_backup_files
 
     sources: List[Tuple[str, str]] = []
     for session in find_session_dirs(get_i18n_kit_path(plugin_path), "Translator"):
@@ -293,7 +295,8 @@ def _translator_backup_sources(plugin_path: str) -> List[Tuple[str, str]]:
             path = os.path.join(session, leaf)
             if not match or not os.path.isdir(path):
                 continue
-            if not any(name.endswith(".bak") for name in os.listdir(path)):
+            # .bak cherchés aussi dans les sous-dossiers (copie de sûreté de ui/Dialog.lua…)
+            if not count_backup_files(path):
                 continue
             number = int(match.group(1)) if match.group(1) else 1
             suffix = "" if match.group(1) is None else " ({})".format(number)

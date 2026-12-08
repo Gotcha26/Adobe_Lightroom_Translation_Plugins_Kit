@@ -157,6 +157,30 @@ def test_prepare_then_undo_returns_to_an_unprepared_plugin(plugin_dir, isolated_
     assert os.path.isfile(os.path.join(safety, job.summary["installed"][0] + ".bak"))
 
 
+def test_safety_copy_of_a_subfolder_file_is_a_restore_source(plugin_dir, isolated_config, monkeypatch):
+    from core import paths
+
+    # Source : une sauvegarde Translator qui ne contient que ui/Dialog.lua (sous-dossier)
+    session = os.path.join(paths.get_i18n_kit_path(plugin_dir), "3_Translator", "20261208_120000")
+    monkeypatch.setattr(paths, "get_translator_backup_dir", lambda p: os.path.join(session, "backups"))
+    target = os.path.join(plugin_dir, "ui", "Dialog.lua")
+    original = _read(target)
+    source = paths.fresh_backup_dir(plugin_dir)
+    paths.backup_once(target, plugin_dir, source)
+    with open(target, "ab") as f:
+        f.write(b"\n-- modified\n")
+    modified = _read(target)
+    job = _run(jobs.JobManager(), "restore", plugin_dir, {"backup_dir": source})
+    assert job.status == "done", job.error
+    assert _read(target) == original
+    safety = job.summary["safety_backup_dir"]
+    assert os.listdir(safety) == ["ui"]  # aucun .bak à la racine de la copie de sûreté
+    assert _read(os.path.join(safety, "ui", "Dialog.lua.bak")) == modified
+    listed = [os.path.normcase(s["path"]) for s in actions.list_backup_sources(plugin_dir)]
+    assert os.path.normcase(safety) in listed
+    assert actions.analyze("restore", plugin_dir, {"backup_dir": safety})["allowed"]
+
+
 @pytest.mark.parametrize("bad", [["../x.txt"], ["Info.lua"], "TranslatedStrings_en.txt", [3]])
 def test_restore_refuses_invalid_remove_installed(plugin_dir, isolated_config, bad):
     p = _unprepared(plugin_dir)

@@ -6494,8 +6494,12 @@ msgid "{var0}  pour compléter les traductions.{var1}"
 msgstr "{var0}  to complete the translations.{var1}"
 
 #: LocalizationToolKit.py
-msgid "Action en cours, attente de la fin…"
-msgstr "Action running, waiting for it to finish…"
+msgid "Action en cours, attente de la fin… (Ctrl+C à nouveau pour forcer l'arrêt)"
+msgstr "Action running, waiting for it to finish… (press Ctrl+C again to force the stop)"
+
+#: LocalizationToolKit.py
+msgid "Arrêt forcé"
+msgstr "Forced stop"
 
 #: gui/translations.py
 #, python-brace-format

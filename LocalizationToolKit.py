@@ -671,22 +671,28 @@ class ToolLauncher:
 
         console = console or sys.stdout
         announced = False
-        while True:
-            try:
-                with server.jobs.exclusive():
-                    server.shutdown()
-                return
-            except Busy:
-                job = server.jobs.current()
-                if job is None:
-                    # Opération courte (analyse, enregistrement) : on retente aussitôt après
-                    time.sleep(0.05)
-                    continue
-                if not announced:
-                    print(_("Action en cours, attente de la fin…"), file=console, flush=True)
-                    announced = True
-                # Attente par tranches : reste interruptible sous Windows
-                server.jobs.wait(job.id, 0.5)
+        try:
+            while True:
+                try:
+                    with server.jobs.exclusive():
+                        server.shutdown()
+                    return
+                except Busy:
+                    job = server.jobs.current()
+                    if job is None:
+                        # Opération courte (analyse, enregistrement) : on retente aussitôt après
+                        time.sleep(0.05)
+                        continue
+                    if not announced:
+                        print(_("Action en cours, attente de la fin… (Ctrl+C à nouveau pour forcer l'arrêt)"),
+                              file=console, flush=True)
+                        announced = True
+                    # Attente par tranches : reste interruptible sous Windows
+                    server.jobs.wait(job.id, 0.5)
+        except KeyboardInterrupt:
+            # Second Ctrl+C : arrêt immédiat du serveur, sans attendre l'action
+            print(_("Arrêt forcé"), file=console, flush=True)
+            server.shutdown()
 
     def run_autosync(self, assume_yes: bool = False) -> bool:
         """Lance la commande AUTOSYNC du Translator.

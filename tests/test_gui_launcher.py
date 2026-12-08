@@ -29,7 +29,30 @@ def test_stop_gui_waits_for_the_running_job(toolkit_root, isolated_config, capsy
     L.ToolLauncher._stop_gui(gui, console)
     assert job.status == "done"
     assert gui._closed  # serveur arrêté une fois le job terminé
-    assert "Action en cours, attente de la fin…" in capsys.readouterr().out
+    assert "Action en cours, attente de la fin… (Ctrl+C à nouveau pour forcer l'arrêt)" in capsys.readouterr().out
+
+
+def test_second_ctrl_c_forces_the_stop(toolkit_root, isolated_config, capsys, monkeypatch):
+    import LocalizationToolKit as L
+    from gui.server import GuiServer
+
+    gui = GuiServer(toolkit_root, 0, False)
+    gui.start()
+    console = sys.stdout
+    release = threading.Event()
+    job = gui.jobs.start("test", lambda ctx: release.wait(30) and None)
+
+    def interrupted(job_id, timeout):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(gui.jobs, "wait", interrupted)
+    try:
+        L.ToolLauncher._stop_gui(gui, console)  # ne lève pas : arrêt forcé
+        assert gui._closed
+        assert "Arrêt forcé" in capsys.readouterr().out
+    finally:
+        release.set()
+        job.thread.join(5)
 
 
 def test_menu_reloads_config_after_gui(isolated_config, monkeypatch, plugin_dir):

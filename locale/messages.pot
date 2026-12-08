@@ -6145,7 +6145,11 @@ msgid "{var0}  pour compléter les traductions.{var1}"
 msgstr ""
 
 #: LocalizationToolKit.py
-msgid "Action en cours, attente de la fin…"
+msgid "Action en cours, attente de la fin… (Ctrl+C à nouveau pour forcer l'arrêt)"
+msgstr ""
+
+#: LocalizationToolKit.py
+msgid "Arrêt forcé"
 msgstr ""
 
 #: gui/translations.py
