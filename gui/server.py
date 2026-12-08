@@ -292,7 +292,9 @@ class GuiServer:
         """Bloque jusqu'à `shutdown()` (démarre le serveur au besoin)."""
         if self._thread is None:
             self.start()
-        self._thread.join()
+        # join() sans délai n'est pas interruptible par Ctrl+C sous Windows (bpo-29971)
+        while self._thread.is_alive():
+            self._thread.join(0.5)
 
     def shutdown(self) -> None:
         """Arrête le serveur et libère le port (idempotent)."""

@@ -139,3 +139,18 @@ def test_handler_exception_is_generic_500(server):
 def test_body_too_large_is_413(server):
     big = {"path": "x" * (1024 * 1024 + 10)}
     assert _call(server, "POST", "/api/plugin", big)[0] == 413
+
+
+def test_serve_forever_returns_after_shutdown(toolkit_root, isolated_config):
+    import threading
+
+    from gui.server import GuiServer
+
+    gui = GuiServer(toolkit_root, 0, False)
+    gui.start()
+    done = threading.Thread(target=gui.serve_forever, daemon=True)
+    done.start()
+    gui.shutdown()
+    gui.shutdown()  # idempotent
+    done.join(3)
+    assert not done.is_alive()
