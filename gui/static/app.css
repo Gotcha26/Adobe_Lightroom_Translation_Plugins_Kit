@@ -206,7 +206,7 @@ code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 .tr-entry.has-error { box-shadow: inset 3px 0 var(--danger); }
 .tr-entry-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 4px; }
 .tr-key { word-break: normal; overflow-wrap: anywhere; }
-.tr-entry-head .state { margin-left: auto; }
+.tr-entry-head .tr-states { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
 .tr-entry-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; }
 .tr-ref, .tr-val-show { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tr-val { display: grid; gap: 6px; align-content: start; }
@@ -225,6 +225,9 @@ code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 .state.review { color: var(--review); border-color: var(--review); }
 .state.changed, .state.validated { color: var(--accent); border-color: var(--accent); }
 .state.error { color: var(--danger); border-color: var(--danger); }
+/* Signal « référence modifiée » : le texte de référence a changé, la traduction est à refaire */
+.flag { font-size: 0.8rem; border: 1px dashed var(--warning); color: var(--warning); border-radius: 999px; padding: 0 8px; white-space: nowrap; cursor: help; }
+.flag[hidden] { display: none; }
 .small-note { font-size: 0.82rem; }
 .tokens { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .token { border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; }

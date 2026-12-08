@@ -19,7 +19,7 @@ import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 import {
   buildChanges, bulkTargets, defaultFilter, isShown, isValidatable, keepValidated, pendingNeighbour,
-  statusOf,
+  showsRefChanged, statusOf,
 } from "./rows.js";
 import { createSourceViewer } from "./source.js";
 
@@ -210,10 +210,19 @@ export function renderTranslate(ctx, params) {
       more);
   }
 
+  // badge : <span class="tr-states"> contenant le signal « référence modifiée » puis l'état
+  function drawBadge() {
+    const flag = h("span", { class: "flag ref-changed", title: t("tr.flag.refChanged.hint") },
+      t("tr.flag.refChanged"));
+    return h("span", { class: "tr-states" }, flag, h("span", {}));
+  }
+
   function setBadge(badge, row) {
+    const [flag, state] = badge.children;
     const [stateClass, stateLabel] = stateOf(row);
-    badge.className = "state " + stateClass;
-    badge.textContent = stateLabel;
+    state.className = "state " + stateClass;
+    state.textContent = stateLabel;
+    flag.hidden = !showsRefChanged(row, st.edits, st.validated);
   }
 
   function drawTokens(row, tokenBox) {
@@ -277,7 +286,7 @@ export function renderTranslate(ctx, params) {
 
   function drawEntry(row) {
     const isOpen = row.key === st.selected;
-    const badge = h("span", {});
+    const badge = drawBadge();
     setBadge(badge, row);
     const val = h("div", { class: "tr-val", role: "group", "aria-label": t("tr.col.value") });
     const entry = h("li", {

@@ -32,6 +32,12 @@ export function needsAction(row, edits, validated) {
   return status === "review" || status === "todo";
 }
 
+// Texte de référence modifié depuis la traduction (SYNC) : signalé tant que la ligne attend
+// une action, plus une fois saisie ou validée
+export function showsRefChanged(row, edits, validated) {
+  return Boolean(row.ref_changed) && needsAction(row, edits, validated);
+}
+
 // Jamais une ligne « à faire » : la validation en masse ne doit pas pouvoir approuver une
 // valeur restée en anglais
 export function bulkTargets(rows, edits, validated) {

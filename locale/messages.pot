@@ -6568,3 +6568,11 @@ msgstr ""
 #: gui/api.py
 msgid "La clé n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."
 msgstr ""
+
+#: gui/api.py
+msgid "Référence modifiée"
+msgstr ""
+
+#: gui/api.py
+msgid "Le texte de référence a changé depuis la traduction : elle est à refaire."
+msgstr ""

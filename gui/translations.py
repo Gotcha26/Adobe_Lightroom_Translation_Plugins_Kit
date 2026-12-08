@@ -36,6 +36,7 @@ from tools.translator.common import (
     TRANSLATE_PREFIX_RE,
     escape_translation_value,
     is_marker_line,
+    is_ref_changed_marker,
     parse_translation_file,
     update_translation_file_surgical,
 )
@@ -75,6 +76,7 @@ class Row:
     value: str
     state: str  # "ok" | "todo" | "review" (marquée à relire, avec une vraie valeur)
     tokens: List[str] = field(default_factory=list)
+    ref_changed: bool = False  # texte de référence modifié depuis la traduction (SYNC)
 
 
 @dataclass
@@ -160,9 +162,11 @@ def load_language(plugin_path: str, lang: str) -> LanguageTable:
                 key, raw = match.group(1), match.group(2)
                 ref = reference.get(key, "")
                 untranslated = not raw or bool(TRANSLATE_PREFIX_RE.match(raw))
-                # « À relire » seulement pour une vraie valeur : une valeur vide ou préfixée
-                # resterait « à faire » une fois validée
-                if marker and marker.startswith(MARKER_NEEDS_REVIEW) and not untranslated:
+                # « À relire » seulement pour une vraie valeur : une valeur vide, préfixée ou
+                # identique à la référence (traduction à refaire après une référence
+                # modifiée) reste « à faire », hors de portée de la validation en masse
+                needs_review = bool(marker) and marker.startswith(MARKER_NEEDS_REVIEW)
+                if needs_review and not untranslated and not (ref and raw == ref):
                     state = "review"
                 elif marker or untranslated:
                     state = "todo"
@@ -174,6 +178,7 @@ def load_language(plugin_path: str, lang: str) -> LanguageTable:
                     value=_unescape(raw),
                     state=state,
                     tokens=required_tokens(ref),
+                    ref_changed=needs_review and is_ref_changed_marker(marker),
                 ))
             marker = None
     ok = sum(1 for r in rows if r.state == "ok")

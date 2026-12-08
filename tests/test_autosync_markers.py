@@ -2,6 +2,8 @@
 
 import os
 
+import pytest
+
 from tools.translator.autosync import drop_stale_new_markers
 from tools.translator.common import MARKER_NEEDS_REVIEW, MARKER_NEW
 
@@ -175,21 +177,55 @@ def test_new_key_arrives_todo(plugin_dir, isolated_config):
     assert {states[key] for key in new_keys} == {"todo"}
 
 
-def test_changed_reference_arrives_review(plugin_dir, isolated_config):
+def _row(plugin_dir, lang, key):
+    from gui.translations import load_language
+
+    return next(row for row in load_language(plugin_dir, lang).rows if row.key == key)
+
+
+def test_changed_reference_is_todo_and_flagged(plugin_dir, isolated_config):
+    """Référence modifiée : la traduction est à refaire (valeur reprise de l'anglais),
+    signalée comme telle, et jamais validable en masse (« À faire », pas « À relire »)."""
     _replace_in(_lang_file(plugin_dir, "en"), '"$$$/Test/Export/Existing=Existing label"',
                 '"$$$/Test/Export/Existing=Previous label"')
     _autosync(plugin_dir)
 
-    assert _states(plugin_dir, "fr")["$$$/Test/Export/Existing"] == "review"
+    row = _row(plugin_dir, "fr", "$$$/Test/Export/Existing")
+    assert row.value == "Existing label"
+    assert row.state == "todo"
+    assert row.ref_changed is True
+
+
+@pytest.mark.parametrize("marker_text, value, state, ref_changed", [
+    # Motif SYNC, dans chaque langue d'interface du kit
+    ("Texte de référence modifié", "Bonjour", "review", True),
+    ("Reference text was modified", "Hello", "todo", True),
+    # Import IA : marqueur nu
+    ("", "Bonjour", "review", False),
+    ("", "Hello", "todo", False),
+    # Commentaire libre : pas un motif SYNC
+    ("IA", "Bonjour", "review", False),
+])
+def test_needs_review_state_and_flag(tmp_path, isolated_config, marker_text, value, state, ref_changed):
+    from gui.translations import load_language
+    from tools.translator.common import MARKER_NEEDS_REVIEW
+
+    (tmp_path / "TranslatedStrings_en.txt").write_text('"$$$/T/A=Hello"\n', encoding="utf-8")
+    marker = f"{MARKER_NEEDS_REVIEW} {marker_text}".rstrip()
+    (tmp_path / "TranslatedStrings_fr.txt").write_text(f'{marker}\n"$$$/T/A={value}"\n', encoding="utf-8")
+
+    (row,) = load_language(str(tmp_path), "fr").rows
+    assert (row.state, row.ref_changed) == (state, ref_changed)
 
 
 def test_unreviewed_value_stays_review(plugin_dir, isolated_config):
     from tools.translator.common import MARKER_NEEDS_REVIEW
 
-    _replace_in(_lang_file(plugin_dir, "fr"), EXISTING, f"{MARKER_NEEDS_REVIEW} IA\n{EXISTING}")
+    _replace_in(_lang_file(plugin_dir, "fr"), EXISTING, f"{MARKER_NEEDS_REVIEW}\n{EXISTING}")
     _autosync(plugin_dir)
 
-    assert _states(plugin_dir, "fr")["$$$/Test/Export/Existing"] == "review"
+    row = _row(plugin_dir, "fr", "$$$/Test/Export/Existing")
+    assert (row.state, row.ref_changed) == ("review", False)
 
 
 def test_hand_translated_new_key_becomes_ok(plugin_dir, isolated_config):

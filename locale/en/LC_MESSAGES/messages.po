@@ -6952,3 +6952,11 @@ msgstr "Reported on line {from} by the extraction, found on line {to}."
 #: gui/api.py
 msgid "La clé n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."
 msgstr "The key no longer appears in this file as it stands today."
+
+#: gui/api.py
+msgid "Référence modifiée"
+msgstr "Reference changed"
+
+#: gui/api.py
+msgid "Le texte de référence a changé depuis la traduction : elle est à refaire."
+msgstr "The reference text changed since it was translated: the translation must be redone."

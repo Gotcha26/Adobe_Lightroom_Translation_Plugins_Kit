@@ -170,3 +170,5 @@ def test_translation_rows_carry_their_origins(server, plugin_dir):
     row = next(r for r in rows if r["key"] == key)
     assert row["origins"] == [{"path": "ui/Dialog.lua", "line": 12, "role": "tooltip", "role_label": "infobulle"}]
     assert all(r["origins"] == [] for r in rows if r["key"] != key)
+    # Indicateur « référence modifiée » transmis à la page (#49)
+    assert all(r["ref_changed"] is False for r in rows)

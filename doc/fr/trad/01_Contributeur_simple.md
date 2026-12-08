@@ -17,7 +17,7 @@ L'interface graphique du toolkit s'ouvre dans votre navigateur et affiche chaque
 1. Lancez l'interface : double-clic sur `LocalizationToolKit-GUI.cmd` (Windows) ou `LocalizationToolKit-GUI.command` (macOS), ou `python LocalizationToolKit.py gui`.
 2. Ouvrez le dossier du plugin (bouton **Changer** si besoin).
 3. Dans la tuile **Traduire**, cliquez sur la pastille de votre langue (par exemple `fr`).
-4. Filtrez sur **À faire** : seules les lignes à traduire apparaissent. Cliquez une traduction et saisissez-la directement dans sa ligne ; **Entrée** valide et passe à la suivante, **Maj + Entrée** ajoute un saut de ligne.
+4. Filtrez sur **À faire** : seules les lignes à traduire apparaissent. Cliquez une traduction et saisissez-la directement dans sa ligne ; **Entrée** valide et passe à la suivante, **Maj + Entrée** ajoute un saut de ligne. Une ligne marquée **Référence modifiée** a vu son texte de référence changer depuis votre traduction : elle a repris le nouveau texte de référence et est à retraduire.
 5. Les éléments à conserver (`%s`, `%d`, `\n`…) sont listés sous le champ ; un avertissement apparaît s'il en manque.
 6. Cliquez sur **Enregistrer**. Une sauvegarde du fichier est créée automatiquement, et **Annuler les modifications** défait votre dernier enregistrement.
 

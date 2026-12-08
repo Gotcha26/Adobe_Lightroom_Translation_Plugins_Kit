@@ -229,6 +229,8 @@ UI_STRINGS = {
     "tr.state.review": N_("À relire"),
     "tr.state.validated": N_("Validée"),
     "tr.state.error": N_("Erreur"),
+    "tr.flag.refChanged": N_("Référence modifiée"),
+    "tr.flag.refChanged.hint": N_("Le texte de référence a changé depuis la traduction : elle est à refaire."),
     "tr.progress": N_("{ok} / {total} traduites ({percent} %)"),
     "tr.progress.review": N_("{n} à relire"),
     "tr.progress.label": N_("Avancement"),
@@ -572,7 +574,7 @@ class Api:
             "ok": table.ok,
             "total": table.total,
             "rows": [{"key": r.key, "reference": r.reference, "value": r.value,
-                      "state": r.state, "tokens": r.tokens,
+                      "state": r.state, "tokens": r.tokens, "ref_changed": r.ref_changed,
                       "origins": translate_export.origins_payload(origins.get(r.key, []))}
                      for r in table.rows],
             # Références terminologiques proposables à une IA : elles dépendent de la langue

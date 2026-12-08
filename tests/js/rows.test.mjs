@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
 const source = readFileSync(new URL("../../gui/static/views/rows.js", import.meta.url), "utf-8");
 const {
   bulkTargets, buildChanges, defaultFilter, isShown, isValidatable, keepValidated, needsAction,
-  pendingNeighbour, statusOf,
+  pendingNeighbour, showsRefChanged, statusOf,
 } = await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
 const rows = [
@@ -96,5 +96,14 @@ assert.equal(isShown(r, { filter: "todo", query: "zzz", selected: "$$$/K" }, edi
 assert.equal(isShown(r, { filter: "review", query: "", selected: null }, {}, new Map()), false);
 assert.equal(isShown(r, { filter: "changed", query: "", selected: null }, edited, new Map()), true);
 assert.equal(isShown(r, { filter: "all", query: "align", selected: null }, {}, new Map()), true);
+
+// showsRefChanged : signal « référence modifiée » tant que la ligne attend une action
+const moved = { key: "$$$/M", reference: "New text", value: "New text", state: "todo", ref_changed: true };
+assert.equal(showsRefChanged(moved, {}, new Map()), true);
+assert.equal(showsRefChanged({ ...moved, state: "review", value: "Nouveau" }, {}, new Map()), true);
+assert.equal(showsRefChanged(moved, { "$$$/M": "Nouveau texte" }, new Map()), false); // saisie en cours
+assert.equal(showsRefChanged(moved, {}, new Map([["$$$/M", "New text"]])), false); // validée
+assert.equal(showsRefChanged({ ...moved, ref_changed: false }, {}, new Map()), false);
+assert.equal(showsRefChanged({ ...moved, ref_changed: undefined }, {}, new Map()), false);
 
 console.log("rows.js : OK");

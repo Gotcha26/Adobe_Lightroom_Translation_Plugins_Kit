@@ -29,7 +29,8 @@ import sys
 import re
 import json
 from datetime import datetime
-from typing import Dict, List, Tuple, Optional
+from functools import lru_cache
+from typing import Dict, FrozenSet, List, Tuple, Optional
 from collections import defaultdict
 
 # Ajouter la racine du projet au path pour importer core
@@ -38,7 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from core import __version__
 from core.cli import clear_screen  # noqa: F401 (réexporté pour les modules du Translator)
 from core.colors import c
-from core.i18n import _
+from core.i18n import _, get_supported_languages, translate_in
 from .config_loader import get_reference_lang, get_reference_filename, get_update_filename
 
 
@@ -89,6 +90,26 @@ MARKER_PREFIXES = (MARKER_NEW, MARKER_NEEDS_REVIEW)
 def is_marker_line(line: str) -> bool:
     """Vrai si la ligne est un marqueur [NEW] / [NEEDS_REVIEW] posé par SYNC."""
     return line.strip().startswith(MARKER_PREFIXES)
+
+
+# Motif écrit par SYNC derrière [NEEDS_REVIEW] quand le texte de référence a changé.
+# Doit rester identique au msgid employé dans sync.py (_("Texte de référence modifié")).
+REF_CHANGED_REASON = "Texte de référence modifié"
+
+
+@lru_cache(maxsize=1)
+def ref_changed_reasons() -> FrozenSet[str]:
+    """Le motif « référence modifiée » dans chaque langue d'interface du kit."""
+    return frozenset(translate_in(REF_CHANGED_REASON, lang) for lang in get_supported_languages())
+
+
+def is_ref_changed_marker(line: str) -> bool:
+    """Vrai si la ligne est le [NEEDS_REVIEW] posé par SYNC pour une référence modifiée
+    (l'import IA pose un marqueur nu ; un commentaire libre ne compte pas)."""
+    stripped = line.strip()
+    if not stripped.startswith(MARKER_NEEDS_REVIEW):
+        return False
+    return stripped[len(MARKER_NEEDS_REVIEW):].strip() in ref_changed_reasons()
 
 
 # Valeur issue d'un export TRANSLATE : « [XX] → texte » (non traduite)
