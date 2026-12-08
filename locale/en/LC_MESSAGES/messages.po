@@ -6644,3 +6644,160 @@ msgstr "{error} (Lua files backup: {dir})"
 
 #~ msgid "-- [NEW] To translate"
 #~ msgstr "-- [NEW] To translate"
+
+#: gui/translate_export.py
+msgid "# Aucune extraction exploitable : ni le rôle ni la ligne de code ne\n"
+msgstr "# No usable extraction: neither the role nor the source line appears\n"
+
+#: gui/translate_export.py
+msgid "# En cas de doute, laissez la ligne vide plutôt que d'inventer.\n"
+msgstr "# When in doubt, leave the line empty rather than inventing something.\n"
+
+#: gui/translate_export.py
+msgid "# Les lignes commençant par # sont des indications : elles sont ignorées.\n"
+msgstr "# Lines starting with # are hints: they are ignored.\n"
+
+#: gui/translate_export.py
+msgid "# Ne modifiez ni les lignes « [KEY] », ni les lignes de référence.\n"
+msgstr "# Do not change the « [KEY] » lines, nor the reference lines.\n"
+
+#: gui/translate_export.py
+#, python-brace-format
+msgid "# Remplissez le texte après la flèche de la ligne « [{lang}] → ».\n"
+msgstr "# Fill in the text after the arrow of the « [{lang}] → » line.\n"
+
+#: gui/translate_export.py
+msgid "# Reproduisez les jetons (%1, ^1, \\n) exactement tels quels.\n"
+msgstr "# Reproduce the placeholders (%1, ^1, \\n) exactly as they are.\n"
+
+#: gui/translate_export.py
+msgid "# Rôles possibles :\n"
+msgstr "# Possible roles:\n"
+
+#: gui/translate_export.py
+msgid "# Suivez les usages d'interface propres à la langue cible : un libellé de\n"
+msgstr "# Follow the interface conventions of the target language: a button\n"
+
+#: gui/translate_export.py
+#, python-brace-format
+msgid "# TRADUCTION ASSISTÉE — langue cible : {lang}\n"
+msgstr "# ASSISTED TRANSLATION — target language: {lang}\n"
+
+#: gui/translate_export.py
+msgid "# Un guillemet double s'écrit \\\" dans la traduction.\n"
+msgstr "# A double quote is written \\\" in the translation.\n"
+
+#: gui/translate_export.py
+msgid "# Vocabulaire : alignez-vous sur ces références présentes sur ce poste\n"
+msgstr "# Vocabulary: follow these references available on this machine\n"
+
+#: gui/translate_export.py
+msgid "# attention : cette chaîne sert à plusieurs usages\n"
+msgstr "# careful: this string serves several purposes\n"
+
+#: gui/translate_export.py
+#, python-brace-format
+msgid "# aussi : {file}:{line} — {role}\n"
+msgstr "# also: {file}:{line} — {role}\n"
+
+#: gui/translate_export.py
+msgid "# bouton est court, un message d'erreur est une phrase complète.\n"
+msgstr "# label is short, an error message is a full sentence.\n"
+
+#: gui/translate_export.py
+#, python-brace-format
+msgid "# code : ligne {line}\n"
+msgstr "# code: line {line}\n"
+
+#: gui/translate_export.py
+#, python-brace-format
+msgid "# code : ligne {line} — {code}\n"
+msgstr "# code: line {line} — {code}\n"
+
+#: gui/translate_export.py
+msgid "# figurent dans ce fichier.\n"
+msgstr "# in this file.\n"
+
+#: gui/translate_export.py
+#, python-brace-format
+msgid "# jetons à reproduire : {tokens}\n"
+msgstr "# placeholders to reproduce: {tokens}\n"
+
+#: gui/translate_export.py
+msgid "# plutôt que d'inventer des termes.\n"
+msgstr "# rather than inventing terms.\n"
+
+#: gui/translate_export.py
+#, python-brace-format
+msgid "# rôle : {role}\n"
+msgstr "# role: {role}\n"
+
+#: gui/translate_export.py
+#, python-brace-format
+msgid "# rôle : {role} — {label}\n"
+msgstr "# role: {role} — {label}\n"
+
+#: gui/translate_export.py
+#, python-brace-format
+msgid "# suite de {file}\n\n"
+msgstr "# continued from {file}\n\n"
+
+#: gui/translate_export.py
+msgid "(emplacement inconnu)"
+msgstr "(unknown location)"
+
+#: gui/translate_export.py
+msgid "infobulle"
+msgstr "tooltip"
+
+#: gui/translate_export.py
+msgid "libellé d'un troisième bouton : très court"
+msgstr "third button label: very short"
+
+#: gui/translate_export.py
+msgid "libellé de champ"
+msgstr "field label"
+
+#: gui/translate_export.py
+msgid "libellé du bouton d'action : très court"
+msgstr "action button label: very short"
+
+#: gui/translate_export.py
+msgid "libellé du bouton d'annulation : très court"
+msgstr "cancel button label: very short"
+
+#: gui/translate_export.py
+msgid "message"
+msgstr "message"
+
+#: gui/translate_export.py
+msgid "message d'erreur montré à l'utilisateur"
+msgstr "error message shown to the user"
+
+#: gui/translate_export.py
+msgid "message de progression"
+msgstr "progress message"
+
+#: gui/translate_export.py
+msgid "nom du plugin : NE PAS TRADUIRE"
+msgstr "plugin name: DO NOT TRANSLATE"
+
+#: gui/translate_export.py
+msgid "phrase d'une boîte de dialogue"
+msgstr "sentence of a dialog box"
+
+#: gui/translate_export.py
+msgid "question fermée d'une boîte de confirmation"
+msgstr "closed question of a confirmation box"
+
+#: gui/translate_export.py
+msgid "texte d'une boîte de dialogue modale"
+msgstr "text of a modal dialog box"
+
+#: gui/translate_export.py
+msgid "titre ou libellé de champ, court"
+msgstr "title or field label, short"
+
+#: gui/translate_export.py
+msgid "valeur d'une liste de choix"
+msgstr "value of a drop-down list"
