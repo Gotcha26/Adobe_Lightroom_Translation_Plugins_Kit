@@ -209,23 +209,31 @@ def _snapshot_sessions(plugin_path: str) -> Dict[str, set]:
     return {tool: set(find_session_dirs(i18n_kit, tool)) for tool in _SESSION_TOOLS}
 
 
-def _remove_new_sessions(plugin_path: str, sessions_before: Dict[str, set]) -> List[str]:
+def _remove_new_sessions(plugin_path: str,
+                         sessions_before: Dict[str, set]) -> Tuple[List[str], List[Tuple[str, str]]]:
     """
     Supprime les sessions créées depuis `sessions_before` (celles de CET appel).
 
-    Une session déjà présente avant l'AUTO-SYNC n'est jamais touchée.
+    Une session déjà présente avant l'AUTO-SYNC n'est jamais touchée. Une session
+    impossible à supprimer (fichier verrouillé sous Windows) n'arrête pas le
+    nettoyage des autres.
 
     Returns:
-        Chemins supprimés
+        (chemins supprimés, [(chemin, message d'erreur)] des suppressions échouées)
     """
     i18n_kit = get_i18n_kit_path(plugin_path)
     removed = []
+    failed = []
     for tool in _SESSION_TOOLS:
         for session in find_session_dirs(i18n_kit, tool):
             if session not in sessions_before[tool]:
-                shutil.rmtree(session)
-                removed.append(session)
-    return removed
+                try:
+                    shutil.rmtree(session)
+                except OSError as e:
+                    failed.append((session, str(e)))
+                else:
+                    removed.append(session)
+    return removed, failed
 
 
 def run_autosync(plugin_path: str, *, assume_yes: bool = False) -> Dict:
@@ -367,9 +375,13 @@ def run_autosync(plugin_path: str, *, assume_yes: bool = False) -> Dict:
                 print(c.warning(_("Annulé par l'utilisateur")))
                 results['errors'].append(_("Annulé par l'utilisateur"))
                 # Ne laisser aucune session à moitié faite : retirer ce que CET appel a créé
-                for removed in _remove_new_sessions(plugin_path, sessions_before):
+                removed_sessions, failed_sessions = _remove_new_sessions(plugin_path, sessions_before)
+                for removed in removed_sessions:
                     print(_("{var0}  Session temporaire supprimée : {var1}{path}{var2}").format(
                         var0=c.DIM, var1=c.VALUE, path=display_relative(removed, plugin_path), var2=c.RESET))
+                for failed, error in failed_sessions:
+                    print(c.warning(_("Impossible de supprimer la session temporaire {path} : {error}").format(
+                        path=display_relative(failed, plugin_path), error=error)))
                 return results
 
         # Exécution réelle, dans la même session Applicator
