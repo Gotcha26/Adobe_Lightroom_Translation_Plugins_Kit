@@ -59,25 +59,49 @@ def test_set_with_invalid_json_local_file_does_not_overwrite(tmp_path, capsys):
     assert "config.local.json" in capsys.readouterr().out
 
 
-def test_set_with_list_root_local_file_does_not_overwrite(tmp_path):
+def _unreadable_message() -> str:
+    return c.error(_("{file} est illisible : la modification n'est pas enregistrée. "
+                     "Corrigez ou supprimez ce fichier.").format(file="config.local.json"))
+
+
+def test_set_with_list_root_local_file_does_not_overwrite(tmp_path, capsys):
     _write(tmp_path / "config.json", {"lang": "fr"})
     (tmp_path / "config.local.json").write_bytes(b"[]")
 
     cm = ConfigManager(str(tmp_path))
+    load_out = capsys.readouterr().out
     cm.set("enable_flip_anim", False)
 
     assert (tmp_path / "config.local.json").read_bytes() == b"[]"
     assert cm.get("enable_flip_anim") is False
+    assert _("Erreur lecture config locale: {error}").format(
+        error=_("la racine doit être un objet JSON")) in load_out
+    assert capsys.readouterr().out == _unreadable_message() + "\n"
 
 
-def test_set_with_undecodable_local_file_does_not_overwrite(tmp_path):
+def test_set_with_undecodable_local_file_does_not_overwrite(tmp_path, capsys):
     raw = b'{"plugin_path": "\xff\xfe"}'  # UTF-8 invalide
     (tmp_path / "config.local.json").write_bytes(raw)
 
     cm = ConfigManager(str(tmp_path))
+    load_out = capsys.readouterr().out
     cm.set("enable_flip_anim", False)
 
     assert (tmp_path / "config.local.json").read_bytes() == raw
+    prefix = _("Erreur lecture config locale: {error}").format(error="")
+    assert load_out.startswith(prefix) and "utf-8" in load_out.lower()
+    assert capsys.readouterr().out == _unreadable_message() + "\n"
+
+
+def test_save_refuses_to_overwrite_unreadable_local_file(tmp_path, capsys):
+    raw = b'{"plugin_path": '  # JSON tronqué
+    (tmp_path / "config.local.json").write_bytes(raw)
+    cm = ConfigManager(str(tmp_path))
+    capsys.readouterr()
+
+    assert cm.save() is False
+    assert (tmp_path / "config.local.json").read_bytes() == raw
+    assert capsys.readouterr().out == _unreadable_message() + "\n"
 
 
 def test_set_with_valid_local_file_merges_and_keeps_other_keys(tmp_path):
