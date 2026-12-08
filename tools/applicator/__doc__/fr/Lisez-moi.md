@@ -122,16 +122,16 @@ Un menu "Ready to go" s'affiche avec la configuration actuelle :
 
 Configuration:
 
-  1. Plugin             : D:\plugins\monPlugin.lrplugin [OK]
-  2. Extraction         : <plugin>/__i18n_tmp__/1_Extractor/20260130_150000 [OK]
-  3. Mode simulation    : Non (modifications réelles)
-  4. Sauvegardes .bak   : Oui (recommandé)
-     Sortie             : <plugin>/__i18n_tmp__/2_Applicator/<timestamp>/
+  1. Plugin                : .../monPlugin.lrplugin [OK]
+  2. Extraction            : <plugin>/__i18n_tmp__/1_Extractor/20260130_150000 [OK]
+  3. Mode simulation       : Non (modifications réelles)
+  4. Sauvegardes .bak      : Oui (recommandé)
+     Sortie                : <plugin>/__i18n_tmp__/2_Applicator/<timestamp>/
 
-──────────────────────────────────────────────────────────────
-  ENTRÉE  Lancer l'application
-  1-4     Modifier une option
-  0       Quitter
+────────────────────────────────────────────────────────────
+  ENTRÉE. Lancer l'application
+  1-4. Modifier une option
+  0. Quitter
 ```
 
 ### Mode CLI
@@ -209,15 +209,15 @@ RAPPORT DE LOCALISATION - PiwigoPublish Plugin
 
 STATISTIQUES GLOBALES
 --------------------------------------------------------------------------------
-Fichiers traités        : 12
-Fichiers modifiés       : 8
-Lignes modifiées        : 156
-Chaînes remplacées      : 142
-Chaînes ignorées        : 14
+Fichiers traites        : 12
+Fichiers modifies       : 8
+Lignes modifiees        : 156
+Chaines remplacees      : 142
+Chaines ignorees        : 14
 Erreurs                 : 0
 
 ================================================================================
-MODIFICATIONS EFFECTUÉES
+MODIFICATIONS EFFECTUEES
 ================================================================================
 
 --------------------------------------------------------------------------------
@@ -226,7 +226,7 @@ Fichier: MyDialog.lua
 
   Ligne 42:
   AVANT : title = "Submit",
-  APRÈS : title = LOC "$$$/Piwigo/Dialog/Submit=Submit",
+  APRES : title = LOC "$$$/Piwigo/Dialog/Submit=Submit",
     - "Submit" -> $$$/Piwigo/Dialog/Submit
 
 ...
@@ -235,9 +235,9 @@ Fichier: MyDialog.lua
 RECOMMANDATIONS POST-TRAITEMENT
 ================================================================================
 
-1. Vérifier les modifications avec Git diff
-2. REDÉMARRER Lightroom Classic (reload ne suffit pas)
-3. Vérifier que TranslatedStrings_fr.txt existe à la racine
+1. Verifier les modifications avec Git diff
+2. REDEMARRER Lightroom Classic (reload ne suffit pas)
+3. Verifier que TranslatedStrings_fr.txt existe a la racine
 4. Tester les textes dans l'interface
 ```
 
@@ -378,7 +378,7 @@ flowchart TD
     end
 
     subgraph Membre["Pour chaque membre"]
-        D --> E["Rechercher chaîne<br/>(guillemets doubles)"]
+        D --> E["Rechercher chaîne<br/>(guillemets doubles,<br/>hors commentaires)"]
         E --> F{"Déjà dans<br/>un LOC ?"}
         F -->|Oui| G["Ignorer<br/>(déjà localisé)"]
         F -->|Non| H["Construire appel LOC"]
@@ -497,7 +497,19 @@ text = "OK" .. separator .. "OK"
 text = LOC "$$$/App/OK=OK" .. separator .. LOC "$$$/App/OK2=OK"
 ```
 
-***Applicator*** évite les doublons en trackant les positions déjà utilisées.
+***Applicator*** évite les doublons en trackant les positions déjà utilisées. Quand `replacements.json` fournit la `column` du littéral, c'est cette occurrence qui est remplacée (par exemple le libellé UI plutôt que le même texte dans un appel de log de la même ligne).
+
+### Commentaires Lua ignorés
+
+Pour localiser le littéral à remplacer, ***Applicator*** ignore les commentaires Lua (`-- …` et commentaires bloc `--[[ … ]]`, y compris sur plusieurs lignes) :
+
+```lua
+--[[ l'ancien "Submit" n'est plus utilisé ]]
+title = "Submit", -- l'apostrophe ou le "Submit" du commentaire ne gênent pas
+```
+
+- un guillemet ou une apostrophe dans un commentaire ne décale plus la détection des littéraux ;
+- un littéral situé dans un commentaire n'est **jamais** remplacé : seul `title = "Submit"` devient `title = LOC "…=Submit"`.
 
 ---
 
@@ -618,7 +630,7 @@ python -m tools.extractor.main --plugin-path ./plugin.lrplugin
 
 **Solutions :**
 1. Relancer ***Extractor*** pour mettre à jour `replacements.json`
-2. Consulter le rapport section "CHAÎNES IGNORÉES"
+2. Consulter le rapport section "CHAINES IGNOREES"
 
 ### Lightroom n'affiche pas les traductions
 
@@ -670,6 +682,8 @@ Non, le format `LOC "$$$/Key=Default"` est imposé par le SDK Lightroom.
 
 | Version | Date | Modifications |
 |---------|------|---------------|
+| Kit (non publiée) | 2026-12 | Commentaires Lua ignorés pour localiser le littéral ; `column` des membres respectée ; `.bak` de repli dans `<plugin>/__i18n_tmp__/backups/` — voir [CHANGELOG.md](../../../../CHANGELOG.md) |
+| Kit 1.1.0 | 2026-11-08 | Version unique du kit (`core.__version__`) ; `.bak` rangés selon l'arborescence du plugin ; option `--yes` ; fichiers `.lua` non UTF-8 signalés sans interrompre l'exécution |
 | 7.2 | 2026-02 | Gestion des traductions : 3 cas + sous-menu + AUTOSYNC |
 | 7.0 | 2026-01 | Structure `__i18n_tmp__/` avec auto-détection Extractor |
 | 6.x | 2025-12 | Suppression support guillemets simples (doubles uniquement) |
