@@ -115,7 +115,12 @@ async function quit() {
   try {
     await post("/api/quit");
   } catch (e) {
-    // Le serveur peut s'arrêter avant de répondre
+    // Refus du serveur (action en cours) : l'interface reste ouverte
+    if (e.status) {
+      notify(e.message, "error");
+      return;
+    }
+    // Sinon le serveur a pu s'arrêter avant de répondre
   }
   document.getElementById("app").replaceChildren(h("p", { class: "placeholder" }, t("quit.done")));
 }

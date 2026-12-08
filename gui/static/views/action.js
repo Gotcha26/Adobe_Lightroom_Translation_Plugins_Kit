@@ -3,7 +3,8 @@
 // Description :
 // Déroulé d'une action : formulaire des paramètres manquants, analyse puis boîte de
 // confirmation (détail dépliable), exécution suivie en direct (Server-Sent Events) avec
-// liste d'étapes, journal technique replié, puis résumé et boutons de suite.
+// liste d'étapes, journal technique replié, puis résumé et boutons de suite (dont
+// « Annuler (restaurer) », qui vise la sauvegarde propre à l'action terminée ou échouée).
 //
 // Date : 2026-12-08
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -47,6 +48,7 @@ const SUMMARY_LABELS = {
   replacements: () => t("sum.replacements"),
   installed: () => t("sum.installed"),
   restored: () => t("sum.restored"),
+  removed: () => t("sum.removed"),
   deleted: () => t("sum.deleted"),
   bytes: () => t("sum.bytes"),
   lang: () => t("sum.lang"),
@@ -241,13 +243,25 @@ export function renderAction(ctx, params) {
       }
       if (status === "failed") {
         logBox.open = true;
+        // Échec après écriture : la sauvegarde connue permet d'annuler tout de suite
+        const undo = summary && summary.backup_dir ? undoButton(summary, analysis) : null;
         result.replaceChildren(h("p", { class: "warning", role: "alert" }, error || t("action.failed")),
-          h("button", { type: "button", class: "btn", onclick: () => ctx.goHome() }, t("dashboard.back")));
+          h("div", { class: "actions" }, undo,
+            h("button", { type: "button", class: "btn", onclick: () => ctx.goHome() }, t("dashboard.back"))));
         notify(error || t("action.failed"), "error");
         return;
       }
       notify(t("action.done"), "ok");
       showSummary(result, summary || {}, analysis);
+    };
+
+    // Job inconnu du serveur (redémarré entre-temps) : inutile d'insister, on affiche l'erreur
+    const lost = (e) => {
+      if (finished) return;
+      finished = true;
+      closeStream();
+      noteBox.replaceChildren();
+      fail(e);
     };
 
     // Sondage de secours quand le flux SSE est perdu (arrêt dès la fin du job ou si la vue disparaît)
@@ -261,7 +275,11 @@ export function renderAction(ctx, params) {
           return;
         }
       } catch (e) {
-        // Nouvel essai au prochain tour
+        if (e.status === 404) {
+          lost(e);
+          return;
+        }
+        // Autre erreur : nouvel essai au prochain tour
       }
       pollTimer = setTimeout(poll, 1500);
     };
@@ -275,6 +293,10 @@ export function renderAction(ctx, params) {
         return;
       }
     } catch (e) {
+      if (e.status === 404) {
+        lost(e);
+        return;
+      }
       // Le flux ci-dessous ou le sondage prendra le relais
     }
 
@@ -296,6 +318,46 @@ export function renderAction(ctx, params) {
       noteBox.replaceChildren(h("p", { class: "note", role: "status" }, t("action.polling")));
       poll();
     };
+  }
+
+  // -- annulation ------------------------------------------------------------
+
+  // Paramètres de la restauration qui annule l'action terminée, ou null si rien n'est annulable.
+  // Restaurer : la copie de sûreté prise juste avant ; Préparer : sa session Applicator et le
+  // fichier de langue installé à retirer ; sinon la sauvegarde du résumé, à défaut la plus récente.
+  function undoParams(summary, analysis) {
+    if (name === "restore") {
+      return summary.safety_backup_dir ? { backup_dir: summary.safety_backup_dir } : null;
+    }
+    if (summary.backup_dir) {
+      const params = { backup_dir: summary.backup_dir };
+      if (name === "prepare" && Array.isArray(summary.installed) && summary.installed.length) {
+        params.remove_installed = summary.installed;
+      }
+      return params;
+    }
+    return analysis.backup_dir ? {} : null;
+  }
+
+  function undoButton(summary, analysis) {
+    const params = undoParams(summary, analysis);
+    if (!params) return null;
+    return h("button", {
+      type: "button", class: "btn",
+      onclick: async () => {
+        if (params.backup_dir) {
+          ctx.navigate("action", { name: "restore", params });
+          return;
+        }
+        try {
+          const data = await get("/api/backups");
+          const latest = data.sources[0];
+          ctx.navigate("action", { name: "restore", params: latest ? { backup_dir: latest.path } : {} });
+        } catch (e) {
+          notify(e.message, "error");
+        }
+      },
+    }, t("result.undo"));
   }
 
   // -- résumé --------------------------------------------------------------
@@ -347,20 +409,8 @@ export function renderAction(ctx, params) {
         },
       }, t("result.report")));
     }
-    if (analysis.backup_dir) {
-      buttons.append(h("button", {
-        type: "button", class: "btn",
-        onclick: async () => {
-          try {
-            const data = await get("/api/backups");
-            const latest = data.sources[0];
-            ctx.navigate("action", { name: "restore", params: latest ? { backup_dir: latest.path } : {} });
-          } catch (e) {
-            notify(e.message, "error");
-          }
-        },
-      }, t("result.undo")));
-    }
+    const undo = undoButton(summary, analysis);
+    if (undo) buttons.append(undo);
     buttons.append(h("button", { type: "button", class: "btn", onclick: () => ctx.goHome() }, t("dashboard.back")));
     result.replaceChildren(h("h3", {}, t("action.done")), numbers, reportBox, buttons);
   }

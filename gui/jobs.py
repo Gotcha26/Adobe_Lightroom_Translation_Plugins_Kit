@@ -28,7 +28,7 @@ import re
 import secrets
 import sys
 import threading
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from core.colors import c
 from core.i18n import _
@@ -144,6 +144,20 @@ class JobManager:
         job.thread = threading.Thread(target=self._run, args=(job, runner), daemon=True)
         job.thread.start()
         return job
+
+    @contextlib.contextmanager
+    def exclusive(self) -> Iterator[None]:
+        """
+        Exclusivité non bloquante, avec le même verrou que `start` : lève `Busy` si une action
+        (ou une autre opération exclusive) est en cours ; sinon aucune action ne peut démarrer
+        tant que le bloc `with` s'exécute (analyse, enregistrement, écriture de la configuration).
+        """
+        if not self._lock.acquire(blocking=False):
+            raise Busy()
+        try:
+            yield
+        finally:
+            self._lock.release()
 
     def _run(self, job: Job, runner: Callable[[JobContext], Optional[Dict[str, Any]]]) -> None:
         ctx = JobContext(job)

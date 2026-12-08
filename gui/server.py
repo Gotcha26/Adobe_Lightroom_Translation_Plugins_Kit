@@ -5,7 +5,8 @@ Dépendances : gui.api, gui.jobs, core.i18n
 
 Description :
 Serveur HTTP local de l'interface web (127.0.0.1 uniquement). Protégé par un jeton aléatoire
-(cookie lrtk_key ou en-tête X-LRTK-Key), contrôle de l'en-tête Origin sur les POST, taille
+(cookie lrtk_key ou en-tête X-LRTK-Key), contrôle de l'en-tête Host sur toute requête et de
+l'en-tête Origin sur les POST, taille
 de corps limitée, fichiers statiques de gui/static servis sans cache. Le flux SSE
 /api/jobs/<id>/events est écrit ici ; les autres routes /api/* sont déléguées à gui.api.Api.
 
@@ -114,10 +115,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         self._handle("POST")
 
+    def _host_ok(self) -> bool:
+        """En-tête Host attendu : 127.0.0.1 ou localhost sur notre port (parade au DNS rebinding)."""
+        port = self.server.server_address[1]
+        return (self.headers.get("Host") or "").lower() in (f"127.0.0.1:{port}", f"localhost:{port}")
+
     def _handle(self, method: str) -> None:
         try:
             parsed = urlparse(self.path)
-            if parsed.path.startswith("/api/"):
+            if not self._host_ok():
+                self._send_html_error(403, _("Hôte refusé"))
+            elif parsed.path.startswith("/api/"):
                 self._handle_api(method, parsed)
             elif method == "GET":
                 self._handle_static(parsed)

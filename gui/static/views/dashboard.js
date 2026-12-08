@@ -2,7 +2,7 @@
 //
 // Description :
 // Façade : en-tête (titre, plugin courant, langue, quitter), trois grandes tuiles
-// (Préparer, Mettre à jour, Traduire) et le bloc replié « Outils avancés » avec le
+// (Préparer, avec ses options d'extraction ; Mettre à jour ; Traduire) et le bloc replié « Outils avancés » avec le
 // formulaire de configuration. Les actions passent par ctx.navigate (vues de la tâche suivante).
 //
 // Date : 2026-12-08
@@ -28,7 +28,7 @@ function header(ctx) {
       }, t("plugin.change.short"))),
     h("label", { for: "ui-lang", class: "lang-label" }, t("language")),
     select,
-    h("button", { type: "button", class: "btn small", onclick: ctx.quit },
+    h("button", { type: "button", class: "btn small", disabled: Boolean(state.busy), onclick: ctx.quit },
       h("span", { "aria-hidden": "true" }, "⏻ "), t("quit")));
 }
 
@@ -45,7 +45,41 @@ function prepareTile(ctx, plugin, openConfig, busy) {
   }, h("span", { "aria-hidden": "true" }, "⚙ "), t("prepare.title"));
   return tile(t("prepare.title"), t("prepare.desc"), button, plugin.prepared ? done : null,
     h("details", {}, h("summary", {}, t("prepare.options")),
+      extractorForm(busy),
       h("button", { type: "button", class: "btn small", onclick: openConfig }, t("config.title"))));
+}
+
+// Options de l'Extractor (fichiers exclus, longueur minimale, journaux ignorés), enregistrées dans la configuration
+function extractorForm(busy) {
+  const exclude = h("input", { type: "text", id: "opt-exclude_files", class: "input", autocomplete: "off" });
+  const minLength = h("input", {
+    type: "number", id: "opt-min_length", class: "input", min: "1", max: "50", step: "1", required: true,
+  });
+  const ignoreLog = h("input", { type: "checkbox", id: "opt-ignore_log" });
+  const form = h("form", { class: "config-form" },
+    h("div", { class: "field" }, h("label", { for: "opt-exclude_files" }, t("prepare.exclude")), exclude),
+    h("div", { class: "field" }, h("label", { for: "opt-min_length" }, t("prepare.min_length")), minLength),
+    h("div", { class: "field check" }, ignoreLog, h("label", { for: "opt-ignore_log" }, t("prepare.ignore_log"))),
+    h("button", { type: "submit", class: "btn small primary", disabled: busy }, t("config.save")));
+
+  get("/api/config").then((config) => {
+    exclude.value = (config.exclude_files || []).join(", ");
+    minLength.value = String(config.min_length ?? 3);
+    ignoreLog.checked = config.ignore_log !== false;
+  }).catch((e) => notify(e.message, "error"));
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      await post("/api/config", {
+        exclude_files: exclude.value, min_length: Number(minLength.value), ignore_log: ignoreLog.checked,
+      });
+      notify(t("config.saved"), "ok");
+    } catch (e) {
+      notify(e.message, "error");
+    }
+  });
+  return form;
 }
 
 function updateTile(ctx, plugin, busy) {

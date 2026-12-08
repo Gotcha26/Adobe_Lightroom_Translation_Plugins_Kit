@@ -5,8 +5,10 @@ Dépendances : core, core.i18n, core.paths, gui.actions, gui.explorer, gui.jobs,
 
 Description :
 Routes JSON de l'interface web : état, chaînes d'interface, langue, explorateur de dossiers,
-plugin courant, configuration, arrêt, actions (analyse / lancement), jobs, sauvegardes et
-traductions. `Api.dispatch` s'appuie sur une table de routes exactes (méthode, chemin) puis
+plugin courant, configuration (valeurs validées), arrêt, actions (analyse / lancement), jobs,
+sauvegardes et traductions. Les opérations qui touchent le plugin ou la configuration (analyse,
+enregistrement, restauration, écriture de la configuration, arrêt) prennent le verrou des
+actions (`JobManager.exclusive`) : 409 si une action tourne. `Api.dispatch` s'appuie sur une table de routes exactes (méthode, chemin) puis
 sur une liste de routes paramétrées (méthode, expression régulière) ; les erreurs sont
 toujours `{"error": <message traduit>}`. Le flux SSE des jobs est servi par gui.server.
 
@@ -27,19 +29,68 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import core
 from core.i18n import _, get_current_language, get_supported_languages, set_language
-from core.paths import backup_once, backup_path_for,get_i18n_kit_path, get_translator_backup_dir, validate_plugin_path
+from core.paths import backup_once, fresh_backup_dir, get_i18n_kit_path, set_i18n_dir, validate_plugin_path
 from gui import actions, explorer
-from gui.actions import is_prepared, list_backup_sources
+from gui.actions import NotAllowed, is_prepared, list_backup_sources
 from gui.jobs import Busy, JobManager
+from gui.translations import (InvalidValue, StaleVersion, UnknownKey, installed_languages,
+                              language_progress, load_language, save_language)
 from tools.translator.common import parse_translation_file
-from gui.translations import (StaleVersion, UnknownKey, installed_languages, language_progress,
-                              load_language, save_language)
 
-# Clés de configuration modifiables depuis la page
-CONFIG_KEYS = ("prefix", "lang", "temp_dir", "auto_add_gitignore")
+# Clés de configuration modifiables depuis la page, avec leur valeur par défaut (lecture)
+CONFIG_DEFAULTS: Dict[str, Any] = {
+    "prefix": None,
+    "lang": None,
+    "temp_dir": None,
+    "auto_add_gitignore": None,
+    "exclude_files": [],
+    "min_length": 3,
+    "ignore_log": True,
+}
+CONFIG_KEYS = tuple(CONFIG_DEFAULTS)
 
 # Code de langue accepté dans les chemins /api/translations/<lang>
 LANG_RE = re.compile(r"^[a-z]{2,3}$")
+
+# Langue source de la configuration (même règle que le menu terminal : deux lettres)
+CONFIG_LANG_RE = re.compile(r"^[a-z]{2}$")
+
+# Caractères interdits dans le nom du dossier temporaire (séparateurs compris)
+TEMP_DIR_FORBIDDEN = '/\\:*?"<>|'
+
+
+def _clean_config_value(key: str, value: Any) -> Any:
+    """Valeur de configuration validée (normalisée), ou ValueError avec un message traduit."""
+    invalid = ValueError(_("Valeur invalide pour {key}").format(key=key))
+    if key in ("auto_add_gitignore", "ignore_log"):
+        if not isinstance(value, bool):
+            raise invalid
+        return value
+    if key == "prefix":
+        if not isinstance(value, str) or not value.strip():
+            raise invalid
+        return value.strip()
+    if key == "lang":
+        if not isinstance(value, str) or not CONFIG_LANG_RE.match(value.strip()):
+            raise invalid
+        return value.strip()
+    if key == "temp_dir":
+        if not isinstance(value, str) or not value.strip() or value.strip() in (".", ".."):
+            raise invalid
+        if any(char in value for char in TEMP_DIR_FORBIDDEN):
+            raise ValueError(_("Caractères invalides dans le nom: {chars}").format(chars=TEMP_DIR_FORBIDDEN))
+        return value.strip()
+    if key == "min_length":
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 50:
+            raise invalid
+        return value
+    if key == "exclude_files":
+        if isinstance(value, str):
+            return [part.strip() for part in value.split(",") if part.strip()]
+        if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
+            raise invalid
+        return [v.strip() for v in value]
+    raise invalid
 
 def N_(text: str) -> str:
     """Marque une chaîne à extraire pour gettext sans la traduire immédiatement."""
@@ -53,6 +104,9 @@ UI_STRINGS = {
     "prepare.desc": N_("Rend le plugin traduisible : extraction des textes et remplacement dans le code."),
     "prepare.done": N_("Ce plugin est déjà préparé : utilisez Mettre à jour"),
     "prepare.options": N_("Options"),
+    "prepare.exclude": N_("Fichiers Lua à exclure (séparés par des virgules)"),
+    "prepare.min_length": N_("Longueur minimale d'un texte extrait"),
+    "prepare.ignore_log": N_("Ignorer les messages de journalisation (log)"),
     "update.title": N_("Mettre à jour mes traductions"),
     "update.short": N_("Mettre à jour"),
     "update.desc": N_("Resynchronise les fichiers de traduction avec le code du plugin."),
@@ -120,6 +174,7 @@ UI_STRINGS = {
     "sum.replacements": N_("Remplacements"),
     "sum.installed": N_("Installés"),
     "sum.restored": N_("Restaurés"),
+    "sum.removed": N_("Retirés"),
     "sum.deleted": N_("Supprimé"),
     "sum.bytes": N_("Octets"),
     "sum.lang": N_("Langue"),
@@ -300,24 +355,39 @@ class Api:
         return 200, self.plugin_object(normalized)
 
     def _get_config(self, query, body) -> Response:
-        return 200, {key: self.config.get(key) for key in CONFIG_KEYS}
+        return 200, {key: self.config.get(key, default) for key, default in CONFIG_DEFAULTS.items()}
 
     def _set_config(self, query, body) -> Response:
         data = body or {}
         unknown = [key for key in data if key not in CONFIG_KEYS]
         if unknown:
             return _error(400, _("Clé de configuration non autorisée : {key}").format(key=unknown[0]))
-        saved = True
-        for key, value in data.items():
-            saved = bool(self.config.set(key, value)) and saved
+        try:
+            clean = {key: _clean_config_value(key, value) for key, value in data.items()}
+        except ValueError as e:
+            return _error(400, str(e))
+        try:
+            # Une action en cours lit la configuration : pas d'écriture pendant ce temps
+            with self.jobs.exclusive():
+                saved = True
+                for key, value in clean.items():
+                    saved = bool(self.config.set(key, value)) and saved
+                if "temp_dir" in clean:
+                    set_i18n_dir(clean["temp_dir"])
+        except Busy as e:
+            return _error(409, str(e))
         return 200, {"saved": saved}
 
     def _quit(self, query, body) -> Response:
-        if self.on_quit is not None:
-            # Laisse la réponse partir avant l'arrêt du serveur
-            timer = threading.Timer(0.2, self.on_quit)
-            timer.daemon = True
-            timer.start()
+        try:
+            with self.jobs.exclusive():
+                if self.on_quit is not None:
+                    # Laisse la réponse partir avant l'arrêt du serveur
+                    timer = threading.Timer(0.2, self.on_quit)
+                    timer.daemon = True
+                    timer.start()
+        except Busy:
+            return _error(409, _("Une action est en cours, attendez la fin"))
         return 200, {"ok": True}
 
     # -- actions et jobs ------------------------------------------------
@@ -341,9 +411,12 @@ class Api:
         plugin = self._valid_plugin()
         if plugin is None:
             return _error(400, _("Aucun plugin valide sélectionné"))
-        if self.jobs.current() is not None:
-            return _error(409, _("Une action est déjà en cours d'exécution."))
-        return 200, actions.analyze(name, plugin, self._params(body))
+        try:
+            # L'analyse à blanc crée puis retire des sessions : aucune action ne doit tourner en même temps
+            with self.jobs.exclusive():
+                return 200, actions.analyze(name, plugin, self._params(body))
+        except Busy as e:
+            return _error(409, str(e))
 
     def _action_run(self, name: str, query, body) -> Response:
         if name not in actions.ACTIONS:
@@ -351,14 +424,11 @@ class Api:
         plugin = self._valid_plugin()
         if plugin is None:
             return _error(400, _("Aucun plugin valide sélectionné"))
-        params = self._params(body)
-        analysis = actions.analyze(name, plugin, params)
-        if not analysis.get("allowed"):
-            return _error(409, analysis.get("reason") or _("Action non autorisée"))
+        # Pas de nouvelle analyse complète : chaque runner fait ses propres contrôles (NotAllowed)
         try:
-            job = self.jobs.start(name, actions.runner(name, plugin, params))
-        except Busy as e:
-            return _error(409, str(e))
+            job = self.jobs.start(name, actions.runner(name, plugin, self._params(body)))
+        except (Busy, NotAllowed) as e:
+            return _error(409, str(e) or _("Action non autorisée"))
         return 202, {"job_id": job.id}
 
     def _job_get(self, job_id: str, query, body) -> Response:
@@ -407,13 +477,12 @@ class Api:
                 or not all(isinstance(k, str) and isinstance(v, str) for k, v in changes.items())
                 or not isinstance(force, list) or not all(isinstance(k, str) for k in force)):
             return _error(400, _("Requête invalide"))
-        if self.jobs.current() is not None:
-            return _error(409, _("Une action est déjà en cours d'exécution."))
         try:
-            result = save_language(plugin, lang, changes, version, force)
-        except StaleVersion as e:
+            with self.jobs.exclusive():
+                result = save_language(plugin, lang, changes, version, force)
+        except (Busy, StaleVersion) as e:
             return _error(409, str(e))
-        except UnknownKey as e:
+        except (UnknownKey, InvalidValue) as e:
             return _error(400, str(e))
         return 200, {"saved": result.saved, "backup_dir": result.backup_dir,
                      "version": result.version, "errors": result.errors}
@@ -427,8 +496,15 @@ class Api:
         backup_dir = (body or {}).get("backup_dir")
         if not isinstance(backup_dir, str) or not backup_dir:
             return _error(400, _("Requête invalide"))
-        if self.jobs.current() is not None:
-            return _error(409, _("Une action est déjà en cours d'exécution."))
+        try:
+            with self.jobs.exclusive():
+                return self._restore_language(plugin, lang, backup_dir)
+        except Busy as e:
+            return _error(409, str(e))
+
+    @staticmethod
+    def _restore_language(plugin: str, lang: str, backup_dir: str) -> Response:
+        """Remet la langue dans l'état de `backup_dir` (dossier du dossier temporaire du plugin)."""
         root = os.path.realpath(get_i18n_kit_path(plugin))
         real = os.path.realpath(backup_dir)
         try:
@@ -445,13 +521,8 @@ class Api:
         if not valid_bak:
             return _error(400, _("Sauvegarde introuvable"))
         target = os.path.join(plugin, f"TranslatedStrings_{lang}.txt")
-        # Copie de sûreté de l'état courant (nouvelle session Translator) avant d'écraser
-        # (si la session de la seconde courante contient déjà une copie, un suffixe évite de la réutiliser)
-        safety_dir = get_translator_backup_dir(plugin)
-        base_dir, n = safety_dir, 1
-        while os.path.exists(backup_path_for(target, plugin, safety_dir)):
-            n += 1
-            safety_dir = f"{base_dir}_{n}"
+        # Copie de sûreté de l'état courant, dans un dossier neuf, avant d'écraser
+        safety_dir = fresh_backup_dir(plugin)
         backup_once(target, plugin, safety_dir)
         shutil.copy2(source, target)
         return 200, {"version": load_language(plugin, lang).version, "backup_dir": safety_dir}

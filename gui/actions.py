@@ -8,8 +8,10 @@ Description :
 Actions de l'interface web : Préparer, Mettre à jour (AUTOSYNC), Restaurer, Nettoyer le dossier
 temporaire, Comparer deux versions ou deux langues, Ajouter une langue. Chaque action fournit une
 analyse à blanc (contenu de la boîte de confirmation, sans rien laisser dans le plugin) et
-un runner qui exécute l'action avec des étapes lisibles. Aucune fonction métier
-interactive (input) n'est appelée.
+un runner qui exécute l'action avec des étapes lisibles (chaque runner refait ses propres
+contrôles légers et lève NotAllowed). Restaurer copie d'abord l'état actuel dans une
+sauvegarde neuve et sait retirer le fichier de langue installé par Préparer (annulation).
+Aucune fonction métier interactive (input) n'est appelée.
 
 Usage CLI :
     Non pourvu
@@ -28,7 +30,8 @@ import shutil
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.i18n import _
-from core.paths import TOOL_FOLDER_NAMES, find_latest_tool_output, get_i18n_kit_path, get_tool_output_path
+from core.paths import (TOOL_FOLDER_NAMES, backup_once, find_latest_tool_output, fresh_backup_dir,
+                        get_i18n_kit_path, get_tool_output_path)
 from gui.jobs import JobContext
 from gui.translations import installed_languages, language_progress
 
@@ -64,7 +67,7 @@ def _extract(plugin_path: str) -> str:
         lang=get_reference_lang(),
         exclude_files=config.get("exclude_files") or [],
         min_length=config.get("min_length", 3),
-        ignore_log=True,
+        ignore_log=config.get("ignore_log", True),
         silent=True,
     )
     session = find_latest_tool_output(plugin_path, "Extractor")
@@ -182,14 +185,26 @@ def _runner_prepare(plugin_path: str, params: Optional[Dict]) -> Callable[[JobCo
         strings = len(parse_translation_file(ref_file)) if os.path.isfile(ref_file) else 0
 
         ctx.step(_("Pose des clés LOC"))
-        ok, report = process_plugin_directory(plugin_path, session, dry_run=False, create_backup=True, silent=True)
+        # Session Applicator créée ici : son dossier de sauvegarde est connu avant toute écriture
+        applicator_output = get_tool_output_path(plugin_path, "Applicator", create=True)
+        backup_dir = os.path.join(applicator_output, "backups")
+        # En cas d'échec, le résumé partiel permet d'« Annuler (restaurer) » depuis la page
+        ctx.set_summary({"backup_dir": backup_dir, "installed": []})
+        ok, report = process_plugin_directory(plugin_path, session, dry_run=False, create_backup=True,
+                                              silent=True, backup_dir=backup_dir)
         if not ok:
-            raise RuntimeError("; ".join(str(e.get("error", e)) for e in report.errors))
+            raise RuntimeError(_("{error} (sauvegarde des fichiers Lua : {dir})").format(
+                error="; ".join(str(e.get("error", e)) for e in report.errors), dir=backup_dir))
 
         ctx.step(_("Installation du fichier de langue de référence"))
-        ok, installed = install_translation_files(plugin_path, session)
+        try:
+            ok, installed = install_translation_files(plugin_path, session)
+            error = "" if ok else _("{filename} non généré par Extractor").format(filename=get_reference_filename())
+        except OSError as exc:
+            ok, installed, error = False, [], str(exc)
         if not ok:
-            raise RuntimeError(_("{filename} non généré par Extractor").format(filename=get_reference_filename()))
+            ctx.set_summary({"backup_dir": backup_dir, "installed": installed})
+            raise RuntimeError(_("{error} (sauvegarde des fichiers Lua : {dir})").format(error=error, dir=backup_dir))
 
         ctx.step(_("Rapport"))
         summary = {
@@ -197,7 +212,8 @@ def _runner_prepare(plugin_path: str, params: Optional[Dict]) -> Callable[[JobCo
             "files": len(_changed_files(report, plugin_path)),
             "replacements": report.stats["total_replacements"],
             "installed": installed,
-            "report_dir": find_latest_tool_output(plugin_path, "Applicator"),
+            "backup_dir": backup_dir,
+            "report_dir": applicator_output,
         }
         ctx.set_summary(summary)
         return summary
@@ -206,6 +222,9 @@ def _runner_prepare(plugin_path: str, params: Optional[Dict]) -> Callable[[JobCo
 
 
 def _runner_autosync(plugin_path: str, params: Optional[Dict]) -> Callable[[JobContext], Dict]:
+    if not is_prepared(plugin_path):
+        raise NotAllowed(_("Ce plugin n'est pas encore préparé : utilisez Préparer"))
+
     def run(ctx: JobContext) -> Dict:
         from tools.translator.autosync import run_autosync
         from tools.translator.config_loader import get_update_filename
@@ -318,6 +337,30 @@ def list_backup_sources(plugin_path: str) -> List[Dict[str, Any]]:
     return sources
 
 
+# Fichier de langue installé par « Préparer » (retiré quand on annule la préparation)
+_INSTALLED_RE = re.compile(r"^TranslatedStrings_[A-Za-z0-9_-]+\.txt$")
+
+
+def _installed_to_remove(plugin_path: str, pairs: List[Tuple[str, str]], params: Optional[Dict]) -> List[str]:
+    """
+    Chemins des fichiers `params["remove_installed"]` à retirer après la restauration (annulation
+    de « Préparer »). Seuls des TranslatedStrings_xx.txt de la racine du plugin, que la sauvegarde
+    ne restaure pas elle-même, sont acceptés (NotAllowed sinon) ; un fichier déjà absent est ignoré.
+    """
+    names = (params or {}).get("remove_installed") or []
+    if not isinstance(names, list):
+        raise NotAllowed(_("Requête invalide"))
+    restored = {_norm(target) for target, _bak in pairs}
+    paths: List[str] = []
+    for name in names:
+        path = os.path.join(plugin_path, name) if isinstance(name, str) else ""
+        if not path or not _INSTALLED_RE.match(name) or _norm(path) in restored:
+            raise NotAllowed(_("Fichier installé non retirable : {file}").format(file=name))
+        if os.path.isfile(path):
+            paths.append(path)
+    return paths
+
+
 def _analyze_restore(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
     title = _("Restaurer une sauvegarde")
     source = _find_source(plugin_path, (params or {}).get("backup_dir"))
@@ -327,9 +370,15 @@ def _analyze_restore(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]
     pairs = _restore_pairs(plugin_path, backup_dir)
     if not pairs:
         return _refused(title, _("Cette sauvegarde ne contient aucun fichier"))
+    try:
+        installed = _installed_to_remove(plugin_path, pairs, params)
+    except NotAllowed as e:
+        return _refused(title, str(e))
     files = [os.path.relpath(src, plugin_path).replace("\\", "/") for src, _bak in pairs]
     lines = [_("{n} fichiers seront remplacés par leur sauvegarde du {date}").format(
         n=len(pairs), date=_session_label(label))]
+    lines += [_("Le fichier {file} installé sera retiré").format(file=os.path.basename(path)) for path in installed]
+    lines.append(_("L'état actuel sera d'abord copié dans une nouvelle sauvegarde"))
     return {"title": title, "lines": lines, "backup_dir": backup_dir,
             "details": {"files": files, "added": [], "changed": []}, "allowed": True, "reason": None}
 
@@ -342,16 +391,33 @@ def _runner_restore(plugin_path: str, params: Optional[Dict]) -> Callable[[JobCo
     pairs = _restore_pairs(plugin_path, backup_dir)
     if not pairs:
         raise NotAllowed(_("Cette sauvegarde ne contient aucun fichier"))
+    installed = _installed_to_remove(plugin_path, pairs, params)
 
     def run(ctx: JobContext) -> Dict:
         from tools.toolbox.restore_backup import restore_files
+
+        # Copie de sûreté de tout ce qui va être écrasé ou retiré, dans un dossier neuf
+        ctx.step(_("Copie de sûreté de l'état actuel"))
+        safety_dir: Optional[str] = fresh_backup_dir(plugin_path)
+        for target in [t for t, _bak in pairs] + installed:
+            if os.path.isfile(target):
+                backup_once(target, plugin_path, safety_dir)
+        if not os.listdir(safety_dir):
+            os.rmdir(safety_dir)
+            safety_dir = None
+        ctx.set_summary({"backup_dir": backup_dir, "safety_backup_dir": safety_dir})
 
         ctx.step(_("Restauration"))
         restored = restore_files(pairs)
         if restored != len(pairs):
             raise RuntimeError(_("{n} fichiers sur {total} restaurés").format(n=restored, total=len(pairs)))
+        removed = []
+        for path in installed:
+            os.remove(path)
+            removed.append(os.path.basename(path))
         ctx.step(_("Rapport"))
-        summary = {"restored": restored, "backup_dir": backup_dir}
+        summary = {"restored": restored, "removed": removed, "backup_dir": backup_dir,
+                   "safety_backup_dir": safety_dir}
         ctx.set_summary(summary)
         return summary
 
