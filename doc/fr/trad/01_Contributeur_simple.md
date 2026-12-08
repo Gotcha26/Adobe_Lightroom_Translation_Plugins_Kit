@@ -19,7 +19,7 @@ L'interface graphique du toolkit s'ouvre dans votre navigateur et affiche vos tr
 3. Dans la tuile **Traduire**, cliquez sur la pastille de votre langue (par exemple `fr`).
 4. Filtrez sur **À faire** : seules les lignes à traduire apparaissent. Cliquez une ligne, saisissez la traduction dans le volet de droite ; **Entrée** valide et passe à la suivante, **Maj + Entrée** ajoute un saut de ligne.
 5. Les éléments à conserver (`%s`, `%d`, `\n`…) sont listés sous le champ ; un avertissement apparaît s'il en manque.
-6. Cliquez sur **Enregistrer**. Une sauvegarde du fichier est créée automatiquement, et **Annuler** défait vos dernières modifications.
+6. Cliquez sur **Enregistrer**. Une sauvegarde du fichier est créée automatiquement, et **Annuler les modifications** défait votre dernier enregistrement.
 
 Vous n'avez rien d'autre à installer. Si l'interface n'est pas disponible, passez à la méthode de secours ci-dessous.
 

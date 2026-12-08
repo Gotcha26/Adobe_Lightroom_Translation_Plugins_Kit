@@ -158,7 +158,7 @@ UI_STRINGS = {
     "tr.stale": N_("Le fichier a changé, rechargez"),
     "tr.reload": N_("Recharger"),
     "tr.saved": N_("Enregistré · sauvegarde dans {dir}"),
-    "tr.undo": N_("Annuler"),
+    "tr.undo": N_("Annuler les modifications"),
     "tr.undone": N_("Modifications annulées"),
     "tr.errors": N_("Éléments à conserver manquants dans {n} lignes"),
     "tr.panel.title": N_("Entrée"),
