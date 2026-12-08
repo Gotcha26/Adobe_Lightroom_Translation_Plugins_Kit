@@ -6,8 +6,8 @@ Dépendances : gui.api, gui.jobs, core.i18n
 Description :
 Serveur HTTP local de l'interface web (127.0.0.1 uniquement). Protégé par un jeton aléatoire
 (cookie lrtk_key ou en-tête X-LRTK-Key), contrôle de l'en-tête Origin sur les POST, taille
-de corps limitée, fichiers statiques de gui/static servis sans cache. Les routes /api/*
-sont déléguées à gui.api.Api.
+de corps limitée, fichiers statiques de gui/static servis sans cache. Le flux SSE
+/api/jobs/<id>/events est écrit ici ; les autres routes /api/* sont déléguées à gui.api.Api.
 
 Usage CLI :
     Non pourvu
@@ -20,6 +20,8 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
 import json
 import os
+import queue
+import re
 import secrets
 import threading
 import webbrowser
@@ -34,7 +36,8 @@ from gui.jobs import JobManager
 COOKIE_NAME = "lrtk_key"
 KEY_HEADER = "X-LRTK-Key"
 MAX_BODY = 1024 * 1024  # 1 MiB
-STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+EVENTS_RE = re.compile(r"^/api/jobs/([0-9a-f]+)/events$")
+STATIC_DIR =os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -133,6 +136,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self._token_ok():
             self._send_json(403, {"error": _("Clé invalide : relancez la GUI")})
             return
+        if method == "GET":
+            events_match = EVENTS_RE.match(parsed.path)
+            if events_match:
+                self._stream_events(events_match.group(1))
+                return
         body: Optional[Dict] = None
         if method == "POST":
             if not self._origin_ok():
@@ -164,6 +172,47 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # une route ne doit jamais faire tomber le serveur ni fuiter son erreur
             status, payload = 500, {"error": _("Erreur interne")}
         self._send_json(status, payload)
+
+    def _write_event(self, event: Dict[str, Any]) -> None:
+        self.wfile.write(f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode("utf-8"))
+        self.wfile.flush()
+
+    def _stream_events(self, job_id: str) -> None:
+        """Relaie les événements d'un job en Server-Sent Events, jusqu'à l'événement `done`.
+
+        Limite assumée : `queue.get` consomme les événements, un second client SSE sur le même
+        job manquerait ceux déjà lus (un onglet par job). Un job déjà terminé à la connexion
+        est rejoué depuis son instantané (étapes courantes puis fin), ce qui couvre une
+        reconnexion tardive.
+        """
+        job = self.server.api.jobs.get(job_id)
+        if job is None:
+            self._send_json(404, {"error": _("Job inconnu")})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        try:
+            if job.status != "running":
+                snap = job.snapshot()
+                self._write_event({"type": "step", "steps": snap["steps"]})
+                self._write_event({"type": "done", "status": snap["status"],
+                                   "summary": snap["summary"], "error": snap["error"]})
+                return
+            while True:
+                try:
+                    event = job.events.get(timeout=15)
+                except queue.Empty:
+                    self.wfile.write(b": ping\n\n")
+                    self.wfile.flush()
+                    continue
+                self._write_event(event)
+                if event.get("type") == "done":
+                    return
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def _drain(self, length: int) -> None:
         """Consomme (sans le garder) un corps refusé, pour que le client reçoive bien la réponse."""

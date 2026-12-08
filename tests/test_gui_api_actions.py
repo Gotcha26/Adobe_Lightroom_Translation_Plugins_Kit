@@ -1,0 +1,90 @@
+"""Tests des routes d'actions (analyse, lancement, flux SSE) et de traductions de la GUI web."""
+
+import json
+import urllib.request
+
+from tests.conftest import _call
+
+
+def _sse(server, job_id):
+    req = urllib.request.Request(f"http://127.0.0.1:{server.port}/api/jobs/{job_id}/events")
+    req.add_header("X-LRTK-Key", server.token)
+    events = []
+    with urllib.request.urlopen(req, timeout=120) as r:
+        assert r.headers["Content-Type"].startswith("text/event-stream")
+        for raw in r:
+            line = raw.decode().rstrip("\n")
+            if line.startswith("data: "):
+                ev = json.loads(line[6:])
+                events.append(ev)
+                if ev["type"] == "done":
+                    break
+    return events
+
+
+def test_analyze_then_run_autosync_streams_steps(server, plugin_dir):
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    s, ana, _ = _call(server, "POST", "/api/actions/autosync/analyze")
+    assert s == 200 and ana["allowed"] and len(ana["lines"]) == 4
+    s, body, _ = _call(server, "POST", "/api/actions/autosync/run")
+    assert s == 202
+    events = _sse(server, body["job_id"])
+    assert events[-1]["status"] == "done", events[-1]
+    assert any(e["type"] == "step" for e in events)
+    s, snap, _ = _call(server, "GET", f"/api/jobs/{body['job_id']}")
+    assert s == 200 and snap["status"] == "done"
+    # Job terminé : la reconnexion rejoue l'état courant puis la fin
+    replay = _sse(server, body["job_id"])
+    assert replay[0]["type"] == "step" and replay[-1]["type"] == "done"
+
+
+def test_run_refused_when_not_allowed(server, plugin_dir):
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    assert _call(server, "POST", "/api/actions/prepare/run")[0] == 409
+
+
+def test_actions_need_plugin(server):
+    assert _call(server, "POST", "/api/actions/autosync/analyze")[0] == 400
+    assert _call(server, "POST", "/api/actions/nope/analyze")[0] == 404
+
+
+def test_jobs_unknown_and_events_need_key(server):
+    assert _call(server, "GET", "/api/jobs/zzz")[0] == 404
+    assert _call(server, "GET", "/api/jobs/zzz/events")[0] == 404
+    assert _call(server, "GET", "/api/jobs/zzz/events", key=False)[0] == 403
+
+
+def test_backups_needs_plugin_then_lists(server, plugin_dir):
+    assert _call(server, "GET", "/api/backups")[0] == 400
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    s, body, _ = _call(server, "GET", "/api/backups")
+    assert s == 200 and isinstance(body["sources"], list)
+
+
+def test_translations_get_save_conflict_restore(server, plugin_dir):
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    s, table, _ = _call(server, "GET", "/api/translations/fr")
+    assert s == 200 and table["total"] > 0
+    key = table["rows"][0]["key"]
+    s, res, _ = _call(server, "POST", "/api/translations/fr",
+                      {"version": table["version"], "changes": {key: "Bonjour"}, "force": []})
+    assert s == 200 and res["saved"] == 1 and res["backup_dir"]
+    s, _, _ = _call(server, "POST", "/api/translations/fr",
+                    {"version": table["version"], "changes": {key: "Encore"}, "force": []})
+    assert s == 409
+    s, back, _ = _call(server, "POST", "/api/translations/fr/restore", {"backup_dir": res["backup_dir"]})
+    assert s == 200 and back["version"]
+    assert _call(server, "GET", "/api/translations/fr")[1]["rows"][0]["value"] == table["rows"][0]["value"]
+    assert _call(server, "GET", "/api/translations/de")[0] == 404
+
+
+def test_translations_bad_requests(server, plugin_dir, tmp_path):
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    table = _call(server, "GET", "/api/translations/fr")[1]
+    assert _call(server, "GET", "/api/translations/..%2Fx")[0] == 404
+    assert _call(server, "POST", "/api/translations/fr", {"changes": {}})[0] == 400
+    assert _call(server, "POST", "/api/translations/fr",
+                 {"version": table["version"], "changes": {"__nope__": "x"}, "force": []})[0] == 400
+    # restauration hors du dossier temporaire du plugin : refusée
+    assert _call(server, "POST", "/api/translations/fr/restore", {"backup_dir": str(tmp_path)})[0] == 400
+    assert _call(server, "POST", "/api/translations/fr/restore", {})[0] == 400
