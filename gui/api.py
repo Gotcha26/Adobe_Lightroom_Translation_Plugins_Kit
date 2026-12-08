@@ -7,7 +7,8 @@ Description :
 Routes JSON de l'interface web : état, chaînes d'interface, langue, explorateur de dossiers,
 plugin courant, configuration (valeurs validées), arrêt, ouverture d'un dossier de sortie dans
 l'explorateur du système, actions (analyse / lancement), jobs, sauvegardes, aperçu du retour à
-l'état d'origine et traductions. Les opérations qui touchent le plugin ou la configuration (analyse,
+l'état d'origine, traductions, et aller-retour de traduction par une IA (export contextualisé
+puis import des valeurs, marquées à relire). Les opérations qui touchent le plugin ou la configuration (analyse,
 enregistrement, restauration, écriture de la configuration, arrêt) prennent le verrou des
 actions (`JobManager.exclusive`) : 409 si une action tourne. `Api.dispatch` s'appuie sur une table de routes exactes (méthode, chemin) puis
 sur une liste de routes paramétrées (méthode, expression régulière) ; les erreurs sont
@@ -33,7 +34,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import core
 from core.i18n import _, get_current_language, get_supported_languages, set_language
 from core.paths import backup_once, fresh_backup_dir, get_i18n_kit_path, set_i18n_dir, validate_plugin_path
-from gui import actions, explorer
+from gui import actions, explorer, translate_export
 from gui.actions import NotAllowed, is_prepared, list_backup_sources
 from gui.jobs import Busy, JobManager
 from gui.translations import (InvalidValue, StaleVersion, UnknownKey, installed_languages,
@@ -49,6 +50,7 @@ CONFIG_DEFAULTS: Dict[str, Any] = {
     "exclude_files": [],
     "min_length": 3,
     "ignore_log": True,
+    "corpora_dirs": [],
 }
 CONFIG_KEYS = tuple(CONFIG_DEFAULTS)
 
@@ -87,6 +89,17 @@ def _clean_config_value(key: str, value: Any) -> Any:
         if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 50:
             raise invalid
         return value
+    if key == "corpora_dirs":
+        # Dossiers de référence terminologique donnés à une IA : ils doivent exister, sinon
+        # l'option « mon agent a accès à mes fichiers » annoncerait des chemins morts
+        values = [part.strip() for part in value.split(",")] if isinstance(value, str) else value
+        if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+            raise invalid
+        cleaned = [v.strip() for v in values if v.strip()]
+        for path in cleaned:
+            if not os.path.isdir(path):
+                raise ValueError(_("Dossier introuvable : {path}").format(path=path))
+        return cleaned
     if key == "exclude_files":
         if isinstance(value, str):
             return [part.strip() for part in value.split(",") if part.strip()]
@@ -290,6 +303,8 @@ class Api:
             ("GET", re.compile(r"^/api/translations/([^/]+)$"), self._translation_get),
             ("POST", re.compile(r"^/api/translations/([^/]+)$"), self._translation_save),
             ("POST", re.compile(r"^/api/translations/([^/]+)/restore$"), self._translation_restore),
+            ("POST", re.compile(r"^/api/translations/([^/]+)/export$"), self._translation_export),
+            ("POST", re.compile(r"^/api/translations/([^/]+)/import$"), self._translation_import),
         ]
 
     def dispatch(self, method: str, path: str, query: Dict[str, List[str]],
@@ -575,3 +590,103 @@ class Api:
         backup_once(target, plugin, safety_dir)
         shutil.copy2(source, target)
         return 200, {"version": load_language(plugin, lang).version, "backup_dir": safety_dir}
+
+    def _translation_export(self, lang: str, query, body) -> Response:
+        """Écrit le ou les fichiers TRANSLATE enrichis à donner à une IA."""
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        if not self._installed_lang(plugin, lang):
+            return _error(404, _("Langue introuvable"))
+        data = body or {}
+        keys, chunk = data.get("keys"), data.get("chunk", 150)
+        if (not isinstance(keys, list) or not keys
+                or not all(isinstance(k, str) for k in keys)
+                or isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 0):
+            return _error(400, _("Requête invalide"))
+        known = {row.key for row in load_language(plugin, lang).rows}
+        unknown = [key for key in keys if key not in known]
+        if unknown:
+            return _error(400, _("Clé inconnue : {key}").format(key=unknown[0]))
+        corpora = []
+        if data.get("with_corpora"):
+            corpora = translate_export.corpora_paths(lang, self.config.get("corpora_dirs", []))
+        try:
+            with self.jobs.exclusive():
+                return 200, translate_export.write_export(plugin, lang, keys, chunk, corpora)
+        except Busy as e:
+            return _error(409, str(e))
+        except OSError as e:
+            return _error(500, str(e))
+
+    def _translation_import(self, lang: str, query, body) -> Response:
+        """Applique un ou plusieurs fichiers TRANSLATE revenus d'une IA."""
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        if not self._installed_lang(plugin, lang):
+            return _error(404, _("Langue introuvable"))
+        data = body or {}
+        content, paths, version = data.get("content"), data.get("paths", []), data.get("version")
+        if (not isinstance(version, str) or not isinstance(paths, list)
+                or not all(isinstance(p, str) for p in paths)
+                or (content is not None and not isinstance(content, str))
+                or (not content and not paths)):
+            return _error(400, _("Requête invalide"))
+        try:
+            with self.jobs.exclusive():
+                return self._apply_translate_files(plugin, lang, content, paths, version)
+        except Busy as e:
+            return _error(409, str(e))
+        except StaleVersion as e:
+            return _error(409, str(e))
+        except InvalidValue as e:
+            return _error(400, str(e))
+        except OSError as e:
+            return _error(400, str(e))
+
+    @staticmethod
+    def _apply_translate_files(plugin: str, lang: str, content: Optional[str],
+                               paths: List[str], version: str) -> Response:
+        """Lit les sources, classe chaque clé, puis écrit en marquant les valeurs à relire."""
+        from tools.translator.common import MARKER_NEEDS_REVIEW
+
+        texts = []
+        if content:
+            # Le collage est tracé sur le disque, au même endroit que les exports
+            kept = translate_export.store_pasted(plugin, lang, content)
+            texts.append((kept, content))
+        for path in paths:
+            if not os.path.isfile(path):
+                return _error(400, _("Fichier introuvable : {path}").format(path=path))
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                texts.append((path, f.read()))
+
+        rows = {row.key: row for row in load_language(plugin, lang).rows}
+        proposed, blocks = {}, 0
+        for _source, text in texts:
+            blocks += translate_export.count_entries(text)
+            proposed.update(translate_export.read_export(text))
+
+        rejected, changes, unchanged = [], {}, 0
+        for key, value in proposed.items():
+            row = rows.get(key)
+            if row is None:
+                rejected.append({"key": key, "reason": _("Clé inconnue")})
+            elif value == row.value:
+                unchanged += 1
+            else:
+                changes[key] = value
+
+        empty = max(blocks - len(proposed), 0)
+        if not changes:
+            return 200, {"applied": 0, "empty": empty, "unchanged": unchanged,
+                         "rejected": rejected, "backup_dir": None, "version": version}
+
+        result = save_language(plugin, lang, changes, version, mark=MARKER_NEEDS_REVIEW)
+        for key, missing in result.errors.items():
+            rejected.append({"key": key, "reason": _("Éléments à conserver manquants : {tokens}").format(
+                tokens=", ".join(missing))})
+        return 200, {"applied": result.saved, "empty": empty, "unchanged": unchanged,
+                     "rejected": rejected, "backup_dir": result.backup_dir,
+                     "version": result.version}

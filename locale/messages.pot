@@ -6415,3 +6415,22 @@ msgstr ""
 #: gui/translate_export.py
 msgid "valeur d'une liste de choix"
 msgstr ""
+
+#: gui/api.py
+msgid "Clé inconnue"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "Dossier introuvable : {path}"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "Fichier introuvable : {path}"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "Éléments à conserver manquants : {tokens}"
+msgstr ""

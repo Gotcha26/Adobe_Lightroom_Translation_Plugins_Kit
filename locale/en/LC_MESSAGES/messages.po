@@ -6801,3 +6801,22 @@ msgstr "title or field label, short"
 #: gui/translate_export.py
 msgid "valeur d'une liste de choix"
 msgstr "value of a drop-down list"
+
+#: gui/api.py
+msgid "Clé inconnue"
+msgstr "Unknown key"
+
+#: gui/api.py
+#, python-brace-format
+msgid "Dossier introuvable : {path}"
+msgstr "Folder not found: {path}"
+
+#: gui/api.py
+#, python-brace-format
+msgid "Fichier introuvable : {path}"
+msgstr "File not found: {path}"
+
+#: gui/api.py
+#, python-brace-format
+msgid "Éléments à conserver manquants : {tokens}"
+msgstr "Missing items to keep: {tokens}"

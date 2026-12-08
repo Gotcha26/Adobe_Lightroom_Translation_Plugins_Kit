@@ -118,3 +118,56 @@ def test_restore_refused_without_bak_in_temp_folder(server, plugin_dir):
     with open(os.path.join(empty, "TranslatedStrings_fr.txt.bak"), "w", encoding="utf-8"):
         pass
     assert _call(server, "POST", "/api/translations/fr/restore", {"backup_dir": empty})[0] == 400
+
+
+def _target_lang(server, plugin_dir):
+    """Plugin choisi, et code d'une langue cible installée (la référence est exclue)."""
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    languages = _call(server, "GET", "/api/state")[1]["plugin"]["languages"]
+    assert languages, "le plugin de test doit avoir une langue cible"
+    return languages[0]["code"]
+
+
+def test_export_then_import_round_trip(server, plugin_dir):
+    lang = _target_lang(server, plugin_dir)
+    table = _call(server, "GET", f"/api/translations/{lang}")[1]
+    keys = [row["key"] for row in table["rows"]][:3]
+    status, body, _h = _call(server, "POST", f"/api/translations/{lang}/export",
+                             {"keys": keys, "chunk": 0, "with_corpora": False})
+    assert status == 200 and body["rows"] == 3 and len(body["files"]) == 1
+    filled = "\n".join(f"[KEY] {key}\n[FR] \u2192 Traduction {n}" for n, key in enumerate(keys))
+    status, body, _h = _call(server, "POST", f"/api/translations/{lang}/import",
+                             {"content": filled, "version": table["version"]})
+    assert status == 200, body
+    assert body["applied"] == 3
+    rows = {r["key"]: r for r in _call(server, "GET", f"/api/translations/{lang}")[1]["rows"]}
+    assert rows[keys[0]]["value"] == "Traduction 0"
+    assert rows[keys[0]]["state"] == "todo"
+
+
+def test_import_refuses_a_stale_version(server, plugin_dir):
+    lang = _target_lang(server, plugin_dir)
+    key = _call(server, "GET", f"/api/translations/{lang}")[1]["rows"][0]["key"]
+    assert _call(server, "POST", f"/api/translations/{lang}/import",
+                 {"content": f"[KEY] {key}\n[FR] \u2192 X", "version": "0:0"})[0] == 409
+
+
+def test_import_reports_an_unknown_key_instead_of_failing(server, plugin_dir):
+    lang = _target_lang(server, plugin_dir)
+    table = _call(server, "GET", f"/api/translations/{lang}")[1]
+    body = _call(server, "POST", f"/api/translations/{lang}/import",
+                 {"content": "[KEY] $$$/Absente\n[FR] \u2192 X", "version": table["version"]})[1]
+    assert body["applied"] == 0 and body["rejected"][0]["key"] == "$$$/Absente"
+
+
+def test_export_needs_known_keys(server, plugin_dir):
+    lang = _target_lang(server, plugin_dir)
+    assert _call(server, "POST", f"/api/translations/{lang}/export",
+                 {"keys": ["$$$/Absente"], "chunk": 0, "with_corpora": False})[0] == 400
+
+
+def test_config_accepts_an_existing_corpora_dir_and_rejects_a_missing_one(server, tmp_path):
+    existing = str(tmp_path)
+    assert _call(server, "POST", "/api/config", {"corpora_dirs": [existing]})[0] == 200
+    assert _call(server, "GET", "/api/config")[1]["corpora_dirs"] == [existing]
+    assert _call(server, "POST", "/api/config", {"corpora_dirs": ["Z:/nulle/part"]})[0] == 400

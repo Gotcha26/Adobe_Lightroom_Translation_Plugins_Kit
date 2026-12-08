@@ -338,3 +338,42 @@ def read_export(text: str) -> Dict[str, str]:
 def count_entries(text: str) -> int:
     """Nombre de blocs `[KEY]` d'un fichier revenu, cibles vides comprises."""
     return sum(1 for line in text.splitlines() if line.startswith(TRANSLATE_KEY))
+
+
+def store_pasted(plugin_path: str, lang: str, content: str) -> str:
+    """Écrit un contenu collé sous le dossier des exports, pour garder trace de l'import."""
+    out_dir = os.path.join(get_tool_output_path(plugin_path, "Translator"), AI_SUBDIR)
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "IMPORT_{lang}.ai.txt".format(lang=lang))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return path
+
+
+# -- corpus de référence ----------------------------------------------------
+
+# Emplacements usuels d'une installation Lightroom Classic, par plateforme
+LIGHTROOM_ROOTS = (
+    r"C:\Program Files\Adobe\Adobe Lightroom Classic\Resources",
+    "/Applications/Adobe Lightroom Classic/Adobe Lightroom Classic.app/Contents/Resources",
+)
+
+
+def corpora_paths(lang: str, extra_dirs: Optional[List[str]] = None) -> List[str]:
+    """
+    Références terminologiques présentes sur ce poste, pour la langue cible.
+
+    Le fichier de Lightroom dépend de la langue : `Resources/<lang>/TranslatedStrings.txt`.
+    Les autres dossiers viennent de la configuration : le toolkit n'a aucun moyen de deviner
+    où vivent, par exemple, les fichiers de langue d'un autre projet.
+    """
+    found: List[str] = []
+    for root in LIGHTROOM_ROOTS:
+        candidate = os.path.join(root, lang, "TranslatedStrings.txt")
+        if os.path.isfile(candidate):
+            found.append(candidate)
+            break
+    for path in extra_dirs or []:
+        if os.path.isdir(path):
+            found.append(path)
+    return found
