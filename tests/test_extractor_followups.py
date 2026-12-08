@@ -198,15 +198,15 @@ def test_anchored_search_end_to_end(tmp_path, isolated_config):
 
 def test_log_call_spans():
     line = 'log:info("Starting export"); title = "Export file"'
-    assert log_call_spans(line) == [(8, line.index(";"))]
-    assert log_call_spans('logInfo("a", f("b")) x = "c"') == [(7, 20)]
+    assert log_call_spans(line) == ([(8, line.index(";"))], None)
+    assert log_call_spans('logInfo("a", f("b")) x = "c"') == ([(7, 20)], None)
     # Appel sans parenthèses (sucre Lua) : seul le littéral est l'argument
     line = 'log:trace "Some message"; title = "Shown"'
-    assert log_call_spans(line) == [(10, 24)]
+    assert log_call_spans(line) == ([(10, 24)], None)
     # « log( » à l'intérieur d'une chaîne n'est pas un appel de log
-    assert log_call_spans('title = "See log(s) here"') == []
-    # Appel non fermé sur la ligne : jusqu'à la fin de la ligne
-    assert log_call_spans('log("a", "b"') == [(3, 12)]
+    assert log_call_spans('title = "See log(s) here"') == ([], None)
+    # Appel non fermé sur la ligne : jusqu'à la fin de la ligne, resté ouvert
+    assert log_call_spans('log("a", "b"') == ([(3, 12)], ('(', 1))
 
 
 def test_log_and_ui_literal_on_same_line(tmp_path, isolated_config):
@@ -234,10 +234,10 @@ def test_log_call_sugar_and_ui_literal(tmp_path):
 def test_log_call_table_sugar_spans():
     # Appel avec une table pour argument (sucre Lua `f{...}`) : accolades équilibrées
     line = 'log:info{ title = "In log", n = { 1 } }; t = { title = "Shown" }'
-    assert log_call_spans(line) == [(8, line.index(";"))]
+    assert log_call_spans(line) == ([(8, line.index(";"))], None)
     # Accolade dans un littéral du log : ignorée ; table non fermée : fin de ligne
     line = 'log:info { "a } b", title = "x"'
-    assert log_call_spans(line) == [(9, len(line))]
+    assert log_call_spans(line) == ([(9, len(line))], ('{', 1))
 
 
 def test_log_call_table_sugar_and_ui_literal(tmp_path):

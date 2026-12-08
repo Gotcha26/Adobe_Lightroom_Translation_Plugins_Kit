@@ -11,7 +11,7 @@ qui analyse les fichiers Lua, gère les contextes multi-lignes, les concaténati
 Usage CLI :
     Non pourvu
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -49,7 +49,9 @@ class MultiLineContext:
     la chaîne concaténée soit complète.
 
     Stocke chaque ligne avec son numéro pour pouvoir retrouver la ligne exacte
-    d'une chaîne extraite.
+    d'une chaîne extraite. Les lignes stockées sont les lignes de code
+    (commentaires et arguments de log effacés, colonnes inchangées) ; la ligne
+    source correspondante est gardée à part pour l'affichage.
     """
 
     def __init__(self):
@@ -57,25 +59,29 @@ class MultiLineContext:
         self.pattern_name = ""
         self.start_line = 0
         self.paren_depth = 0
-        self.lines_with_numbers = []  # Liste de tuples (line_num, line_content)
+        self.lines_with_numbers = []  # Liste de tuples (line_num, ligne de code)
+        self.source_lines = {}  # line_num -> ligne source
         self.is_concatenation = False
 
-    def start(self, pattern_name: str, line_num: int, line: str):
-        """Démarre un nouveau contexte multi-ligne."""
+    def start(self, pattern_name: str, line_num: int, line: str,
+              source: Optional[str] = None):
+        """Démarre un nouveau contexte multi-ligne (source : ligne source, défaut line)."""
         self.active = True
         self.pattern_name = pattern_name
         self.start_line = line_num
         self.paren_depth = line.count('(') - line.count(')')
         self.lines_with_numbers = [(line_num, line)]
+        self.source_lines = {line_num: line if source is None else source}
         self.is_concatenation = line.rstrip().endswith('..')
 
-    def add_line(self, line_num: int, line: str) -> bool:
+    def add_line(self, line_num: int, line: str, source: Optional[str] = None) -> bool:
         """
         Ajoute une ligne au contexte.
 
         Args:
             line_num: Numéro de la ligne
-            line: Contenu de la ligne
+            line: Ligne de code (zones ignorées effacées)
+            source: Ligne source correspondante (défaut : line)
 
         Returns:
             True si le contexte est maintenant complet
@@ -84,6 +90,7 @@ class MultiLineContext:
             return False
 
         self.lines_with_numbers.append((line_num, line))
+        self.source_lines[line_num] = line if source is None else source
         self.paren_depth += line.count('(') - line.count(')')
 
         line_stripped = line.rstrip()
@@ -101,6 +108,7 @@ class MultiLineContext:
         self.start_line = 0
         self.paren_depth = 0
         self.lines_with_numbers = []
+        self.source_lines = {}
         self.is_concatenation = False
 
     def get_combined_content(self) -> str:
@@ -152,13 +160,22 @@ class LocalizableStringExtractor:
         # Contexte multi-ligne
         self.multi_line_ctx = MultiLineContext()
 
-    def _blank_log_calls(self, text: str) -> str:
-        """Efface (espaces) les arguments des appels de log et compte la ligne."""
-        spans = log_call_spans(text)
+    def _blank_log_calls(self, text: str, open_call: Optional[Tuple[str, int]] = None
+                         ) -> Tuple[str, Optional[Tuple[str, int]]]:
+        """
+        Efface (espaces) les arguments des appels de log et compte la ligne.
+
+        Args:
+            open_call: Appel de log resté ouvert à la ligne précédente (voir log_call_spans)
+
+        Returns:
+            (ligne effacée, appel de log encore ouvert en fin de ligne ou None)
+        """
+        spans, open_call = log_call_spans(text, open_call)
         if not spans:
-            return text
+            return text, open_call
         self.stats.log_lines_ignored += 1
-        return blank_spans(text, spans)
+        return blank_spans(text, spans), open_call
 
     def _is_ignored_text(self, real_text: str, line_context: Optional[str]) -> bool:
         """
@@ -223,6 +240,8 @@ class LocalizableStringExtractor:
         self.multi_line_ctx.reset()
         # Niveau du commentaire bloc --[=*[ ouvert ('=' * n), None hors commentaire
         block_comment_level = None
+        # Appel de log resté ouvert à la ligne précédente (voir log_call_spans)
+        log_open_call = None
 
         for line_num, line in enumerate(lines, 1):
             line_stripped = line.strip()
@@ -234,12 +253,22 @@ class LocalizableStringExtractor:
             level_at_start = block_comment_level
             block_comment_level = block_comment_state(line, level_at_start)
             code_line = blank_spans(line, comment_spans(line, level_at_start))
+
+            # CONTRAINTE 1: Ignorer les arguments des appels de log. Seuls ces
+            # arguments sont effacés (espaces, colonnes inchangées) : le reste de
+            # la ligne (`log:info("x"); title = "Export"`) est analysé normalement.
+            # Un appel ouvert sur plusieurs lignes est effacé jusqu'à son
+            # délimiteur fermant. L'effacement précède le bloc multi-ligne : ses
+            # lignes stockées ne contiennent plus aucun argument de log.
+            if self.ignore_log:
+                code_line, log_open_call = self._blank_log_calls(code_line, log_open_call)
+
             if not code_line.strip():
-                continue  # Ligne vide ou entièrement en commentaire
+                continue  # Ligne vide, entièrement en commentaire ou dans un log
 
             # Gestion du contexte multi-ligne en cours
             if self.multi_line_ctx.active:
-                is_complete = self.multi_line_ctx.add_line(line_num, code_line)
+                is_complete = self.multi_line_ctx.add_line(line_num, code_line, line)
                 if is_complete:
                     # Traiter le bloc complet
                     # Extraire les chaînes du bloc combiné avec le contexte pour retrouver les lignes
@@ -251,16 +280,10 @@ class LocalizableStringExtractor:
                         file_has_strings = True
                 continue
 
-            # CONTRAINTE 1: Ignorer les arguments des appels de log. Seuls ces
-            # arguments sont effacés (espaces, colonnes inchangées) : le reste de
-            # la ligne (`log:info("x"); title = "Export"`) est analysé normalement.
-            if self.ignore_log:
-                code_line = self._blank_log_calls(code_line)
-
             # EXTRACTION DES LOC EXISTANTS (même sans UI_CONTEXT_PATTERN)
             has_existing_loc = 'LOC "$$$/' in code_line
             if has_existing_loc:
-                self._extract_existing_loc(code_line, rel_path, file_name, line_num)
+                self._extract_existing_loc(code_line, rel_path, file_name, line_num, line_stripped)
                 file_has_strings = True
 
             # Vérifier si la ligne contient un contexte UI
@@ -282,7 +305,7 @@ class LocalizableStringExtractor:
             # Cas 2: Ligne se terminant par ".." (concaténation qui continue)
             if paren_balance > 0 or ends_with_concat:
                 # Début d'un bloc multi-ligne
-                self.multi_line_ctx.start(matched_pattern, line_num, code_line)
+                self.multi_line_ctx.start(matched_pattern, line_num, code_line, line)
                 continue
 
             # Traitement standard (ligne simple complète)
@@ -318,10 +341,8 @@ class LocalizableStringExtractor:
         Returns:
             True si des chaînes ont été extraites
         """
+        # Lignes de code : commentaires et arguments de log déjà effacés
         combined = ctx.get_combined_content()
-        if self.ignore_log:
-            # Arguments des appels de log présents dans le bloc multi-ligne
-            combined = blank_spans(combined, log_call_spans(combined))
         pattern_name = ctx.pattern_name
 
         extracted_any = False
@@ -330,7 +351,8 @@ class LocalizableStringExtractor:
         if 'LOC "$$$/' in combined:
             for line_num, line_content in ctx.lines_with_numbers:
                 if 'LOC "$$$/' in line_content:
-                    self._extract_existing_loc(line_content, rel_path, file_name, line_num)
+                    self._extract_existing_loc(line_content, rel_path, file_name, line_num,
+                                               ctx.source_lines[line_num].strip())
                     extracted_any = True
 
         # Utiliser _find_non_localized_strings pour ne pas re-localiser
@@ -350,16 +372,24 @@ class LocalizableStringExtractor:
             # Trouver le numéro de ligne réel pour cette chaîne
             actual_line_num = ctx.find_line_for_string(original_text)
 
-            # Trouver le contenu de la ligne réelle pour line_content
+            # line_content : la ligne source (sans indentation), pas la ligne de
+            # code aux zones effacées. La colonne est celle du littéral dans la
+            # ligne de code (un littéral identique dans un log ou un commentaire
+            # plus tôt sur la ligne n'est pas le bon), relative à line_content.
             actual_line_content = combined  # Par défaut
+            column = None
             for ln, lc in ctx.lines_with_numbers:
                 if ln == actual_line_num:
-                    actual_line_content = lc.strip()
+                    source = ctx.source_lines[ln]
+                    actual_line_content = source.strip()
+                    positions = find_literal_positions(lc, original_text)
+                    if positions:
+                        column = positions[0] - (len(source) - len(source.lstrip()))
                     break
 
             entry = self._create_entry(
                 original_text, actual_line_content, rel_path, file_name,
-                actual_line_num, pattern_name, is_concat=False
+                actual_line_num, pattern_name, is_concat=False, column=column
             )
 
             if entry:
@@ -389,7 +419,7 @@ class LocalizableStringExtractor:
 
         if has_existing_loc:
             # Extraire les clés LOC existantes pour référence
-            self._extract_existing_loc(line, rel_path, file_name, line_num)
+            self._extract_existing_loc(line, rel_path, file_name, line_num, line_stripped)
 
             # Puis chercher les chaînes NON localisées
             non_localized = self._find_non_localized_strings(line)
@@ -547,8 +577,18 @@ class LocalizableStringExtractor:
 
         return entry
 
-    def _extract_existing_loc(self, line: str, rel_path: str, file_name: str, line_num: int):
-        """Extrait les clés LOC existantes d'une ligne déjà localisée."""
+    def _extract_existing_loc(self, line: str, rel_path: str, file_name: str, line_num: int,
+                              display_line: Optional[str] = None):
+        """
+        Extrait les clés LOC existantes d'une ligne déjà localisée.
+
+        Args:
+            line: Ligne de code analysée (zones ignorées effacées)
+            display_line: Ligne source sans indentation, enregistrée comme
+                          line_content (défaut : line)
+        """
+        if display_line is None:
+            display_line = line
         # Capturer: LOC "$$$/Key=value" (valeur jusqu'au guillemet fermant non échappé)
         loc_pattern = re.compile(r'LOC\s+"(\$\$\$/[^=]+)=((?:[^"\\]|\\.)+)"')
 
@@ -578,7 +618,7 @@ class LocalizableStringExtractor:
                 file_path=rel_path,
                 file_name=file_name,
                 line_num=line_num,
-                line_content=line,
+                line_content=display_line,
                 pattern_name="existing_loc",
                 suggested_key=existing_key,
                 leading_spaces=0,
