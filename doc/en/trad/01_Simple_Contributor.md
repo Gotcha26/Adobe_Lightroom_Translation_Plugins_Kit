@@ -10,7 +10,24 @@ The developer has sent you a `TranslatedStrings_fr.txt` file (or your language) 
 
 ---
 
-## 🛠️ What You Need
+## 🖥️ Recommended Method: the Graphical Interface Editor
+
+The toolkit's graphical interface opens in your browser and shows your translations in a table: no keys to avoid touching, no risk of breaking the file.
+
+1. Start the interface: double-click `LocalizationToolKit-GUI.cmd` (Windows) or `LocalizationToolKit-GUI.command` (macOS), or run `python LocalizationToolKit.py gui`.
+2. Open the plugin folder (**Change** button if needed).
+3. In the **Translate** tile, click the pill of your language (for example `fr`).
+4. Filter on **To do**: only the rows to translate are shown. Click a row and type the translation in the right-hand panel; **Enter** confirms and moves to the next row, **Shift + Enter** adds a line break.
+5. The elements to keep (`%s`, `%d`, `\n`…) are listed under the field; a warning appears if one is missing.
+6. Click **Save**. A backup of the file is created automatically, and **Undo** reverts your latest changes.
+
+Nothing else to install. If the interface is not available, use the fallback method below.
+
+---
+
+## 🆘 Fallback: with a Text Editor
+
+The following sections, up to the checklist, describe the manual method: use it only if you cannot start the graphical interface.
 
 ### A Simple Text Editor
 

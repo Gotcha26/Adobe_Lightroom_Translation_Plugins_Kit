@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.0] - Unreleased
+
+### Added
+- Web GUI: a browser interface served only on `127.0.0.1` with a per-session key, started by the new `gui` command (`python LocalizationToolKit.py gui [--no-browser]`, aliases `web` and `8`; port via `TOOLKIT_GUI_PORT`)
+- Dashboard with three tiles (Prepare my plugin, Update my translations, Translate) and an Advanced tools area (restore, clean-up, compare versions or languages, add a language, configuration)
+- Action flow: analysis and confirmation before anything is written, automatic backup, progress shown as readable steps, summary and undo (restore)
+- Translation editor: table and entry panel, To do / Changed / All filters, progress bar, check of the elements to keep (`%s`, `\n`…), save with automatic backup, undo and detection of a file changed on disk
+- Folder explorer to choose the plugin, with a clear message when a folder is not a valid plugin
+- Double-click launchers `LocalizationToolKit-GUI.cmd` (Windows) and `LocalizationToolKit-GUI.command` (macOS)
+- Terminal menu entry 8 (Graphical interface) and the matching line in `--help`
+- English catalog extended to every GUI string (`N_()` marker added to the `xgettext` command and to the test extractor)
+
+---
+
 ## [1.2.0] - 2026-12-08
 
 ### Fixed

@@ -63,6 +63,21 @@ Tout se passe dans **une fenêtre de terminal simple** (Windows, macOS, Linux). 
 
 **Chaque étape est guidée.** Le toolkit vous explique exactement ce qui va se passer, demande confirmation si nécessaire, et vous prévient avant toute action. Aucune manipulation hasardeuse, aucun risque de casser quelque chose.
 
+### Interface graphique (navigateur)
+
+Vous préférez cliquer plutôt que taper ? Les mêmes opérations sont disponibles dans une page qui s'ouvre dans votre navigateur.
+
+- **Lancement** : double-clic sur `LocalizationToolKit-GUI.cmd` (Windows) ou `LocalizationToolKit-GUI.command` (macOS), ou `python LocalizationToolKit.py gui [--no-browser]`. Le port se règle avec la variable d'environnement `TOOLKIT_GUI_PORT` (un port libre est choisi par défaut).
+- **Trois tuiles** sur le tableau de bord :
+  - **Préparer mon plugin** : extrait les textes et rend le plugin traduisible.
+  - **Mettre à jour mes traductions** : resynchronise les fichiers de traduction avec le code du plugin.
+  - **Traduire** : ouvre l'éditeur de traductions d'une langue installée (ou en ajoute une).
+  - Une zone **Outils avancés** regroupe restauration, nettoyage, comparaisons et configuration.
+- **Confirmation avant d'écrire** : chaque action commence par une analyse (ce qui va changer, où ira la sauvegarde) et ne s'exécute que lorsque vous cliquez sur **Appliquer**. Une sauvegarde est faite avant toute modification, et l'avancement s'affiche en étapes lisibles.
+- **Éditeur de traduction** : un tableau (clé, référence, traduction, état) avec un volet de saisie, des filtres (À faire / Modifiées / Tout), une barre d'avancement, un contrôle des éléments à conserver (`%s`, `\n`…), l'enregistrement avec sauvegarde automatique et l'annulation.
+- **Le menu du terminal et la ligne de commande restent disponibles** et font exactement le même travail (l'entrée 8 du menu ou `python LocalizationToolKit.py gui` lance l'interface).
+- **Sûre par conception** : la page n'est servie que sur `127.0.0.1` (votre ordinateur, jamais le réseau) et protégée par une clé propre à chaque session.
+
 ### Le flux réel
 
 - **1ère utilisation : 2 clics**

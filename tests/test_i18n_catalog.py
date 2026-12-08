@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 PO_RELATIVE = os.path.join("locale", "en", "LC_MESSAGES", "messages.po")
-SCANNED_PATHS = ("LocalizationToolKit.py", "core", "tools")
+SCANNED_PATHS = ("LocalizationToolKit.py", "core", "tools", "gui")
 
 
 def _load_extractor(toolkit_root):
