@@ -37,7 +37,7 @@ COOKIE_NAME = "lrtk_key"
 KEY_HEADER = "X-LRTK-Key"
 MAX_BODY = 1024 * 1024  # 1 MiB
 EVENTS_RE = re.compile(r"^/api/jobs/([0-9a-f]+)/events$")
-STATIC_DIR =os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -211,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._write_event(event)
                 if event.get("type") == "done":
                     return
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:
             pass
 
     def _drain(self, length: int) -> None:

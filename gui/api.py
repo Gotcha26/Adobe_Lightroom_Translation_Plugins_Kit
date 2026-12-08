@@ -27,10 +27,11 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import core
 from core.i18n import _, get_current_language, get_supported_languages, set_language
-from core.paths import get_i18n_kit_path, validate_plugin_path
+from core.paths import backup_once, backup_path_for,get_i18n_kit_path, get_translator_backup_dir, validate_plugin_path
 from gui import actions, explorer
 from gui.actions import is_prepared, list_backup_sources
 from gui.jobs import Busy, JobManager
+from tools.translator.common import parse_translation_file
 from gui.translations import (StaleVersion, UnknownKey, installed_languages, language_progress,
                               load_language, save_language)
 
@@ -314,5 +315,20 @@ class Api:
         source = os.path.join(real, f"TranslatedStrings_{lang}.txt.bak")
         if not inside or not os.path.isdir(real) or not os.path.isfile(source):
             return _error(400, _("Sauvegarde introuvable"))
-        shutil.copy2(source, os.path.join(plugin, f"TranslatedStrings_{lang}.txt"))
-        return 200, {"version": load_language(plugin, lang).version}
+        try:
+            valid_bak = bool(parse_translation_file(source))
+        except (OSError, UnicodeDecodeError):
+            valid_bak = False
+        if not valid_bak:
+            return _error(400, _("Sauvegarde introuvable"))
+        target = os.path.join(plugin, f"TranslatedStrings_{lang}.txt")
+        # Copie de sûreté de l'état courant (nouvelle session Translator) avant d'écraser
+        # (si la session de la seconde courante contient déjà une copie, un suffixe évite de la réutiliser)
+        safety_dir = get_translator_backup_dir(plugin)
+        base_dir, n = safety_dir, 1
+        while os.path.exists(backup_path_for(target, plugin, safety_dir)):
+            n += 1
+            safety_dir = f"{base_dir}_{n}"
+        backup_once(target, plugin, safety_dir)
+        shutil.copy2(source, target)
+        return 200, {"version": load_language(plugin, lang).version, "backup_dir": safety_dir}

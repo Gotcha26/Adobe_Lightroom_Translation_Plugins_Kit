@@ -1,6 +1,7 @@
 """Tests des routes d'actions (analyse, lancement, flux SSE) et de traductions de la GUI web."""
 
 import json
+import os
 import urllib.request
 
 from tests.conftest import _call
@@ -74,6 +75,10 @@ def test_translations_get_save_conflict_restore(server, plugin_dir):
     assert s == 409
     s, back, _ = _call(server, "POST", "/api/translations/fr/restore", {"backup_dir": res["backup_dir"]})
     assert s == 200 and back["version"]
+    safety = os.path.join(back["backup_dir"], "TranslatedStrings_fr.txt.bak")
+    assert os.path.isfile(safety)
+    with open(safety, encoding="utf-8") as f:
+        assert "Bonjour" in f.read()  # état d'avant la restauration
     assert _call(server, "GET", "/api/translations/fr")[1]["rows"][0]["value"] == table["rows"][0]["value"]
     assert _call(server, "GET", "/api/translations/de")[0] == 404
 
@@ -88,3 +93,17 @@ def test_translations_bad_requests(server, plugin_dir, tmp_path):
     # restauration hors du dossier temporaire du plugin : refusée
     assert _call(server, "POST", "/api/translations/fr/restore", {"backup_dir": str(tmp_path)})[0] == 400
     assert _call(server, "POST", "/api/translations/fr/restore", {})[0] == 400
+
+
+def test_restore_refused_without_bak_in_temp_folder(server, plugin_dir):
+    from core.paths import get_i18n_kit_path
+
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    empty = os.path.join(get_i18n_kit_path(plugin_dir), "empty_session")
+    os.makedirs(empty)
+    s, _body, _h = _call(server, "POST", "/api/translations/fr/restore", {"backup_dir": empty})
+    assert s == 400
+    # un .bak vide (non analysable comme fichier de langue) est refusé lui aussi
+    with open(os.path.join(empty, "TranslatedStrings_fr.txt.bak"), "w", encoding="utf-8"):
+        pass
+    assert _call(server, "POST", "/api/translations/fr/restore", {"backup_dir": empty})[0] == 400
