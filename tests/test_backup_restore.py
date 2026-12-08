@@ -1,6 +1,7 @@
 """Non-régression #17 : les backups conservent l'arborescence relative et sont restaurés en place."""
 
 import os
+import sys
 
 from core import paths
 from core.paths import backup_path_for
@@ -116,6 +117,85 @@ def test_restore_menu_selects_fallback_and_restores_in_place(tmp_path, monkeypat
     pairs = restore_backup.find_backup_pairs_in_dir(backup_dir, directory)
     assert restore_backup.restore_files(pairs) == 1
     assert _read(os.path.join(plugin, "ui", "Dialog.lua")) == "original"
+
+
+def _add_beside_bak(plugin):
+    """Ancien .lua.bak posé à côté du fichier (mode historique)."""
+    _write(os.path.join(plugin, "Init.lua"), "modifié")
+    _write(os.path.join(plugin, "Init.lua.bak"), "ancien")
+
+
+def test_beside_backups_offered_after_other_sources(tmp_path):
+    plugin, session, fallback = _plugin_with_session_and_fallback(tmp_path)
+    _add_beside_bak(plugin)
+
+    sources = restore_backup.find_restore_sources(plugin)
+
+    assert [folder for _label, folder in sources] == [session, fallback, plugin]
+    assert sources[2][0] == "à côté des fichiers"
+    # Seuls les .lua.bak à côté des fichiers : ni la session ni le repli
+    assert restore_backup.find_source_pairs(plugin, plugin) == [
+        (os.path.join(plugin, "Init.lua"), os.path.join(plugin, "Init.lua.bak"))]
+    assert restore_backup.count_source_files(plugin, plugin) == 1
+    assert restore_backup.find_source_pairs(fallback, plugin) == \
+        restore_backup.find_backup_pairs_in_dir(fallback, plugin)
+
+
+def test_no_beside_source_without_beside_bak(tmp_path):
+    plugin, session, fallback = _plugin_with_session_and_fallback(tmp_path)
+    assert [folder for _label, folder in restore_backup.find_restore_sources(plugin)] == [session, fallback]
+
+
+def test_restore_menu_selects_beside_backups(tmp_path, monkeypatch, capsys):
+    plugin, _session, _fallback = _plugin_with_session_and_fallback(tmp_path)
+    _add_beside_bak(plugin)
+    monkeypatch.setattr(restore_backup, "clear_screen", lambda: None)
+    _answers(monkeypatch, "3")
+
+    directory, backup_dir = restore_backup.interactive_menu(plugin)
+
+    assert backup_dir == plugin
+    assert "à côté des fichiers" in capsys.readouterr().out
+    restore_backup.restore_files(restore_backup.find_source_pairs(backup_dir, directory))
+    assert _read(os.path.join(plugin, "Init.lua")) == "ancien"
+
+
+def _run_cli(monkeypatch, plugin, *answers):
+    monkeypatch.setattr(sys, "argv", ["restore_backup", plugin])
+    _answers(monkeypatch, *answers)
+    restore_backup.main()
+
+
+def test_cli_asks_which_source_when_fallback_is_not_alone(tmp_path, monkeypatch):
+    plugin = str(tmp_path / "plug.lrplugin")
+    _write(os.path.join(plugin, "ui", "Dialog.lua"), "modifié")
+    _write(os.path.join(paths.fallback_backup_dir(plugin), "ui", "Dialog.lua.bak"), "repli")
+    _add_beside_bak(plugin)
+
+    # Choix de la source (à côté des fichiers), restauration, conservation des .bak
+    _run_cli(monkeypatch, plugin, "2", "o", "n")
+
+    assert _read(os.path.join(plugin, "Init.lua")) == "ancien"
+    assert _read(os.path.join(plugin, "ui", "Dialog.lua")) == "modifié"
+
+
+def test_cli_single_source_is_used_without_asking(tmp_path, monkeypatch):
+    plugin = str(tmp_path / "plug.lrplugin")
+    _write(os.path.join(plugin, "ui", "Dialog.lua"), "modifié")
+    _write(os.path.join(paths.fallback_backup_dir(plugin), "ui", "Dialog.lua.bak"), "repli")
+
+    _run_cli(monkeypatch, plugin, "o", "n")
+
+    assert _read(os.path.join(plugin, "ui", "Dialog.lua")) == "repli"
+
+
+def test_cli_beside_backups_alone_still_restored(tmp_path, monkeypatch):
+    plugin = str(tmp_path / "plug.lrplugin")
+    _add_beside_bak(plugin)
+
+    _run_cli(monkeypatch, plugin, "o", "n")
+
+    assert _read(os.path.join(plugin, "Init.lua")) == "ancien"
 
 
 def test_restore_menu_without_session_offers_fallback(tmp_path, monkeypatch):

@@ -11,6 +11,10 @@ Sources proposées, dans cet ordre :
 - sessions Applicator : <plugin>/__i18n_tmp__/2_Applicator/<timestamp>/backups/
 - sauvegardes de repli : <plugin>/__i18n_tmp__/backups/
 - ancien format : <plugin>/backups/
+- à côté des fichiers : anciens <fichier>.lua.bak posés à côté des .lua
+
+En mode CLI, une source unique est prise d'office ; s'il y en a plusieurs,
+elle est demandée (défaut : la première).
 
 Usage CLI :
     python -m tools.toolbox.restore_backup                    # Menu interactif
@@ -68,16 +72,46 @@ def find_applicator_sessions(plugin_path: str) -> List[Tuple[str, str]]:
 
 def find_restore_sources(plugin_path: str) -> List[Tuple[str, str]]:
     """
-    Toutes les sources de restauration proposées : sessions Applicator, puis dossiers hors sessions.
+    Toutes les sources de restauration proposées : sessions Applicator, dossiers hors sessions,
+    puis les anciens `.lua.bak` posés à côté des fichiers.
 
     Les dossiers hors sessions (repli `<temp_dir>/backups`, ancien `backups/`) viennent de
     `core.paths.find_backup_sources` ; leurs `.bak` suivent l'arborescence relative au plugin,
-    comme ceux des sessions (voir `find_backup_pairs_in_dir`).
+    comme ceux des sessions (voir `find_backup_pairs_in_dir`). La source « à côté des
+    fichiers » a pour dossier le plugin lui-même (voir `find_source_pairs`).
 
     Returns:
         Liste de tuples (timestamp ou libellé, dossier de sauvegarde)
     """
-    return find_applicator_sessions(plugin_path) + find_backup_sources(plugin_path)
+    sources = find_applicator_sessions(plugin_path) + find_backup_sources(plugin_path)
+    if find_backup_pairs_legacy(plugin_path):
+        sources.append((_("à côté des fichiers"), plugin_path))
+    return sources
+
+
+def _is_beside_source(backup_dir: str, plugin_path: str) -> bool:
+    """Vrai si la source est « à côté des fichiers » (son dossier est le plugin lui-même)."""
+    return os.path.normcase(os.path.normpath(backup_dir)) == os.path.normcase(os.path.normpath(plugin_path))
+
+
+def find_source_pairs(backup_dir: str, plugin_path: str) -> List[Tuple[str, str]]:
+    """
+    Paires (fichier cible, .bak) d'une source de `find_restore_sources`.
+
+    Source « à côté des fichiers » : les `.lua.bak` posés à côté des `.lua`
+    (`find_backup_pairs_legacy`) ; autre source : les `.bak` de son dossier
+    (`find_backup_pairs_in_dir`).
+    """
+    if _is_beside_source(backup_dir, plugin_path):
+        return find_backup_pairs_legacy(plugin_path)
+    return find_backup_pairs_in_dir(backup_dir, plugin_path)
+
+
+def count_source_files(backup_dir: str, plugin_path: str) -> int:
+    """Nombre de fichiers .bak d'une source de `find_restore_sources`."""
+    if _is_beside_source(backup_dir, plugin_path):
+        return len(find_backup_pairs_legacy(plugin_path))
+    return count_backup_files(backup_dir)
 
 
 def is_session_label(label: str) -> bool:
@@ -223,7 +257,7 @@ def select_backup_session(sessions: List[Tuple[str, str]], plugin_path: str = ""
 
     # Afficher les sources avec numérotation
     for i, (timestamp, backup_dir) in enumerate(sessions, 1):
-        bak_count = count_backup_files(backup_dir)
+        bak_count = count_source_files(backup_dir, plugin_path) if plugin_path else count_backup_files(backup_dir)
         formatted = format_source(timestamp, backup_dir, plugin_path)
 
         # Marquer la session la plus récente (première), jamais une source hors session
@@ -330,7 +364,8 @@ def interactive_menu(default_plugin_path: str = "") -> Tuple[str, Optional[str]]
         # Utiliser le plugin par défaut validé
         normalized = default_plugin_path
 
-    # Chercher les sessions Applicator, puis les sauvegardes hors sessions (repli, ancien format)
+    # Chercher les sessions Applicator, puis les sauvegardes hors sessions (repli, ancien
+    # format, .lua.bak à côté des fichiers)
     sessions = find_applicator_sessions(normalized)
     sources = find_restore_sources(normalized)
     backup_dir = None
@@ -355,7 +390,6 @@ def interactive_menu(default_plugin_path: str = "") -> Tuple[str, Optional[str]]
             sys.exit(0)
     else:
         print(c.warning(_("Aucune session Applicator trouvée dans {var0}/").format(var0=get_i18n_dir())))
-        print(_("{var0}Recherche des backups legacy (.lua.bak à côté des fichiers)...{var1}").format(var0=c.DIM, var1=c.RESET))
 
     return normalized, backup_dir
 
@@ -389,10 +423,21 @@ def main():
             print(c.error(_("Répertoire introuvable: {directory}").format(directory=directory)))
             sys.exit(1)
 
-        # En mode CLI, prendre automatiquement la dernière session, sinon la première source hors session
+        # En mode CLI : une seule source est prise d'office ; s'il y en a plusieurs, la
+        # choisir (défaut : la première, dernière session s'il y en a une). Aucune source
+        # n'est rendue inaccessible, ni choisie à la place de l'utilisateur.
         sources = find_restore_sources(directory)
-        if sources:
+        if len(sources) > 1:
+            selected = select_backup_session(sources, directory)
+            if not selected:
+                print()
+                print(c.warning(_("Restauration annulée")))
+                sys.exit(0)
+            label, backup_dir = selected
+            print()
+        elif sources:
             label, backup_dir = sources[0]
+        if sources:
             if is_session_label(label):
                 print(c.success(_("Session Applicator trouvée: {var0}{var1}{var2}").format(var0=c.VALUE, var1=format_timestamp(label), var2=c.RESET)))
             else:
@@ -407,12 +452,14 @@ def main():
     print(c.separator("=", 60))
     print(_("{var0}Plugin{var1}: {var2}{directory}{var4}").format(var0=c.KEY, var1=c.RESET, var2=c.VALUE, directory=directory, var4=c.RESET))
 
-    if backup_dir:
-        print(_("{var0}Source{var1}: {var2}{backup_dir}{var4}").format(var0=c.KEY, var1=c.RESET, var2=c.VALUE, backup_dir=backup_dir, var4=c.RESET))
-        pairs = find_backup_pairs_in_dir(backup_dir, directory)
-    else:
+    if backup_dir and _is_beside_source(backup_dir, directory):
         print(_("{var0}Source{var1}: {var2}Legacy (fichiers .bak à côté des .lua){var3}").format(var0=c.KEY, var1=c.RESET, var2=c.DIM, var3=c.RESET))
-        pairs = find_backup_pairs_legacy(directory)
+        pairs = find_source_pairs(backup_dir, directory)
+    elif backup_dir:
+        print(_("{var0}Source{var1}: {var2}{backup_dir}{var4}").format(var0=c.KEY, var1=c.RESET, var2=c.VALUE, backup_dir=backup_dir, var4=c.RESET))
+        pairs = find_source_pairs(backup_dir, directory)
+    else:
+        pairs = []  # Aucune source : find_restore_sources inclut déjà les .bak à côté des fichiers
 
     print()
 
