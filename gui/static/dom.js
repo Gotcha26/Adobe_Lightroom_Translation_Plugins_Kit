@@ -29,6 +29,12 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// Remplace les {nom} d'un texte par les valeurs données
+export function fmt(text, values = {}) {
+  return String(text).replace(/\{(\w+)\}/g, (all, name) =>
+    (Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : all));
+}
+
 export function notify(message, kind = "info") {
   const zone = document.getElementById("status");
   if (!zone) return;

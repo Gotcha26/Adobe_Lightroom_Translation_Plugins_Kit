@@ -13,18 +13,22 @@
 import { get, post } from "./api.js";
 import { h, notify } from "./dom.js";
 import { load, t } from "./i18n.js";
+import { renderAction } from "./views/action.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { renderExplorer } from "./views/explorer.js";
+import { renderTranslate } from "./views/translate.js";
 
 export const app = { state: null, view: "dashboard", params: {}, picking: false };
 
-const views = { dashboard: renderDashboard };
+const views = { dashboard: renderDashboard, action: renderAction, translate: renderTranslate };
 
 function context() {
   return {
     state: app.state,
     navigate,
     refreshState,
+    loadState,
+    goHome,
     startPicking,
     setLanguage,
     quit,
@@ -70,9 +74,26 @@ export function navigate(view, params = {}) {
   render();
 }
 
-export async function refreshState() {
+// Relit /api/state sans redessiner (la vue affichée garde son contenu)
+export async function loadState() {
   app.state = await get("/api/state");
+  return app.state;
+}
+
+export async function refreshState() {
+  await loadState();
   render();
+}
+
+// Retour au tableau de bord avec un état frais
+async function goHome() {
+  app.view = "dashboard";
+  app.params = {};
+  try {
+    await refreshState();
+  } catch (e) {
+    notify(e.message, "error");
+  }
 }
 
 function startPicking() {

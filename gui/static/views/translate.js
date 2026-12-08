@@ -1,0 +1,365 @@
+// Nom du fichier : translate.js
+//
+// Description :
+// Éditeur de traduction d'une langue : tableau (clé, référence, traduction, état) avec
+// recherche et filtres, volet d'édition d'une entrée (jetons requis, Précédent / Suivant à
+// faire, Entrée valide), enregistrement versionné (conflit 409, jetons manquants avec
+// « Enregistrer quand même »), annulation via la sauvegarde et garde-fou avant fermeture.
+//
+// Date : 2026-12-08
+// GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
+// Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
+
+import { get, post } from "../api.js";
+import { fmt, h, notify } from "../dom.js";
+import { t } from "../i18n.js";
+
+// Nombre de modifications non enregistrées de la vue affichée (garde-fou beforeunload)
+let unsaved = 0;
+window.addEventListener("beforeunload", (event) => {
+  if (unsaved > 0) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+
+export function renderTranslate(ctx, params) {
+  const lang = params.lang;
+  const st = {
+    rows: [], version: "", edits: {}, errors: {}, selected: null,
+    filter: "todo", query: "", message: null, loaded: false,
+  };
+  const root = h("main", { class: "page translate" });
+  const toolbar = h("div", { class: "tr-toolbar" });
+  const messageBox = h("div", { class: "tr-message", role: "status" });
+  const tableBox = h("div", { class: "tr-table-wrap" });
+  const panel = h("aside", { class: "tr-panel", "aria-label": t("tr.panel.title"), hidden: true });
+  const search = h("input", {
+    type: "search", class: "input", id: "tr-search", autocomplete: "off",
+    oninput: (event) => {
+      st.query = event.target.value.trim().toLowerCase();
+      drawTable();
+    },
+  });
+
+  const valueOf = (row) => (row.key in st.edits ? st.edits[row.key] : row.value);
+  const isTodo = (row) => row.state === "todo" && !(row.key in st.edits);
+  const isChanged = (row) => row.key in st.edits;
+  const missingOf = (row) => {
+    const value = valueOf(row);
+    return row.tokens.filter((token) => !value.includes(token));
+  };
+  const counts = () => ({
+    todo: st.rows.filter(isTodo).length,
+    changed: Object.keys(st.edits).length,
+    all: st.rows.length,
+  });
+
+  function setUnsaved() {
+    unsaved = Object.keys(st.edits).length;
+  }
+
+  function back() {
+    if (unsaved > 0 && !window.confirm(t("tr.leave"))) return;
+    unsaved = 0;
+    ctx.goHome();
+  }
+
+  function visibleRows() {
+    return st.rows.filter((row) => {
+      if (st.filter === "todo" && !isTodo(row)) return false;
+      if (st.filter === "changed" && !isChanged(row)) return false;
+      if (!st.query) return true;
+      return [row.key, row.reference, valueOf(row)].some((text) => text.toLowerCase().includes(st.query));
+    });
+  }
+
+  function stateOf(row) {
+    if (row.key in st.errors) return ["error", t("tr.state.error")];
+    if (isChanged(row)) return ["changed", t("tr.state.changed")];
+    if (isTodo(row)) return ["todo", t("tr.state.todo")];
+    return ["ok", t("tr.state.ok")];
+  }
+
+  function drawToolbar() {
+    const c = counts();
+    const done = c.all - c.todo;
+    const percent = c.all ? Math.round((100 * done) / c.all) : 0;
+    const filter = (id, label, n) => h("button", {
+      type: "button", class: "btn small" + (st.filter === id ? " primary" : ""),
+      "aria-pressed": String(st.filter === id),
+      onclick: () => {
+        st.filter = id;
+        drawToolbar();
+        drawTable();
+      },
+    }, `${label} (${n})`);
+    const forceKeys = Object.keys(st.errors);
+    toolbar.replaceChildren(
+      h("div", { class: "tr-filters" },
+        filter("todo", t("tr.filter.todo"), c.todo),
+        filter("changed", t("tr.filter.changed"), c.changed),
+        filter("all", t("tr.filter.all"), c.all)),
+      h("label", { for: "tr-search", class: "sr-only" }, t("tr.search")),
+      search,
+      h("div", { class: "tr-progress" },
+        h("progress", { max: Math.max(c.all, 1), value: done, "aria-label": t("tr.progress.label") }),
+        h("span", { class: "muted" }, fmt(t("tr.progress"), { ok: done, total: c.all, percent }))),
+      h("div", { class: "tr-save" },
+        forceKeys.length ? h("button", {
+          type: "button", class: "btn", disabled: ctx.state.busy,
+          onclick: () => save(forceKeys),
+        }, t("tr.save.force")) : null,
+        h("button", {
+          type: "button", class: "btn primary", disabled: ctx.state.busy || c.changed === 0,
+          onclick: () => save([]),
+        }, fmt(t("tr.save"), { n: c.changed }))));
+  }
+
+  function drawMessage() {
+    const m = st.message;
+    if (!m) {
+      messageBox.replaceChildren();
+      return;
+    }
+    messageBox.className = "tr-message " + (m.kind || "");
+    messageBox.replaceChildren(h("span", {}, m.text));
+    if (m.action) {
+      messageBox.append(h("button", { type: "button", class: "link", onclick: m.action.run }, m.action.label));
+    }
+  }
+
+  function setMessage(text, kind, action) {
+    st.message = text ? { text, kind, action } : null;
+    drawMessage();
+    notify(text || "", kind === "error" ? "error" : "ok");
+  }
+
+  function drawTable() {
+    const rows = visibleRows();
+    if (!rows.length) {
+      tableBox.replaceChildren(h("p", { class: "placeholder" }, t("tr.empty")));
+      return;
+    }
+    const body = h("tbody", {}, ...rows.map((row) => {
+      const [stateClass, stateLabel] = stateOf(row);
+      return h("tr", {
+        class: "tr-row" + (row.key === st.selected ? " selected" : "") + (row.key in st.errors ? " has-error" : ""),
+        "data-key": row.key,
+        onclick: () => select(row.key, true),
+      },
+        h("th", { scope: "row", class: "tr-key" },
+          h("button", {
+            type: "button", class: "link", "aria-label": `${t("tr.open")} ${row.key}`,
+            onclick: (event) => {
+              event.stopPropagation();
+              select(row.key, true);
+            },
+          }, row.key)),
+        h("td", { class: "tr-ref" }, row.reference),
+        h("td", { class: "tr-val" }, valueOf(row)),
+        h("td", {}, h("span", { class: "state " + stateClass }, stateLabel)));
+    }));
+    tableBox.replaceChildren(h("table", { class: "tr-table" },
+      h("thead", {}, h("tr", {},
+        h("th", { scope: "col" }, t("tr.col.key")), h("th", { scope: "col" }, t("tr.col.ref")),
+        h("th", { scope: "col" }, t("tr.col.value")), h("th", { scope: "col" }, t("tr.col.state")))),
+      body));
+  }
+
+  // -- volet d'édition --------------------------------------------------
+
+  let textarea = null;
+  let tokenBox = null;
+
+  function drawTokens(row) {
+    const missing = new Set(missingOf(row));
+    tokenBox.replaceChildren(...row.tokens.map((token) => h("li", {
+      class: "token" + (missing.has(token) ? " missing" : ""),
+    }, h("code", {}, token), missing.has(token) ? h("span", { class: "token-flag" }, ` ${t("tr.missing")}`) : null)));
+    tokenBox.hidden = row.tokens.length === 0;
+  }
+
+  function nextTodo(from) {
+    const index = st.rows.findIndex((row) => row.key === from);
+    for (let step = 1; step <= st.rows.length; step++) {
+      const row = st.rows[(index + step + st.rows.length) % st.rows.length];
+      if (isTodo(row) && row.key !== from) return row;
+    }
+    return null;
+  }
+
+  function prevTodo(from) {
+    const index = st.rows.findIndex((row) => row.key === from);
+    for (let step = 1; step <= st.rows.length; step++) {
+      const row = st.rows[(index - step + st.rows.length * 2) % st.rows.length];
+      if (isTodo(row) && row.key !== from) return row;
+    }
+    return null;
+  }
+
+  function onEdit(row, value) {
+    if (value === row.value) delete st.edits[row.key];
+    else st.edits[row.key] = value;
+    delete st.errors[row.key];
+    setUnsaved();
+    drawTokens(row);
+    drawToolbar();
+    drawTable();
+  }
+
+  function drawPanel(focus) {
+    const row = st.rows.find((r) => r.key === st.selected);
+    if (!row) {
+      panel.hidden = true;
+      panel.replaceChildren();
+      return;
+    }
+    panel.hidden = false;
+    textarea = h("textarea", {
+      id: "tr-value", class: "input", rows: "5", spellcheck: "true", lang,
+      oninput: (event) => onEdit(row, event.target.value),
+      onkeydown: (event) => {
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          const next = nextTodo(row.key);
+          if (next) select(next.key, true);
+        }
+      },
+    });
+    textarea.value = valueOf(row);
+    tokenBox = h("ul", { class: "tokens", "aria-label": t("tr.tokens") });
+    drawTokens(row);
+    const prev = prevTodo(row.key);
+    const next = nextTodo(row.key);
+    panel.replaceChildren(...[
+      h("div", { class: "tr-panel-head" },
+        h("h2", {}, t("tr.panel.title")),
+        h("button", {
+          type: "button", class: "btn small",
+          onclick: () => {
+            st.selected = null;
+            drawPanel();
+            drawTable();
+          },
+        }, t("tr.close"))),
+      h("p", { class: "muted" }, t("tr.panel.key")),
+      h("p", { class: "tr-panel-key" }, h("code", {}, row.key)),
+      h("p", { class: "muted" }, t("tr.panel.ref")),
+      h("p", { class: "tr-panel-ref" }, row.reference),
+      h("label", { for: "tr-value", class: "muted" }, t("tr.panel.value")),
+      textarea,
+      h("p", { class: "muted small-note" }, t("tr.enter.hint")),
+      row.tokens.length ? h("p", { class: "muted" }, t("tr.tokens")) : null,
+      tokenBox,
+      h("div", { class: "actions" },
+        h("button", {
+          type: "button", class: "btn", disabled: !prev, onclick: () => prev && select(prev.key, true),
+        }, t("tr.prev")),
+        h("button", {
+          type: "button", class: "btn", disabled: !next, onclick: () => next && select(next.key, true),
+        }, t("tr.next"))),
+    ].filter(Boolean));
+    if (focus) textarea.focus();
+  }
+
+  function select(key, focus) {
+    st.selected = key;
+    drawPanel(focus);
+    drawTable();
+    const line = tableBox.querySelector(`tr[data-key="${CSS.escape(key)}"]`);
+    if (line) line.scrollIntoView({ block: "nearest" });
+  }
+
+  // -- chargement, enregistrement, annulation -----------------------------
+
+  async function load() {
+    const data = await get("/api/translations/" + encodeURIComponent(lang));
+    st.rows = data.rows;
+    st.version = data.version;
+    st.edits = {};
+    st.errors = {};
+    st.selected = null;
+    st.loaded = true;
+    setUnsaved();
+    if (!st.rows.some(isTodo)) st.filter = "all";
+    drawToolbar();
+    drawTable();
+    drawPanel();
+  }
+
+  async function reload() {
+    try {
+      st.message = null;
+      drawMessage();
+      await load();
+    } catch (e) {
+      setMessage(e.message, "error");
+    }
+  }
+
+  async function save(force) {
+    const changes = { ...st.edits };
+    try {
+      const result = await post("/api/translations/" + encodeURIComponent(lang),
+        { version: st.version, changes, force });
+      st.version = result.version;
+      const errors = result.errors || {};
+      for (const row of st.rows) {
+        if (row.key in changes && !(row.key in errors)) {
+          row.value = changes[row.key];
+          if (row.state === "todo") row.state = "ok";
+          delete st.edits[row.key];
+        }
+      }
+      st.errors = errors;
+      setUnsaved();
+      const failed = Object.keys(errors).length;
+      if (failed) {
+        setMessage(fmt(t("tr.errors"), { n: failed }), "error");
+      } else if (result.saved > 0) {
+        const backup = result.backup_dir;
+        setMessage(fmt(t("tr.saved"), { dir: backup }), "ok",
+          { label: t("tr.undo"), run: () => undo(backup) });
+      }
+      if (failed && result.saved > 0) {
+        const backup = result.backup_dir;
+        setMessage(`${fmt(t("tr.errors"), { n: failed })} · ${fmt(t("tr.saved"), { dir: backup })}`, "error",
+          { label: t("tr.undo"), run: () => undo(backup) });
+      }
+      drawToolbar();
+      drawTable();
+      drawPanel();
+    } catch (e) {
+      if (e.status === 409) {
+        st.message = null;
+        messageBox.className = "tr-message error";
+        messageBox.replaceChildren(h("span", {}, t("tr.stale")),
+          h("button", { type: "button", class: "btn small", onclick: reload }, t("tr.reload")));
+        notify(t("tr.stale"), "error");
+      } else {
+        setMessage(e.message, "error");
+      }
+    }
+  }
+
+  async function undo(backupDir) {
+    try {
+      await post(`/api/translations/${encodeURIComponent(lang)}/restore`, { backup_dir: backupDir });
+      await load();
+      setMessage(t("tr.undone"), "ok");
+    } catch (e) {
+      setMessage(e.message, "error");
+    }
+  }
+
+  root.append(
+    h("header", { class: "topbar" },
+      h("button", { type: "button", class: "btn small", onclick: back }, t("dashboard.back")),
+      h("h1", {}, fmt(t("tr.title"), { lang }))),
+    toolbar, messageBox,
+    h("div", { class: "tr-layout" }, tableBox, panel));
+  drawToolbar();
+  reload();
+  return root;
+}

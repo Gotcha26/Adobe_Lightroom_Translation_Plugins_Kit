@@ -36,10 +36,10 @@ function tile(title, description, ...rest) {
   return h("article", { class: "tile" }, h("h2", {}, title), h("p", { class: "muted" }, description), ...rest);
 }
 
-function prepareTile(ctx, plugin, openConfig) {
+function prepareTile(ctx, plugin, openConfig, busy) {
   const done = h("p", { class: "note", id: "prepare-note" }, t("prepare.done"));
   const button = h("button", {
-    type: "button", class: "btn big primary", disabled: plugin.prepared,
+    type: "button", class: "btn big primary", disabled: plugin.prepared || busy,
     "aria-describedby": plugin.prepared ? "prepare-note" : false,
     onclick: () => ctx.navigate("action", { name: "prepare", params: {} }),
   }, h("span", { "aria-hidden": "true" }, "⚙ "), t("prepare.title"));
@@ -48,25 +48,25 @@ function prepareTile(ctx, plugin, openConfig) {
       h("button", { type: "button", class: "btn small", onclick: openConfig }, t("config.title"))));
 }
 
-function updateTile(ctx, plugin) {
+function updateTile(ctx, plugin, busy) {
   const note = h("p", { class: "note", id: "update-note" }, t("update.disabled"));
   const button = h("button", {
-    type: "button", class: "btn big primary", disabled: !plugin.prepared,
+    type: "button", class: "btn big primary", disabled: !plugin.prepared || busy,
     "aria-describedby": plugin.prepared ? false : "update-note",
     onclick: () => ctx.navigate("action", { name: "autosync", params: {} }),
   }, h("span", { "aria-hidden": "true" }, "↻ "), t("update.short"));
   return tile(t("update.title"), t("update.desc"), button, plugin.prepared ? null : note);
 }
 
-function translateTile(ctx, plugin) {
+function translateTile(ctx, plugin, busy) {
   const pills = plugin.languages.map((lang) => {
     const percent = lang.total ? Math.round((100 * lang.ok) / lang.total) : 0;
     return h("button", {
-      type: "button", class: "pill", onclick: () => ctx.navigate("translate", { lang: lang.code }),
+      type: "button", class: "pill", disabled: busy, onclick: () => ctx.navigate("translate", { lang: lang.code }),
     }, `${lang.code} · ${percent} %`);
   });
   const add = h("button", {
-    type: "button", class: "pill add",
+    type: "button", class: "pill add", disabled: busy,
     onclick: () => ctx.navigate("action", { name: "addlang", params: {} }),
   }, t("translate.add"));
   return tile(t("translate.title"), t("translate.desc"),
@@ -109,9 +109,9 @@ function configForm() {
   return form;
 }
 
-function advanced(ctx) {
+function advanced(ctx, busy) {
   const tool = (label, name) => h("button", {
-    type: "button", class: "btn", onclick: () => ctx.navigate("action", { name, params: {} }),
+    type: "button", class: "btn", disabled: busy, onclick: () => ctx.navigate("action", { name, params: {} }),
   }, label);
   return h("details", { class: "advanced", id: "advanced" },
     h("summary", {}, t("advanced.title")),
@@ -126,6 +126,7 @@ function advanced(ctx) {
 
 export function renderDashboard(ctx) {
   const plugin = ctx.state.plugin;
+  const busy = Boolean(ctx.state.busy);
   const openConfig = () => {
     document.getElementById("advanced").open = true;
     const config = document.getElementById("config-details");
@@ -135,7 +136,9 @@ export function renderDashboard(ctx) {
   return h("main", { class: "page" },
     header(ctx),
     plugin.warning ? h("p", { class: "warning" }, plugin.warning) : null,
+    busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
     h("section", { class: "tiles" },
-      prepareTile(ctx, plugin, openConfig), updateTile(ctx, plugin), translateTile(ctx, plugin)),
-    advanced(ctx));
+      prepareTile(ctx, plugin, openConfig, busy), updateTile(ctx, plugin, busy),
+      translateTile(ctx, plugin, busy)),
+    advanced(ctx, busy));
 }
