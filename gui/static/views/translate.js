@@ -153,6 +153,7 @@ export function renderTranslate(ctx, params) {
   }
 
   function drawTable() {
+    refreshAi();
     const rows = visibleRows();
     if (!rows.length) {
       tableBox.replaceChildren(h("p", { class: "placeholder" }, t("tr.empty")));
@@ -525,6 +526,14 @@ export function renderTranslate(ctx, params) {
     aiBox.dataset.kind = already ? "" : build;
     aiBox.hidden = already;
     aiBox.replaceChildren(already ? "" : (build === "export" ? exportPanel() : importPanel()));
+  }
+
+  // Le panneau d'export annonce et envoie les lignes affichées : changer de filtre ou de
+  // recherche pendant qu'il est ouvert doit le redessiner, sinon il exporte l'ancienne vue
+  function refreshAi() {
+    if (aiBox.dataset.kind === "export" && !aiBox.hidden) {
+      aiBox.replaceChildren(exportPanel());
+    }
   }
 
   root.append(
