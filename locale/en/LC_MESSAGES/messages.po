@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LocalizationToolKit 1.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 14:37+0100\n"
+"POT-Creation-Date: 2026-12-08 14:52+0100\n"
 "PO-Revision-Date: 2026-11-08 15:15+0100\n"
 "Last-Translator: Julien Moreau <contact@julien-moreau.fr>\n"
 "Language-Team: English\n"
@@ -12,545 +12,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
-#: LocalizationToolKit.py:129
-msgid "la racine doit être un objet JSON"
-msgstr "the root must be a JSON object"
-
-#: LocalizationToolKit.py:144
-#, python-brace-format
-msgid "Erreur lecture config: {error}"
-msgstr "Config read error: {error}"
-
-#: LocalizationToolKit.py:146
-#, python-brace-format
-msgid "Erreur lecture config locale: {error}"
-msgstr "Error reading local configuration: {error}"
-
-#: LocalizationToolKit.py:173
-#, python-brace-format
-msgid ""
-"{file} est illisible : la modification n'est pas enregistrée. Corrigez ou "
-"supprimez ce fichier."
-msgstr ""
-"{file} is unreadable: the change is not saved. Fix or delete this file."
-
-#: LocalizationToolKit.py:180
-#, python-brace-format
-msgid "Erreur sauvegarde config: {error}"
-msgstr "Config save error: {error}"
-
-#: LocalizationToolKit.py:202
-#, python-brace-format
-msgid "Configuration mise à jour dans {file}"
-msgstr "Configuration updated in {file}"
-
-#: LocalizationToolKit.py:209 LocalizationToolKit.py:214
-#: LocalizationToolKit.py:830 LocalizationToolKit.py:839
-msgid "(non défini)"
-msgstr "(not set)"
-
-#: LocalizationToolKit.py:212
-msgid "Configuration actuelle:"
-msgstr "Current configuration:"
-
-#: LocalizationToolKit.py:215 LocalizationToolKit.py:840
-msgid "Plugin path"
-msgstr "Plugin path"
-
-#: LocalizationToolKit.py:216 LocalizationToolKit.py:841
-#: tools/extractor/menu.py:114 tools/extractor/menu.py:117
-#: tools/extractor/menu.py:197 tools/toolbox/delete_temp_dir.py:200
-msgid "Dossier temporaire"
-msgstr "Temporary folder"
-
-#: LocalizationToolKit.py:217 LocalizationToolKit.py:842
-#: tools/toolbox/delete_temp_dir.py:201
-msgid "Chemin complet"
-msgstr "Full path"
-
-#: LocalizationToolKit.py:218 LocalizationToolKit.py:852
-#: core/output_formatters.py:174 tools/extractor/menu.py:120
-msgid "Préfixe LOC"
-msgstr "LOC prefix"
-
-#: LocalizationToolKit.py:219 LocalizationToolKit.py:853
-#: LocalizationToolKit.py:923
-msgid "Langue par défaut"
-msgstr "Default language"
-
-#: LocalizationToolKit.py:228 LocalizationToolKit.py:862
-#, python-brace-format
-msgid "Exécutions récentes dans {dir}/:"
-msgstr "Recent executions in {dir}/:"
-
-#: LocalizationToolKit.py:239 LocalizationToolKit.py:871
-msgid "(aucune)"
-msgstr "(none)"
-
-#: LocalizationToolKit.py:320
-msgid "Dossier temporaire pour les outils de localisation"
-msgstr "Temporary folder for localization tools"
-
-#: LocalizationToolKit.py:323
-#, python-brace-format
-msgid "Ajouté '{line}' au .gitignore"
-msgstr "Added '{line}' to .gitignore"
-
-#: LocalizationToolKit.py:327
-#, python-brace-format
-msgid "Impossible d'ajouter au .gitignore: {error}"
-msgstr "Cannot add to .gitignore: {error}"
-
-#: LocalizationToolKit.py:355
-#, python-brace-format
-msgid "Impossible de lire le .gitignore: {error}"
-msgstr "Cannot read .gitignore: {error}"
-
-#: LocalizationToolKit.py:362
-#, python-brace-format
-msgid "Le dossier temporaire '{dir}' n'est pas dans le .gitignore"
-msgstr "Temporary folder '{dir}' is not in .gitignore"
-
-#: LocalizationToolKit.py:363
-msgid "Voulez-vous l'ajouter automatiquement ?"
-msgstr "Do you want to add it automatically?"
-
-#: LocalizationToolKit.py:364
-msgid "Ligne à ajouter:"
-msgstr "Line to add:"
-
-#: LocalizationToolKit.py:366
-msgid "Ajouter au .gitignore? [O/n]:"
-msgstr "Add to .gitignore? [Y/n]:"
-
-#: LocalizationToolKit.py:387
-msgid "(pas de dépôt git)"
-msgstr "(no git repository)"
-
-#: LocalizationToolKit.py:393
-msgid "Absent"
-msgstr "Missing"
-
-#: LocalizationToolKit.py:399
-msgid "Erreur lecture"
-msgstr "Read error"
-
-#: LocalizationToolKit.py:410
-msgid "Exception .gitignore - sera ajouté"
-msgstr ".gitignore exception - will be added"
-
-#: LocalizationToolKit.py:411
-msgid "Exception .gitignore - manquant"
-msgstr ".gitignore exception - missing"
-
-#: LocalizationToolKit.py:441
-#, python-brace-format
-msgid "Script introuvable: {path}"
-msgstr "Script not found: {path}"
-
-#: LocalizationToolKit.py:461
-msgid "Lancement:"
-msgstr "Running:"
-
-#: LocalizationToolKit.py:462
-msgid "Répertoire:"
-msgstr "Directory:"
-
-#: LocalizationToolKit.py:473
-#, python-brace-format
-msgid "[ERREUR] Erreur exécution: {error}"
-msgstr "[ERROR] Execution error: {error}"
-
-#: LocalizationToolKit.py:481
-msgid "Erreur: Script Extractor introuvable"
-msgstr "Error: Script Extractor not found"
-
-#: LocalizationToolKit.py:519
-msgid "Erreur: Script Applicator introuvable"
-msgstr "Error: Script Applicator not found"
-
-#: LocalizationToolKit.py:533
-msgid "[ERREUR] Aucune extraction précédente. Lancez d'abord l'Extractor."
-msgstr "[ERROR] No previous extraction. Run Extractor first."
-
-#: LocalizationToolKit.py:552 LocalizationToolKit.py:628
-msgid "Erreur: Script Translator introuvable"
-msgstr "Error: Script Translator not found"
-
-#: LocalizationToolKit.py:565
-msgid "[ERREUR] Plugin non configuré."
-msgstr "[ERROR] Plugin not configured."
-
-#: LocalizationToolKit.py:578
-msgid "Erreur: Script Restore introuvable"
-msgstr "Error: Restore script not found"
-
-#: LocalizationToolKit.py:592
-msgid "Erreur: Script Delete introuvable"
-msgstr "Error: Script Delete not found"
-
-#: LocalizationToolKit.py:633 LocalizationToolKit.py:961
-#: LocalizationToolKit.py:971
-msgid "Plugin non configuré!"
-msgstr "Plugin not configured!"
-
-#: LocalizationToolKit.py:690
-msgid "Plugin non configuré ou introuvable"
-msgstr "Plugin not configured or not found"
-
-#: LocalizationToolKit.py:702
-msgid "OUTILS DE LOCALISATION"
-msgstr "LOCALIZATION TOOLS"
-
-#: LocalizationToolKit.py:704
-msgid "Extractor      - Extraire les chaînes"
-msgstr "Extractor      - Extract strings"
-
-#: LocalizationToolKit.py:705
-msgid "Applicator     - Appliquer les localisations"
-msgstr "Applicator     - Apply localizations"
-
-#: LocalizationToolKit.py:706
-msgid "Translator     - Gérer les traductions"
-msgstr "Translator     - Manage translations"
-
-#: LocalizationToolKit.py:707
-msgid "Restore        - Restaurer les backups"
-msgstr "Restore        - Restore backups"
-
-#: LocalizationToolKit.py:708
-msgid "Supprimer"
-msgstr "Delete   "
-
-#: LocalizationToolKit.py:708
-msgid "Nettoyer le dossier temporaire"
-msgstr "Clean temporary folder"
-
-#: LocalizationToolKit.py:712
-msgid "MISE A JOUR EXPRESS"
-msgstr "EXPRESS UPDATE"
-
-#: LocalizationToolKit.py:715
-msgid "AUTO-SYNC ⭐    - Maintenir à jour"
-msgstr "AUTO-SYNC ⭐    - Keep up to date"
-
-#: LocalizationToolKit.py:716
-msgid "(code lua + traductions)"
-msgstr "(Lua code + translations)"
-
-#: LocalizationToolKit.py:718
-msgid "AUTO-SYNC      - Maintenir à jour"
-msgstr "AUTO-SYNC      - Keep up to date"
-
-#: LocalizationToolKit.py:719
-msgid "(aucun TranslatedStrings)"
-msgstr "(no TranslatedStrings)"
-
-#: LocalizationToolKit.py:721
-msgid "CONFIGURATION"
-msgstr "SETTINGS"
-
-#: LocalizationToolKit.py:723 tools/toolbox/restore_backup.py:292
-msgid "Configuration du plugin"
-msgstr "Plugin settings"
-
-#: LocalizationToolKit.py:726 tools/applicator/menu.py:164
-#: tools/extractor/menu.py:145
-msgid "Quitter"
-msgstr "Quit"
-
-#: LocalizationToolKit.py:739
-#, python-brace-format
-msgid "{message} (pour cette session uniquement)"
-msgstr "{message} (for this session only)"
-
-#: LocalizationToolKit.py:744
-msgid "Configuration du chemin du plugin"
-msgstr "Plugin path configuration"
-
-#: LocalizationToolKit.py:749 LocalizationToolKit.py:791
-#: LocalizationToolKit.py:912 core/menu_helpers.py:59
-#: tools/applicator/menu.py:178 tools/extractor/menu.py:159
-msgid "Actuel:"
-msgstr "Current:"
-
-#: LocalizationToolKit.py:752 LocalizationToolKit.py:796
-#: LocalizationToolKit.py:927 tools/applicator/menu.py:172
-#: tools/extractor/menu.py:153 tools/extractor/menu.py:224
-#: tools/extractor/menu.py:240 tools/extractor/menu.py:258
-#: tools/toolbox/delete_temp_dir.py:162
-msgid "Exemples:"
-msgstr "Examples:"
-
-#: LocalizationToolKit.py:757
-msgid "Nouveau chemin (ENTRÉE pour garder):"
-msgstr "New path (ENTER to keep):"
-
-#: LocalizationToolKit.py:769 tools/applicator/menu.py:203
-#: tools/extractor/menu.py:184
-msgid "Les plugins Lightroom doivent se terminer par .lrplugin"
-msgstr "Lightroom plugins must end with .lrplugin"
-
-#: LocalizationToolKit.py:770 tools/applicator/menu.py:204
-#: tools/applicator/menu.py:243 tools/extractor/menu.py:185
-msgid "Continuer quand même? [o/N]:"
-msgstr "Continue anyway? [y/N]:"
-
-#: LocalizationToolKit.py:772 tools/applicator/menu.py:206
-#: tools/extractor/menu.py:187
-msgid "Configuration annulée"
-msgstr "Configuration cancelled"
-
-#: LocalizationToolKit.py:776
-#, python-brace-format
-msgid "Plugin configuré: {path}"
-msgstr "Plugin configured: {path}"
-
-#: LocalizationToolKit.py:780
-msgid "Sorties dans:"
-msgstr "Output in:"
-
-#: LocalizationToolKit.py:782 core/menu_helpers.py:84 core/menu_helpers.py:118
-#: tools/applicator/menu.py:184 tools/extractor/menu.py:165
-msgid "Chemin inchangé"
-msgstr "Path unchanged"
-
-#: LocalizationToolKit.py:787
-msgid "Configuration du dossier temporaire"
-msgstr "Temporary folder configuration"
-
-#: LocalizationToolKit.py:793
-msgid "Ce dossier est créé dans le plugin pour stocker les"
-msgstr "This folder is created in the plugin to store"
-
-#: LocalizationToolKit.py:794
-msgid "fichiers générés par les outils (extractions, backups, etc.)"
-msgstr "files generated by the tools (extractions, backups, etc.)"
-
-#: LocalizationToolKit.py:801
-msgid "Nouveau nom (ENTRÉE pour garder):"
-msgstr "New name (ENTER to keep):"
-
-#: LocalizationToolKit.py:804
-msgid "Nom inchangé"
-msgstr "Name unchanged"
-
-#: LocalizationToolKit.py:808
-#, python-brace-format
-msgid "Caractères invalides dans le nom: {chars}"
-msgstr "Invalid characters in name: {chars}"
-
-#: LocalizationToolKit.py:813
-#, python-brace-format
-msgid "Dossier temporaire: {name}"
-msgstr "Temporary folder: {name}"
-
-#: LocalizationToolKit.py:817
-msgid "Nouveau chemin:"
-msgstr "New path:"
-
-#: LocalizationToolKit.py:837
-msgid "Paramètres actuels:"
-msgstr "Current settings:"
-
-#: LocalizationToolKit.py:845 LocalizationToolKit.py:856
-#: LocalizationToolKit.py:892 LocalizationToolKit.py:940
-msgid "activé"
-msgstr "enabled"
-
-#: LocalizationToolKit.py:845 LocalizationToolKit.py:856
-#: LocalizationToolKit.py:892 LocalizationToolKit.py:940
-msgid "désactivé"
-msgstr "disabled"
-
-#: LocalizationToolKit.py:846
-msgid "Auto-ajout .gitignore"
-msgstr "Auto-add .gitignore"
-
-#: LocalizationToolKit.py:849 LocalizationToolKit.py:905
-msgid "activée"
-msgstr "enabled"
-
-#: LocalizationToolKit.py:849 LocalizationToolKit.py:905
-msgid "désactivée"
-msgstr "disabled"
-
-#: LocalizationToolKit.py:850
-msgid "Animation au démarrage"
-msgstr "Startup animation"
-
-#: LocalizationToolKit.py:857
-msgid "Debug i18n"
-msgstr "Debug i18n"
-
-#: LocalizationToolKit.py:875
-msgid "Entrez le numéro d'un paramètre pour le modifier, ou 0 pour revenir"
-msgstr "Enter the number of a setting to modify, or 0 to go back"
-
-#: LocalizationToolKit.py:878 LocalizationToolKit.py:952
-#: core/menu_helpers.py:81 core/menu_helpers.py:115
-#: tools/applicator/main.py:748 tools/applicator/main.py:766
-#: tools/applicator/menu.py:322 tools/extractor/menu.py:333
-#: tools/toolbox/delete_temp_dir.py:267 tools/translator/addlang.py:441
-#: tools/translator/main.py:103 tools/translator/main.py:182
-msgid "Votre choix:"
-msgstr "Your choice:"
-
-#: LocalizationToolKit.py:893
-#, python-brace-format
-msgid "Auto-ajout au .gitignore: {status}"
-msgstr "Auto-add to .gitignore: {status}"
-
-#: LocalizationToolKit.py:897
-#, python-brace-format
-msgid "Le dossier '{dir}' sera automatiquement ajouté au .gitignore du plugin"
-msgstr "Folder '{dir}' will be automatically added to the plugin's .gitignore"
-
-#: LocalizationToolKit.py:899
-#, python-brace-format
-msgid "Le dossier '{dir}' ne sera pas ajouté automatiquement au .gitignore"
-msgstr "Folder '{dir}' will not be automatically added to .gitignore"
-
-#: LocalizationToolKit.py:906
-#, python-brace-format
-msgid "Animation au démarrage: {status}"
-msgstr "Startup animation: {status}"
-
-#: LocalizationToolKit.py:910
-msgid "Préfixe de localisation"
-msgstr "Localization prefix"
-
-#: LocalizationToolKit.py:914
-msgid "Nouveau préfixe (ENTRÉE pour garder):"
-msgstr "New prefix (ENTER to keep):"
-
-#: LocalizationToolKit.py:917 tools/extractor/menu.py:231
-#, python-brace-format
-msgid "Préfixe: {prefix}"
-msgstr "Prefix: {prefix}"
-
-#: LocalizationToolKit.py:919
-msgid "Préfixe inchangé"
-msgstr "Prefix unchanged"
-
-#: LocalizationToolKit.py:925
-msgid "Actuelle:"
-msgstr "Current:"
-
-#: LocalizationToolKit.py:929
-msgid "Nouvelle langue (ENTRÉE pour garder):"
-msgstr "New language (ENTER to keep):"
-
-#: LocalizationToolKit.py:932 tools/extractor/menu.py:247
-#, python-brace-format
-msgid "Langue: {lang}"
-msgstr "Language: {lang}"
-
-#: LocalizationToolKit.py:934
-msgid "Langue inchangée"
-msgstr "Language unchanged"
-
-#: LocalizationToolKit.py:941
-#, python-brace-format
-msgid "Debug i18n: {status}"
-msgstr "Debug i18n: {status}"
-
-#: LocalizationToolKit.py:943 LocalizationToolKit.py:967
-#: LocalizationToolKit.py:977 LocalizationToolKit.py:984
-#: LocalizationToolKit.py:987 LocalizationToolKit.py:990
-#: LocalizationToolKit.py:1000 LocalizationToolKit.py:1005
-msgid "Appuyez sur ENTRÉE pour continuer..."
-msgstr "Press ENTER to continue..."
-
-#: LocalizationToolKit.py:955 tools/applicator/menu.py:326
-#: tools/extractor/menu.py:337
-msgid "Au revoir!"
-msgstr "Goodbye!"
-
-#: LocalizationToolKit.py:996
-msgid ""
-"AUTO-SYNC indisponible : aucun fichier TranslatedStrings_xx.txt à la racine "
-"du plugin."
-msgstr ""
-"AUTO-SYNC unavailable: no TranslatedStrings_xx.txt file at the plugin root."
-
-#: LocalizationToolKit.py:998
-msgid ""
-"  → Première installation : lancez l'Extractor (1), puis la commande INSTALL "
-"du Translator (3)."
-msgstr ""
-"  → First installation: run the Extractor (1), then the Translator INSTALL "
-"command (3)."
-
-#: LocalizationToolKit.py:1004 core/menu_helpers.py:102
-#: core/menu_helpers.py:135 tools/translator/addlang.py:450
-msgid "Choix invalide"
-msgstr "Invalid choice"
-
-#: LocalizationToolKit.py:1037
-msgid "Usage:"
-msgstr "Usage:"
-
-#: LocalizationToolKit.py:1038
-msgid "Menu interactif"
-msgstr "Interactive menu"
-
-#: LocalizationToolKit.py:1039
-msgid "Lancer Extractor"
-msgstr "Run Extractor"
-
-#: LocalizationToolKit.py:1040
-msgid "Lancer Applicator (menu)"
-msgstr "Run Applicator (menu)"
-
-#: LocalizationToolKit.py:1042
-msgid "Appliquer en CLI (simulation seulement avec --dry-run)"
-msgstr "Apply in CLI mode (simulation only with --dry-run)"
-
-#: LocalizationToolKit.py:1043
-msgid "Lancer Translator"
-msgstr "Run Translator"
-
-#: LocalizationToolKit.py:1044
-msgid "Lancer Restore"
-msgstr "Run Restore"
-
-#: LocalizationToolKit.py:1045
-msgid "Supprimer dossier temporaire"
-msgstr "Delete temporary folder"
-
-#: LocalizationToolKit.py:1047
-msgid "Mettre à jour plugin + langues (AUTOSYNC)"
-msgstr "Update plugin + languages (AUTOSYNC)"
-
-#: LocalizationToolKit.py:1048
-msgid "Afficher config"
-msgstr "Show config"
-
-#: LocalizationToolKit.py:1049
-msgid "Afficher cette aide"
-msgstr "Show this help"
-
-#: LocalizationToolKit.py:1050
-msgid ""
-"Codes retour : 0 succès, 1 erreur, 2 option inconnue ou non prise en charge."
-msgstr "Exit codes: 0 success, 1 error, 2 unknown or unsupported option."
-
-#: LocalizationToolKit.py:1069
-#, python-brace-format
-msgid "Option inconnue: {option}"
-msgstr "Unknown option: {option}"
-
-#: LocalizationToolKit.py:1078
-#, python-brace-format
-msgid "Option non prise en charge par la commande {cmd}: {option}"
-msgstr "Option not supported by the {cmd} command: {option}"
-
-#: LocalizationToolKit.py:1105
-#, python-brace-format
-msgid "Commande inconnue: {cmd}"
-msgstr "Unknown command: {cmd}"
 
 #: core/cli.py:30
 msgid "Plugin pré-configuré pour le menu interactif"
@@ -600,6 +61,12 @@ msgstr ".mo file loaded: {status}"
 msgid "Dossier {tool}"
 msgstr "{tool} folder"
 
+#: core/menu_helpers.py:59 tools/applicator/menu.py:178
+#: tools/extractor/menu.py:159 LocalizationToolKit.py:749
+#: LocalizationToolKit.py:791 LocalizationToolKit.py:912
+msgid "Actuel:"
+msgstr "Current:"
+
 #: core/menu_helpers.py:69
 #, python-brace-format
 msgid "Dossiers {tool} disponibles (du plus récent au plus ancien):"
@@ -616,6 +83,21 @@ msgstr "Enter another directory manually"
 #: core/menu_helpers.py:78 core/menu_helpers.py:112
 msgid "Annuler (garder actuel)"
 msgstr "Cancel (keep current)"
+
+#: core/menu_helpers.py:81 core/menu_helpers.py:115
+#: tools/applicator/main.py:747 tools/applicator/main.py:765
+#: tools/applicator/menu.py:322 tools/extractor/menu.py:333
+#: tools/toolbox/delete_temp_dir.py:267 tools/translator/addlang.py:441
+#: tools/translator/main.py:103 tools/translator/main.py:182
+#: LocalizationToolKit.py:878 LocalizationToolKit.py:952
+msgid "Votre choix:"
+msgstr "Your choice:"
+
+#: core/menu_helpers.py:84 core/menu_helpers.py:118
+#: tools/applicator/menu.py:184 tools/extractor/menu.py:165
+#: LocalizationToolKit.py:782
+msgid "Chemin inchangé"
+msgstr "Path unchanged"
 
 #: core/menu_helpers.py:87 core/menu_helpers.py:124
 msgid "Chemin du répertoire:"
@@ -638,6 +120,11 @@ msgstr "Cancelled"
 #, python-brace-format
 msgid "Dossier sélectionné: {name}"
 msgstr "Selected folder: {name}"
+
+#: core/menu_helpers.py:102 core/menu_helpers.py:135
+#: tools/translator/addlang.py:450 LocalizationToolKit.py:1004
+msgid "Choix invalide"
+msgstr "Invalid choice"
 
 #: core/menu_helpers.py:108
 msgid "Dossier auto-détecté:"
@@ -677,6 +164,11 @@ msgstr "Plugin"
 msgid "Dossier"
 msgstr "Folder"
 
+#: core/output_formatters.py:174 tools/extractor/menu.py:120
+#: LocalizationToolKit.py:218 LocalizationToolKit.py:852
+msgid "Préfixe LOC"
+msgstr "LOC prefix"
+
 #: core/output_formatters.py:175
 msgid "Langue"
 msgstr "Language"
@@ -689,76 +181,76 @@ msgstr "Existing LOC keys"
 msgid "Détails"
 msgstr "Details"
 
-#: core/paths.py:342
+#: core/paths.py:358
 msgid "Aucune nouvelle sauvegarde .bak (déjà sauvegardés ou fichiers absents)"
 msgstr "No new .bak backup (already backed up or files missing)"
 
-#: core/paths.py:344
+#: core/paths.py:360
 #, python-brace-format
 msgid "Sauvegardes .bak : {count} fichier(s) dans {n} dossiers : {folders}"
 msgstr ".bak backups: {count} file(s) in {n} folders: {folders}"
 
-#: core/paths.py:349
+#: core/paths.py:365
 #, python-brace-format
 msgid "Sauvegardes .bak : {count} fichier(s) dans {folder}"
 msgstr ".bak backups: {count} file(s) in {folder}"
 
-#: core/paths.py:366
+#: core/paths.py:382
 msgid "repli"
 msgstr "fallback"
 
-#: core/paths.py:367
+#: core/paths.py:383
 msgid "ancien format"
 msgstr "legacy format"
 
-#: core/paths.py:408
+#: core/paths.py:424
 msgid "Chemin vide"
 msgstr "Empty path"
 
-#: core/paths.py:413
+#: core/paths.py:429
 #, python-brace-format
 msgid "Répertoire introuvable: {normalized}"
 msgstr "Directory not found: {normalized}"
 
-#: core/paths.py:416
+#: core/paths.py:432
 msgid "Ce dossier ne se termine pas par .lrplugin"
 msgstr "This folder does not end with .lrplugin"
 
-#: tools/applicator/main.py:122
+#: tools/applicator/main.py:121
 #, python-brace-format
 msgid "RAPPORT DE LOCALISATION - {var0}\n"
 msgstr "LOCALIZATION REPORT - {var0}\n"
 
-#: tools/applicator/main.py:125 tools/translator/compare_langs.py:258
+#: tools/applicator/main.py:124 tools/translator/compare_langs.py:258
 msgid "STATISTIQUES GLOBALES\n"
 msgstr "GLOBAL STATISTICS\n"
 
-#: tools/applicator/main.py:127
+#: tools/applicator/main.py:126
 #, python-brace-format
 msgid "Fichiers traites        : {var0}\n"
 msgstr "Files processed         : {var0}\n"
 
-#: tools/applicator/main.py:128
+#: tools/applicator/main.py:127
 #, python-brace-format
 msgid "Fichiers modifies       : {var0}\n"
 msgstr "Files modified          : {var0}\n"
 
-#: tools/applicator/main.py:129
+#: tools/applicator/main.py:128
 #, python-brace-format
 msgid "Lignes modifiees        : {var0}\n"
 msgstr "Lines modified          : {var0}\n"
 
-#: tools/applicator/main.py:130
+#: tools/applicator/main.py:129
 #, python-brace-format
 msgid "Chaines remplacees      : {var0}\n"
 msgstr "Strings replaced        : {var0}\n"
 
-#: tools/applicator/main.py:131
+#: tools/applicator/main.py:130
 #, python-brace-format
 msgid "Chaines ignorees        : {var0}\n"
 msgstr "Strings ignored         : {var0}\n"
 
-#: tools/applicator/main.py:132
+#: tools/applicator/main.py:131
 #, python-brace-format
 msgid ""
 "Erreurs                 : {var0}\n"
@@ -767,40 +259,40 @@ msgstr ""
 "Errors                  : {var0}\n"
 "\n"
 
-#: tools/applicator/main.py:136
+#: tools/applicator/main.py:135
 msgid "MODIFICATIONS EFFECTUEES\n"
 msgstr "MODIFICATIONS APPLIED\n"
 
-#: tools/applicator/main.py:144
+#: tools/applicator/main.py:143
 #, python-brace-format
 msgid "Fichier: {var0}\n"
 msgstr "File: {var0}\n"
 
-#: tools/applicator/main.py:147
+#: tools/applicator/main.py:146
 #, python-brace-format
 msgid "  Ligne {var0}:\n"
 msgstr "  Line {var0}:\n"
 
-#: tools/applicator/main.py:148
+#: tools/applicator/main.py:147
 #, python-brace-format
 msgid "  AVANT : {var0}\n"
 msgstr "  BEFORE: {var0}\n"
 
-#: tools/applicator/main.py:149
+#: tools/applicator/main.py:148
 #, python-brace-format
 msgid "  APRES : {var0}\n"
 msgstr "  AFTER : {var0}\n"
 
-#: tools/applicator/main.py:156
+#: tools/applicator/main.py:155
 msgid "CHAINES IGNOREES\n"
 msgstr "STRINGS IGNORED\n"
 
-#: tools/applicator/main.py:161
+#: tools/applicator/main.py:160
 #, python-brace-format
 msgid "    Raison: {var0}\n"
 msgstr "    Reason: {var0}\n"
 
-#: tools/applicator/main.py:162
+#: tools/applicator/main.py:161
 #, python-brace-format
 msgid ""
 "    Contenu: {var0}\n"
@@ -809,11 +301,11 @@ msgstr ""
 "    Content: {var0}\n"
 "\n"
 
-#: tools/applicator/main.py:166
+#: tools/applicator/main.py:165
 msgid "ERREURS\n"
 msgstr "ERRORS\n"
 
-#: tools/applicator/main.py:171
+#: tools/applicator/main.py:170
 #, python-brace-format
 msgid ""
 "    Erreur: {var0}\n"
@@ -822,23 +314,23 @@ msgstr ""
 "    Error: {var0}\n"
 "\n"
 
-#: tools/applicator/main.py:174
+#: tools/applicator/main.py:173
 msgid "RECOMMANDATIONS POST-TRAITEMENT\n"
 msgstr "POST-PROCESSING RECOMMENDATIONS\n"
 
-#: tools/applicator/main.py:176
+#: tools/applicator/main.py:175
 msgid "1. Verifier les modifications avec Git diff\n"
 msgstr "1. Verify modifications with Git diff\n"
 
-#: tools/applicator/main.py:177
+#: tools/applicator/main.py:176
 msgid "2. REDEMARRER Lightroom Classic (reload ne suffit pas)\n"
 msgstr "2. RESTART Lightroom Classic (reload is not enough)\n"
 
-#: tools/applicator/main.py:178
+#: tools/applicator/main.py:177
 msgid "3. Verifier que TranslatedStrings_fr.txt existe a la racine\n"
 msgstr "3. Verify that TranslatedStrings_fr.txt exists at the root\n"
 
-#: tools/applicator/main.py:179
+#: tools/applicator/main.py:178
 msgid ""
 "4. Tester les textes dans l'interface\n"
 "\n"
@@ -846,394 +338,394 @@ msgstr ""
 "4. Test the texts in the interface\n"
 "\n"
 
-#: tools/applicator/main.py:193
+#: tools/applicator/main.py:192
 #, python-brace-format
 msgid "ERREUR: Fichier replacements.json introuvable dans {dir}"
 msgstr "ERROR: File replacements.json not found in {dir}"
 
-#: tools/applicator/main.py:204
+#: tools/applicator/main.py:203
 #, python-brace-format
 msgid "ERREUR lors du chargement de replacements.json: {error}"
 msgstr "ERROR loading replacements.json: {error}"
 
-#: tools/applicator/main.py:212
+#: tools/applicator/main.py:211
 msgid "* replacements.json chargé"
 msgstr "* replacements.json loaded"
 
-#: tools/applicator/main.py:213
+#: tools/applicator/main.py:212
 #, python-brace-format
 msgid "  - {n} fichiers avec remplacements"
 msgstr "  - {n} files with replacements"
 
-#: tools/applicator/main.py:218
+#: tools/applicator/main.py:217
 #, python-brace-format
 msgid "  - {n} remplacements prévus"
 msgstr "  - {n} replacements planned"
 
-#: tools/applicator/main.py:311 tools/applicator/main.py:482
+#: tools/applicator/main.py:310 tools/applicator/main.py:481
 msgid "Fichier introuvable"
 msgstr "File not found"
 
-#: tools/applicator/main.py:320
+#: tools/applicator/main.py:319
 #, python-brace-format
 msgid "Encodage non UTF-8, fichier ignoré: {error}"
 msgstr "Not UTF-8 encoded, file skipped: {error}"
 
-#: tools/applicator/main.py:360
+#: tools/applicator/main.py:359
 msgid "Chaine non trouvee ou deja localisee"
 msgstr "String not found or already localized"
 
-#: tools/applicator/main.py:412
+#: tools/applicator/main.py:411
 #, python-brace-format
 msgid "ERREUR: Répertoire du plugin introuvable: {path}"
 msgstr "ERROR: Plugin directory not found: {path}"
 
-#: tools/applicator/main.py:418
+#: tools/applicator/main.py:417
 msgid "ERREUR: Aucune extraction trouvée dans __i18n_tmp__/Extractor/"
 msgstr "ERROR: No extraction found in __i18n_tmp__/Extractor/"
 
-#: tools/applicator/main.py:419
+#: tools/applicator/main.py:418
 msgid "        Lancez d'abord Extractor sur ce plugin."
 msgstr "        Run Extractor on this plugin first."
 
-#: tools/applicator/main.py:421
+#: tools/applicator/main.py:420
 #, python-brace-format
 msgid "* Auto-détection: {dir}"
 msgstr "* Auto-detection: {dir}"
 
-#: tools/applicator/main.py:424
+#: tools/applicator/main.py:423
 #, python-brace-format
 msgid "ERREUR: Répertoire Extractor introuvable: {dir}"
 msgstr "ERROR: Extractor directory not found: {dir}"
 
-#: tools/applicator/main.py:445
+#: tools/applicator/main.py:444
 msgid "ERREUR: Impossible de charger les remplacements"
 msgstr "ERROR: Cannot load replacements"
 
-#: tools/applicator/main.py:452
+#: tools/applicator/main.py:451
 msgid "Aucun remplacement à effectuer"
 msgstr "No replacements to perform"
 
-#: tools/applicator/main.py:463
+#: tools/applicator/main.py:462
 #, python-brace-format
 msgid "Traitement de {file}..."
 msgstr "Processing {file}..."
 
-#: tools/applicator/main.py:475
+#: tools/applicator/main.py:474
 #, python-brace-format
 msgid "  * {n} chaîne(s) remplacée(s)"
 msgstr "  * {n} string(s) replaced"
 
-#: tools/applicator/main.py:478
+#: tools/applicator/main.py:477
 msgid "  - Aucun remplacement"
 msgstr "  - No replacements"
 
-#: tools/applicator/main.py:481
+#: tools/applicator/main.py:480
 #, python-brace-format
 msgid "  ! Fichier introuvable: {file}"
 msgstr "  ! File not found: {file}"
 
-#: tools/applicator/main.py:492 tools/toolbox/delete_temp_dir.py:456
-#: tools/toolbox/restore_backup.py:470
+#: tools/applicator/main.py:491 tools/toolbox/delete_temp_dir.py:456
+#: tools/toolbox/restore_backup.py:517
 msgid "RÉSUMÉ"
 msgstr "SUMMARY"
 
-#: tools/applicator/main.py:494
+#: tools/applicator/main.py:493
 msgid "Fichiers traités"
 msgstr "Files processed"
 
-#: tools/applicator/main.py:495
+#: tools/applicator/main.py:494
 msgid "Fichiers modifiés"
 msgstr "Files modified"
 
-#: tools/applicator/main.py:496
+#: tools/applicator/main.py:495
 msgid "Lignes modifiées"
 msgstr "Lines modified"
 
-#: tools/applicator/main.py:497
+#: tools/applicator/main.py:496
 msgid "Chaînes remplacées"
 msgstr "Strings replaced"
 
-#: tools/applicator/main.py:498
+#: tools/applicator/main.py:497
 msgid "Chaînes ignorées"
 msgstr "Strings skipped"
 
-#: tools/applicator/main.py:500
+#: tools/applicator/main.py:499
 msgid "Sortie Applicator"
 msgstr "Applicator output"
 
-#: tools/applicator/main.py:502
+#: tools/applicator/main.py:501
 msgid "Backups"
 msgstr "Backups"
 
-#: tools/applicator/main.py:503
+#: tools/applicator/main.py:502
 msgid "Rapport détaillé"
 msgstr "Detailed report"
 
-#: tools/applicator/main.py:506
+#: tools/applicator/main.py:505
 msgid "MODE DRY-RUN: Aucun fichier n'a été modifié"
 msgstr "DRY-RUN MODE: No files were modified"
 
-#: tools/applicator/main.py:509
+#: tools/applicator/main.py:508
 msgid "IMPORTANT: Redémarrez Lightroom après les modifications!"
 msgstr "IMPORTANT: Restart Lightroom after modifications!"
 
-#: tools/applicator/main.py:510
+#: tools/applicator/main.py:509
 msgid "           (le rechargement du plugin ne suffit pas)"
 msgstr "           (reloading the plugin is not enough)"
 
-#: tools/applicator/main.py:563 tools/applicator/main.py:573
+#: tools/applicator/main.py:562 tools/applicator/main.py:572
 msgid "Lancement de AUTOSYNC..."
 msgstr "Launching AUTOSYNC..."
 
-#: tools/applicator/main.py:580
+#: tools/applicator/main.py:579
 #, python-brace-format
 msgid "Impossible de lancer AUTOSYNC: {error}"
 msgstr "Cannot start AUTOSYNC: {error}"
 
-#: tools/applicator/main.py:582
+#: tools/applicator/main.py:581
 #, python-brace-format
 msgid "autosync.py introuvable: {path}"
 msgstr "autosync.py not found: {path}"
 
-#: tools/applicator/main.py:584
+#: tools/applicator/main.py:583
 #, python-brace-format
 msgid "Erreur lors du lancement de AUTOSYNC: {error}"
 msgstr "Error starting AUTOSYNC: {error}"
 
-#: tools/applicator/main.py:631
+#: tools/applicator/main.py:630
 msgid "Préparer d'autres langues ?"
 msgstr "Prepare other languages?"
 
-#: tools/applicator/main.py:634
+#: tools/applicator/main.py:633
 msgid "Le fichier qui vient d'être installé ne contient aucune traduction :"
 msgstr ""
 "The file that has just been installed does not contain any translations:"
 
-#: tools/applicator/main.py:635
+#: tools/applicator/main.py:634
 msgid "il sert de base pour que des traducteurs puissent le remplir."
 msgstr "it serves as a basis for translators to fill in."
 
-#: tools/applicator/main.py:636
+#: tools/applicator/main.py:635
 msgid ""
 "On peut en créer un par langue supplémentaire, pour leur simplifier la vie."
 msgstr ""
 "You can create one for each additional language to make their lives easier."
 
-#: tools/applicator/main.py:638
+#: tools/applicator/main.py:637
 msgid "Langues proposées :"
 msgstr "Languages offered:"
 
-#: tools/applicator/main.py:649
+#: tools/applicator/main.py:648
 msgid "Entrez les codes séparés par des virgules, ou ENTRÉE pour passer :"
 msgstr "Enter codes separated by commas, or press ENTER to skip:"
 
-#: tools/applicator/main.py:650
+#: tools/applicator/main.py:649
 msgid "Exemple : de, it, es"
 msgstr "Example: fr, de, it, es"
 
-#: tools/applicator/main.py:653
+#: tools/applicator/main.py:652
 msgid "Langues :"
 msgstr "Languages:"
 
-#: tools/applicator/main.py:673
+#: tools/applicator/main.py:672
 #, python-brace-format
 msgid "Ignoré(s) : {codes}"
 msgstr "Ignored: {codes}"
 
-#: tools/applicator/main.py:687
+#: tools/applicator/main.py:686
 #, python-brace-format
 msgid "  {name} existe déjà — ignoré"
 msgstr "  {name} already exists — ignored"
 
-#: tools/applicator/main.py:707
+#: tools/applicator/main.py:706
 #, python-brace-format
 msgid "  {name} — créé"
 msgstr "  {name} — created"
 
-#: tools/applicator/main.py:709
+#: tools/applicator/main.py:708
 #, python-brace-format
 msgid "  {name} — erreur : {error}"
 msgstr "  {name} — error: {error}"
 
-#: tools/applicator/main.py:721
+#: tools/applicator/main.py:720
 #, python-brace-format
 msgid "Fichier mis en place : {name}"
 msgstr "File placed: {name}"
 
-#: tools/applicator/main.py:724
+#: tools/applicator/main.py:723
 #, python-brace-format
 msgid "Impossible de copier le fichier: {error}"
 msgstr "Cannot copy file: {error}"
 
-#: tools/applicator/main.py:739
+#: tools/applicator/main.py:738
 msgid "Que voulez-vous faire ?"
 msgstr "What would you like to do?"
 
-#: tools/applicator/main.py:743
+#: tools/applicator/main.py:742
 msgid "Choisir un autre fichier depuis une extraction précédente."
 msgstr "Select another file from a previous extraction."
 
-#: tools/applicator/main.py:744
+#: tools/applicator/main.py:743
 msgid "Importer un fichier depuis l'extérieur"
 msgstr "Import a file from outside"
 
-#: tools/applicator/main.py:745
+#: tools/applicator/main.py:744
 msgid "Sortir sans copier"
 msgstr "Exit without copying"
 
-#: tools/applicator/main.py:753
+#: tools/applicator/main.py:752
 msgid "Fichiers disponibles dans l'extraction :"
 msgstr "Available files in the extraction:"
 
-#: tools/applicator/main.py:763
+#: tools/applicator/main.py:762
 msgid "Retour"
 msgstr "Back"
 
-#: tools/applicator/main.py:772 tools/applicator/main.py:774
-#: tools/applicator/main.py:782 tools/applicator/main.py:793
+#: tools/applicator/main.py:771 tools/applicator/main.py:773
+#: tools/applicator/main.py:781 tools/applicator/main.py:792
 msgid "Rien copié"
 msgstr "Nothing copied"
 
-#: tools/applicator/main.py:780
+#: tools/applicator/main.py:779
 msgid "Chemin du fichier TranslatedStrings_xx.txt :"
 msgstr "TranslatedStrings_xx.txt file path:"
 
-#: tools/applicator/main.py:787
+#: tools/applicator/main.py:786
 #, python-brace-format
 msgid "Fichier introuvable: {path}"
 msgstr "File not found: {path}"
 
-#: tools/applicator/main.py:806
+#: tools/applicator/main.py:805
 msgid "GESTION DES TRADUCTIONS"
 msgstr "TRANSLATION MANAGEMENT"
 
-#: tools/applicator/main.py:821
+#: tools/applicator/main.py:820
 msgid "Aucun fichier TranslatedStrings_xx.txt à la racine."
 msgstr "No TranslatedStrings_xx.txt file at plugin root."
 
-#: tools/applicator/main.py:822
+#: tools/applicator/main.py:821
 msgid "  1. Lancez l'Extractor sur le plugin"
 msgstr "  1. Run Extractor on the plugin"
 
-#: tools/applicator/main.py:823
+#: tools/applicator/main.py:822
 msgid "  2. Copiez le fichier TranslatedStrings_xx.txt"
 msgstr "  2. Copy the TranslatedStrings_xx.txt file"
 
-#: tools/applicator/main.py:824
+#: tools/applicator/main.py:823
 msgid "     généré à la racine du plugin"
 msgstr "     generated to the plugin root"
 
-#: tools/applicator/main.py:825
+#: tools/applicator/main.py:824
 msgid "  3. Éditez le fichier pour ajouter vos traductions"
 msgstr "  3. Edit the file to add your translations"
 
-#: tools/applicator/main.py:830
+#: tools/applicator/main.py:829
 msgid ""
 "Il semble que ce soit votre première installation d'une langue à traduire."
 msgstr "It seems this is your first language installation for translation."
 
-#: tools/applicator/main.py:831
+#: tools/applicator/main.py:830
 msgid ""
 "Utiliseriez-vous le dernier fichier extrait depuis Extractor comme "
 "référence ?"
 msgstr "Would you use the last file extracted from Extractor as a reference?"
 
-#: tools/applicator/main.py:833
+#: tools/applicator/main.py:832
 msgid "Il sera alors simplement mis en place à la racine du plugin,"
 msgstr "It will then simply be placed at the root of the plugin,"
 
-#: tools/applicator/main.py:834
+#: tools/applicator/main.py:833
 msgid "prêt pour de futurs traductions."
 msgstr "ready for future translations."
 
-#: tools/applicator/main.py:835
+#: tools/applicator/main.py:834
 msgid "Rien d'autre à faire si ce n'est d'inciter des contributeurs à"
 msgstr "Nothing else to do except encourage contributors to"
 
-#: tools/applicator/main.py:836
+#: tools/applicator/main.py:835
 msgid "venir enrichir la communauté autour de ce plugin."
 msgstr "contribute to the community around this plugin."
 
-#: tools/applicator/main.py:839
+#: tools/applicator/main.py:838
 #, python-brace-format
 msgid "  →  <plugin>\\{template_name}"
 msgstr "  →  <plugin>\\{template_name}"
 
-#: tools/applicator/main.py:843
+#: tools/applicator/main.py:842
 msgid "Copier le fichier? [O/n]:"
 msgstr "Copy the file? [Y/n]:"
 
-#: tools/applicator/main.py:865
+#: tools/applicator/main.py:864
 msgid "Plusieurs langues détectées à la racine du plugin :"
 msgstr "Multiple languages detected at the plugin root:"
 
-#: tools/applicator/main.py:869
+#: tools/applicator/main.py:868
 msgid ""
 "Cela indique une mise à jour manuelle sans passer par les outils standard."
 msgstr "This indicates a manual update without using the standard tools."
 
-#: tools/applicator/main.py:870
+#: tools/applicator/main.py:869
 msgid "Lancement automatique de AUTOSYNC pour synchroniser l'ensemble."
 msgstr "Automatic AUTOSYNC launch to synchronize everything."
 
-#: tools/applicator/main.py:873
+#: tools/applicator/main.py:872
 msgid "Lancer AUTOSYNC ? [O/n]:"
 msgstr "Run AUTOSYNC? [Y/n]:"
 
-#: tools/applicator/main.py:877
+#: tools/applicator/main.py:876
 msgid "AUTOSYNC non lancé"
 msgstr "AUTOSYNC not started"
 
-#: tools/applicator/main.py:884
+#: tools/applicator/main.py:883
 msgid "Vous venez certainement de mettre à jour vos clés dans votre lua."
 msgstr "You have likely just updated your keys in your lua."
 
-#: tools/applicator/main.py:885
+#: tools/applicator/main.py:884
 #, python-brace-format
 msgid "Un fichier {name} se trouve déjà à la racine de votre plugin."
 msgstr "A {name} file already exists at your plugin root."
 
-#: tools/applicator/main.py:886
+#: tools/applicator/main.py:885
 msgid ""
 "Il est très fortement conseillé de le remplacer afin de le mettre à jour avec"
 msgstr "It is strongly recommended to replace it in order to update it with"
 
-#: tools/applicator/main.py:887
+#: tools/applicator/main.py:886
 msgid "votre dernière mise à jour."
 msgstr "your latest update."
 
-#: tools/applicator/main.py:890
+#: tools/applicator/main.py:889
 msgid "Remplacer le fichier déjà présent? [O/n]:"
 msgstr "Replace the existing file? [Y/n]:"
 
-#: tools/applicator/main.py:895
+#: tools/applicator/main.py:894
 #, python-brace-format
 msgid "Fichier remplacé : {name}"
 msgstr "File replaced: {name}"
 
-#: tools/applicator/main.py:898
+#: tools/applicator/main.py:897
 #, python-brace-format
 msgid "Impossible de remplacer le fichier: {error}"
 msgstr "Unable to replace file: {error}"
 
-#: tools/applicator/main.py:900
+#: tools/applicator/main.py:899
 msgid "Fichier non remplacé"
 msgstr "File not replaced"
 
-#: tools/applicator/main.py:904
+#: tools/applicator/main.py:903
 msgid "Fichier(s) de traduction trouvé(s) à la racine du plugin :"
 msgstr "Translation file(s) found at plugin root:"
 
-#: tools/applicator/main.py:908
+#: tools/applicator/main.py:907
 msgid "Aucun template d'extraction ne correspond. Rien à faire."
 msgstr "No matching extraction template. Nothing to do."
 
-#: tools/applicator/main.py:914
+#: tools/applicator/main.py:913
 msgid "Applique les localisations generees par Extractor au plugin"
 msgstr "Apply localizations generated by Extractor to the plugin"
 
-#: tools/applicator/main.py:916
+#: tools/applicator/main.py:915
 msgid ""
 "\n"
 "Exemples:\n"
@@ -1273,24 +765,24 @@ msgstr ""
 "arguments.\n"
 "        "
 
-#: tools/applicator/main.py:937
+#: tools/applicator/main.py:936
 msgid "Aucune question : ne pas lancer la gestion des fichiers de traduction"
 msgstr "No questions: do not launch translation file management"
 
-#: tools/applicator/main.py:939
+#: tools/applicator/main.py:938
 msgid "Repertoire Extractor (defaut: auto-detection __i18n_tmp__/Extractor/)"
 msgstr ""
 "Extractor directory (default: auto-detection of __i18n_tmp__/Extractor/)"
 
-#: tools/applicator/main.py:941
+#: tools/applicator/main.py:940
 msgid "Mode simulation (affiche sans modifier)"
 msgstr "Simulation mode (display without modifying)"
 
-#: tools/applicator/main.py:943
+#: tools/applicator/main.py:942
 msgid "Ne pas creer de fichiers de sauvegarde .bak (par defaut: backup active)"
 msgstr "Do not create .bak backup files (default: backup enabled)"
 
-#: tools/applicator/main.py:960
+#: tools/applicator/main.py:959
 msgid "Application annulée"
 msgstr "Application cancelled"
 
@@ -1373,10 +865,23 @@ msgstr "1-4"
 msgid "Modifier une option"
 msgstr "Modify an option"
 
+#: tools/applicator/menu.py:164 tools/extractor/menu.py:145
+#: LocalizationToolKit.py:726
+msgid "Quitter"
+msgstr "Quit"
+
 #: tools/applicator/menu.py:170 tools/extractor/menu.py:151
 #: tools/toolbox/delete_temp_dir.py:160
 msgid "Chemin du plugin Lightroom"
 msgstr "Lightroom plugin path"
+
+#: tools/applicator/menu.py:172 tools/extractor/menu.py:153
+#: tools/extractor/menu.py:224 tools/extractor/menu.py:240
+#: tools/extractor/menu.py:258 tools/toolbox/delete_temp_dir.py:162
+#: LocalizationToolKit.py:752 LocalizationToolKit.py:796
+#: LocalizationToolKit.py:927
+msgid "Exemples:"
+msgstr "Examples:"
 
 #: tools/applicator/menu.py:179 tools/extractor/menu.py:160
 msgid "Nouveau chemin (ENTRÉE pour garder, x pour annuler):"
@@ -1394,6 +899,21 @@ msgstr "Plugin path (x to cancel):"
 #: tools/applicator/menu.py:192 tools/extractor/menu.py:173
 msgid "Chemin requis!"
 msgstr "Path required!"
+
+#: tools/applicator/menu.py:203 tools/extractor/menu.py:184
+#: LocalizationToolKit.py:769
+msgid "Les plugins Lightroom doivent se terminer par .lrplugin"
+msgstr "Lightroom plugins must end with .lrplugin"
+
+#: tools/applicator/menu.py:204 tools/applicator/menu.py:243
+#: tools/extractor/menu.py:185 LocalizationToolKit.py:770
+msgid "Continuer quand même? [o/N]:"
+msgstr "Continue anyway? [y/N]:"
+
+#: tools/applicator/menu.py:206 tools/extractor/menu.py:187
+#: LocalizationToolKit.py:772
+msgid "Configuration annulée"
+msgstr "Configuration cancelled"
 
 #: tools/applicator/menu.py:211 tools/extractor/menu.py:191
 #, python-brace-format
@@ -1507,6 +1027,11 @@ msgstr "Confirm [y/N]:"
 msgid "Sauvegardes désactivées"
 msgstr "Backups disabled"
 
+#: tools/applicator/menu.py:326 tools/extractor/menu.py:337
+#: LocalizationToolKit.py:955
+msgid "Au revoir!"
+msgstr "Goodbye!"
+
 #: tools/applicator/menu.py:333
 msgid "Lancement de la SIMULATION..."
 msgstr "Starting SIMULATION..."
@@ -1549,10 +1074,19 @@ msgstr "WARNING: cannot read {path}: {error}"
 msgid "AVERTISSEMENT: {path} doit contenir un objet JSON"
 msgstr "WARNING: {path} must contain a JSON object"
 
-#: tools/extractor/engine.py:236
+#: tools/extractor/engine.py:256
 #, python-brace-format
 msgid "Erreur lecture {path}: {error}"
 msgstr "Read error {path}: {error}"
+
+#: tools/extractor/engine.py:357
+#, python-brace-format
+msgid ""
+"Avertissement : appel de log jamais refermé dans {file} (ouvert ligne "
+"{line}) : la suite du fichier n'a pas été analysée."
+msgstr ""
+"Warning: log call never closed in {file} (opened at line {line}): the rest "
+"of the file was not analysed."
 
 #: tools/extractor/main.py:63
 #, python-brace-format
@@ -1722,6 +1256,12 @@ msgstr "EXTRACTOR - Extract localizable strings"
 msgid "Plugin ciblé"
 msgstr "Target plugin"
 
+#: tools/extractor/menu.py:114 tools/extractor/menu.py:117
+#: tools/extractor/menu.py:197 tools/toolbox/delete_temp_dir.py:200
+#: LocalizationToolKit.py:216 LocalizationToolKit.py:841
+msgid "Dossier temporaire"
+msgstr "Temporary folder"
+
 #: tools/extractor/menu.py:117
 msgid "(auto)"
 msgstr "(auto)"
@@ -1797,6 +1337,11 @@ msgstr "LOC keys prefix"
 msgid "Préfixe [{prefix}]:"
 msgstr "Prefix [{prefix}]:"
 
+#: tools/extractor/menu.py:231 LocalizationToolKit.py:917
+#, python-brace-format
+msgid "Préfixe: {prefix}"
+msgstr "Prefix: {prefix}"
+
 #: tools/extractor/menu.py:233
 #, python-brace-format
 msgid "Préfixe inchangé: {prefix}"
@@ -1818,6 +1363,11 @@ msgstr "(German)"
 #, python-brace-format
 msgid "Langue [{lang}]:"
 msgstr "Language [{lang}]:"
+
+#: tools/extractor/menu.py:247 LocalizationToolKit.py:932
+#, python-brace-format
+msgid "Langue: {lang}"
+msgstr "Language: {lang}"
 
 #: tools/extractor/menu.py:249
 msgid "Code invalide (2 caractères requis), valeur inchangée"
@@ -2235,17 +1785,17 @@ msgstr "GB"
 msgid "To"
 msgstr "TB"
 
-#: tools/toolbox/delete_temp_dir.py:151 tools/toolbox/restore_backup.py:281
+#: tools/toolbox/delete_temp_dir.py:151 tools/toolbox/restore_backup.py:315
 #, python-brace-format
 msgid "Plugin: {var0}{var1}{var2}"
 msgstr "Plugin: {var0}{var1}{var2}"
 
-#: tools/toolbox/delete_temp_dir.py:152 tools/toolbox/restore_backup.py:282
+#: tools/toolbox/delete_temp_dir.py:152 tools/toolbox/restore_backup.py:316
 #, python-brace-format
 msgid "{var0}  Chemin: {normalized}{var2}"
 msgstr "{var0}  Path: {normalized}{var2}"
 
-#: tools/toolbox/delete_temp_dir.py:156 tools/toolbox/restore_backup.py:286
+#: tools/toolbox/delete_temp_dir.py:156 tools/toolbox/restore_backup.py:320
 #, python-brace-format
 msgid "Plugin par défaut invalide: {warning}"
 msgstr "Invalid default plugin: {warning}"
@@ -2261,6 +1811,11 @@ msgstr "            Are you sure this is a Lightroom plugin?"
 #: tools/toolbox/delete_temp_dir.py:182
 msgid "Continuer quand même? [o/N]: "
 msgstr "Continue anyway? [y/N]: "
+
+#: tools/toolbox/delete_temp_dir.py:201 LocalizationToolKit.py:217
+#: LocalizationToolKit.py:842
+msgid "Chemin complet"
+msgstr "Full path"
 
 #: tools/toolbox/delete_temp_dir.py:205
 msgid "Le dossier temporaire n'existe pas."
@@ -2319,7 +1874,7 @@ msgstr "  {var0}2{var1}. {var2}Delete ENTIRE temporary folder{var3}"
 msgid "     {var0}Tout le contenu • {total_files} fichiers • {var2}{var3}"
 msgstr "     {var0}All contents • {total_files} files • {var2}{var3}"
 
-#: tools/toolbox/delete_temp_dir.py:263 tools/toolbox/restore_backup.py:237
+#: tools/toolbox/delete_temp_dir.py:263 tools/toolbox/restore_backup.py:271
 #, python-brace-format
 msgid "  {var0}0{var1}. {var2}Annuler{var3}"
 msgstr "  {var0}0{var1}. {var2}Cancel{var3}"
@@ -2488,31 +2043,35 @@ msgstr "Some files could not be deleted."
 msgid "         Fermez tous les programmes qui utilisent ces fichiers."
 msgstr "         Close all programs using these files."
 
-#: tools/toolbox/restore_backup.py:157
+#: tools/toolbox/restore_backup.py:88
+msgid "à côté des fichiers"
+msgstr "beside the files"
+
+#: tools/toolbox/restore_backup.py:191
 #, python-brace-format
 msgid "  {var0}[OK]{var1} {rel_path}"
 msgstr "  {var0}[OK]{var1} {rel_path}"
 
-#: tools/toolbox/restore_backup.py:160 tools/toolbox/restore_backup.py:182
+#: tools/toolbox/restore_backup.py:194 tools/toolbox/restore_backup.py:216
 #, python-brace-format
 msgid "  {var0}[FAIL]{var1} {rel_path} {var3}- Erreur: {e}{var5}"
 msgstr "  {var0}[FAIL]{var1} {rel_path} {var3}- Error: {e}{var5}"
 
-#: tools/toolbox/restore_backup.py:179
+#: tools/toolbox/restore_backup.py:213
 #, python-brace-format
 msgid "  {var0}[OK]{var1} Supprimé: {rel_path}"
 msgstr "  {var0}[OK]{var1} Deleted: {rel_path}"
 
-#: tools/toolbox/restore_backup.py:220
+#: tools/toolbox/restore_backup.py:254
 msgid "Sauvegardes disponibles"
 msgstr "Available backups"
 
-#: tools/toolbox/restore_backup.py:231
+#: tools/toolbox/restore_backup.py:265
 #, python-brace-format
 msgid "{var0}[DERNIÈRE]{var1} "
 msgstr "{var0}[LATEST]{var1} "
 
-#: tools/toolbox/restore_backup.py:235
+#: tools/toolbox/restore_backup.py:269
 #, python-brace-format
 msgid ""
 "  {var0}{i}{var2}. {marker}{var4}{formatted}{var6} {var7}({bak_count} "
@@ -2521,7 +2080,7 @@ msgstr ""
 "  {var0}{i}{var2}. {marker}{var4}{formatted}{var6} {var7}({bak_count} "
 "file(s)){var9}"
 
-#: tools/toolbox/restore_backup.py:245
+#: tools/toolbox/restore_backup.py:279
 #, python-brace-format
 msgid ""
 "{var0}Choisir une session [{var1}{default_choice}{var3}{var4} par défaut]"
@@ -2529,154 +2088,153 @@ msgid ""
 msgstr ""
 "{var0}Choose a session [{var1}{default_choice}{var3}{var4} default]{var5}: "
 
-#: tools/toolbox/restore_backup.py:258
+#: tools/toolbox/restore_backup.py:292
 #, python-brace-format
 msgid "Choix invalide. Entrez un nombre entre 0 et {var0}"
 msgstr "Invalid choice. Enter a number between 0 and {var0}"
 
-#: tools/toolbox/restore_backup.py:260
+#: tools/toolbox/restore_backup.py:294
 msgid "Entrez un nombre valide"
 msgstr "Enter a valid number"
 
-#: tools/toolbox/restore_backup.py:274
+#: tools/toolbox/restore_backup.py:308
 msgid "RESTAURATION DES FICHIERS .bak"
 msgstr "RESTORE .bak FILES"
 
-#: tools/toolbox/restore_backup.py:295
+#: tools/toolbox/restore_backup.py:326 LocalizationToolKit.py:723
+msgid "Configuration du plugin"
+msgstr "Plugin settings"
+
+#: tools/toolbox/restore_backup.py:329
 #, python-brace-format
 msgid "{var0}Répertoire du plugin à restaurer:{var1}"
 msgstr "{var0}Plugin directory to restore:{var1}"
 
-#: tools/toolbox/restore_backup.py:301
+#: tools/toolbox/restore_backup.py:335
 #, python-brace-format
 msgid "{var0}Chemin du plugin: {var1}"
 msgstr "{var0}Plugin path: {var1}"
 
-#: tools/toolbox/restore_backup.py:304
+#: tools/toolbox/restore_backup.py:338
 msgid "Chemin obligatoire"
 msgstr "Path required"
 
-#: tools/toolbox/restore_backup.py:319
+#: tools/toolbox/restore_backup.py:353
 #, python-brace-format
 msgid "{var0}Continuer quand même? [o/N]: {var1}"
 msgstr "{var0}Continue anyway? [y/N]: {var1}"
 
-#: tools/toolbox/restore_backup.py:327
+#: tools/toolbox/restore_backup.py:361
 #, python-brace-format
 msgid "Plugin: {var0}{normalized}{var2}"
 msgstr "Plugin: {var0}{normalized}{var2}"
 
-#: tools/toolbox/restore_backup.py:340
+#: tools/toolbox/restore_backup.py:375
 #, python-brace-format
 msgid "{var0} session(s) Applicator trouvée(s) dans {var1}/"
 msgstr "{var0} Applicator session(s) found in {var1}/"
 
-#: tools/toolbox/restore_backup.py:342 tools/toolbox/restore_backup.py:357
+#: tools/toolbox/restore_backup.py:377 tools/toolbox/restore_backup.py:392
 #, python-brace-format
 msgid "Aucune session Applicator trouvée dans {var0}/"
 msgstr "No Applicator session found in {var0}/"
 
-#: tools/toolbox/restore_backup.py:344
+#: tools/toolbox/restore_backup.py:379
 #, python-brace-format
 msgid "{count} autre(s) dossier(s) de sauvegarde trouvé(s)"
 msgstr "{count} other backup folder(s) found"
 
-#: tools/toolbox/restore_backup.py:351 tools/toolbox/restore_backup.py:399
+#: tools/toolbox/restore_backup.py:386 tools/toolbox/restore_backup.py:444
 #, python-brace-format
 msgid "Sauvegarde sélectionnée : {var0}{var1}{var2}"
 msgstr "Selected backup: {var0}{var1}{var2}"
 
-#: tools/toolbox/restore_backup.py:354 tools/toolbox/restore_backup.py:442
+#: tools/toolbox/restore_backup.py:389 tools/toolbox/restore_backup.py:434
+#: tools/toolbox/restore_backup.py:489
 msgid "Restauration annulée"
 msgstr "Restore cancelled"
 
-#: tools/toolbox/restore_backup.py:358
-#, python-brace-format
-msgid ""
-"{var0}Recherche des backups legacy (.lua.bak à côté des fichiers)...{var1}"
-msgstr "{var0}Searching for legacy backups (.lua.bak next to files)...{var1}"
-
-#: tools/toolbox/restore_backup.py:389
+#: tools/toolbox/restore_backup.py:423
 #, python-brace-format
 msgid "Répertoire introuvable: {directory}"
 msgstr "Directory not found: {directory}"
 
-#: tools/toolbox/restore_backup.py:397
+#: tools/toolbox/restore_backup.py:442
 #, python-brace-format
 msgid "Session Applicator trouvée: {var0}{var1}{var2}"
 msgstr "Applicator session found: {var0}{var1}{var2}"
 
-#: tools/toolbox/restore_backup.py:406
+#: tools/toolbox/restore_backup.py:451
 msgid "RECHERCHE DES FICHIERS .bak"
 msgstr "SEARCHING FOR .bak FILES"
 
-#: tools/toolbox/restore_backup.py:408
+#: tools/toolbox/restore_backup.py:453
 #, python-brace-format
 msgid "{var0}Plugin{var1}: {var2}{directory}{var4}"
 msgstr "{var0}Plugin{var1}: {var2}{directory}{var4}"
 
-#: tools/toolbox/restore_backup.py:411
-#, python-brace-format
-msgid "{var0}Source{var1}: {var2}{backup_dir}{var4}"
-msgstr "{var0}Source{var1}: {var2}{backup_dir}{var4}"
-
-#: tools/toolbox/restore_backup.py:414
+#: tools/toolbox/restore_backup.py:456
 #, python-brace-format
 msgid "{var0}Source{var1}: {var2}Legacy (fichiers .bak à côté des .lua){var3}"
 msgstr "{var0}Source{var1}: {var2}Legacy (.bak files next to .lua files){var3}"
 
-#: tools/toolbox/restore_backup.py:420
+#: tools/toolbox/restore_backup.py:459
+#, python-brace-format
+msgid "{var0}Source{var1}: {var2}{backup_dir}{var4}"
+msgstr "{var0}Source{var1}: {var2}{backup_dir}{var4}"
+
+#: tools/toolbox/restore_backup.py:467
 msgid "Aucun fichier .bak trouvé"
 msgstr "No .bak file found"
 
-#: tools/toolbox/restore_backup.py:422
+#: tools/toolbox/restore_backup.py:469
 msgid "Rien à restaurer"
 msgstr "Nothing to restore"
 
-#: tools/toolbox/restore_backup.py:426
+#: tools/toolbox/restore_backup.py:473
 #, python-brace-format
 msgid "Fichiers trouvés: {var0}{var1}{var2}"
 msgstr "Files found: {var0}{var1}{var2}"
 
-#: tools/toolbox/restore_backup.py:432
+#: tools/toolbox/restore_backup.py:479
 #, python-brace-format
 msgid "{var0}[REMPLACER]{var1}"
 msgstr "{var0}[REPLACE]{var1}"
 
-#: tools/toolbox/restore_backup.py:434
+#: tools/toolbox/restore_backup.py:481
 #, python-brace-format
 msgid "{var0}[NOUVEAU]{var1}"
 msgstr "{var0}[NEW]{var1}"
 
-#: tools/toolbox/restore_backup.py:439
+#: tools/toolbox/restore_backup.py:486
 #, python-brace-format
 msgid "{var0}Restaurer ces {var1} fichier(s) ? [o/N]: {var2}"
 msgstr "{var0}Restore these {var1} file(s)? [y/N]: {var2}"
 
-#: tools/toolbox/restore_backup.py:448
+#: tools/toolbox/restore_backup.py:495
 msgid "RESTAURATION"
 msgstr "RESTORE"
 
-#: tools/toolbox/restore_backup.py:457
+#: tools/toolbox/restore_backup.py:504
 #, python-brace-format
 msgid "{var0}Supprimer les fichiers .bak ? [o/N]: {var1}"
 msgstr "{var0}Delete .bak files? [y/N]: {var1}"
 
-#: tools/toolbox/restore_backup.py:461
+#: tools/toolbox/restore_backup.py:508
 msgid "Suppression des .bak"
 msgstr "Deleting .bak files"
 
-#: tools/toolbox/restore_backup.py:465
+#: tools/toolbox/restore_backup.py:512
 #, python-brace-format
 msgid "{deleted} fichier(s) .bak supprimé(s)"
 msgstr "{deleted} .bak file(s) deleted"
 
-#: tools/toolbox/restore_backup.py:473
+#: tools/toolbox/restore_backup.py:520
 #, python-brace-format
 msgid "{var0}Fichiers restaurés{var1}: {var2}{restored}{var4}"
 msgstr "{var0}Files restored{var1}: {var2}{restored}{var4}"
 
-#: tools/toolbox/restore_backup.py:476
+#: tools/toolbox/restore_backup.py:523
 msgid "Terminé!"
 msgstr "Done!"
 
@@ -3096,7 +2654,7 @@ msgstr "No TranslatedStrings_xx.txt file found in the plugin."
 msgid "{var0}Première installation ?{var1}"
 msgstr "{var0}First installation?{var1}"
 
-#: tools/translator/autosync.py:157 tools/translator/autosync.py:424
+#: tools/translator/autosync.py:157 tools/translator/autosync.py:462
 msgid ""
 "  → Utilisez la commande INSTALL pour installer les fichiers depuis "
 "l'extraction"
@@ -3165,11 +2723,11 @@ msgstr "{var0}Executing workflow...{var1}"
 msgid "Applicator a échoué : {details}"
 msgstr "Applicator failed: {details}"
 
-#: tools/translator/autosync.py:271 tools/translator/install.py:220
+#: tools/translator/autosync.py:301 tools/translator/install.py:220
 msgid "Chemin du plugin invalide"
 msgstr "Invalid plugin path"
 
-#: tools/translator/autosync.py:301
+#: tools/translator/autosync.py:331
 #, python-brace-format
 msgid ""
 "\n"
@@ -3178,37 +2736,37 @@ msgstr ""
 "\n"
 "{var0}[Step 1/6 | EXTRACTOR]{var1} Extracting keys from Lua code"
 
-#: tools/translator/autosync.py:302
+#: tools/translator/autosync.py:332
 #, python-brace-format
 msgid "{var0}  → Extraction fraîche pour comparer AVANT vs MAINTENANT{var1}"
 msgstr "{var0}  → Fresh extraction to compare BEFORE vs NOW{var1}"
 
-#: tools/translator/autosync.py:320
+#: tools/translator/autosync.py:350
 msgid "Extraction échouée - aucun répertoire généré"
 msgstr "Extraction failed - no directory generated"
 
-#: tools/translator/autosync.py:324
+#: tools/translator/autosync.py:354
 #, python-brace-format
 msgid "{filename} non généré par Extractor"
 msgstr "{filename} not generated by Extractor"
 
-#: tools/translator/autosync.py:332
+#: tools/translator/autosync.py:362
 #, python-brace-format
 msgid "{var0}  Détails  : {var1}{plugin_name}/{rel_path}{var4}"
 msgstr "{var0}  Details  : {var1}{plugin_name}/{rel_path}{var4}"
 
-#: tools/translator/autosync.py:335 tools/translator/autosync.py:405
-#: tools/translator/autosync.py:469
+#: tools/translator/autosync.py:365 tools/translator/autosync.py:443
+#: tools/translator/autosync.py:507
 #, python-brace-format
 msgid "ERREUR: {e}"
 msgstr "ERROR: {e}"
 
-#: tools/translator/autosync.py:336
+#: tools/translator/autosync.py:366
 #, python-brace-format
 msgid "Extractor: {e}"
 msgstr "Extractor: {e}"
 
-#: tools/translator/autosync.py:342
+#: tools/translator/autosync.py:372
 #, python-brace-format
 msgid ""
 "\n"
@@ -3217,47 +2775,60 @@ msgstr ""
 "\n"
 "{var0}[Step 2/6 | APPLICATOR]{var1} Applying LOC replacements"
 
-#: tools/translator/autosync.py:343
+#: tools/translator/autosync.py:373
 #, python-brace-format
 msgid "{var0}  → Remplacement des chaînes hardcodées par les clés LOC{var1}"
 msgstr "{var0}  → Replacing hardcoded strings with LOC keys{var1}"
 
-#: tools/translator/autosync.py:363
+#: tools/translator/autosync.py:393
 #, python-brace-format
 msgid ""
 "{var0}  Lignes à modifier : {var1}{lines}{var2} dans {files} fichier(s){var3}"
 msgstr "{var0}  Lines to modify: {var1}{lines}{var2} in {files} file(s){var3}"
 
-#: tools/translator/autosync.py:368
+#: tools/translator/autosync.py:398
 #, python-brace-format
 msgid "{var0}  Appliquer ces modifications au code Lua ? [o/N] : {var1}"
 msgstr "{var0}  Apply these changes to the Lua code? [y/N]: {var1}"
 
-#: tools/translator/autosync.py:375 tools/translator/autosync.py:376
+#: tools/translator/autosync.py:405 tools/translator/autosync.py:406
 msgid "Annulé par l'utilisateur"
 msgstr "Cancelled by user"
 
-#: tools/translator/autosync.py:380
+#: tools/translator/autosync.py:410
 #, python-brace-format
 msgid "{var0}  Session temporaire supprimée : {var1}{path}{var2}"
 msgstr "{var0}  Temporary session removed: {var1}{path}{var2}"
 
-#: tools/translator/autosync.py:383
+#: tools/translator/autosync.py:414
 #, python-brace-format
-msgid "Impossible de supprimer la session temporaire {path} : {error}"
-msgstr "Could not delete the temporary session {path}: {error}"
+msgid ""
+"Impossible de supprimer la session temporaire {path} : {error} ; dossier "
+"renommé en {renamed}."
+msgstr ""
+"Could not delete the temporary session {path}: {error}; folder renamed to "
+"{renamed}."
 
-#: tools/translator/autosync.py:402
+#: tools/translator/autosync.py:419
+#, python-brace-format
+msgid ""
+"Impossible de supprimer la session temporaire {path} : {error} ; supprimez "
+"ce dossier à la main."
+msgstr ""
+"Could not delete the temporary session {path}: {error}; please delete this "
+"folder manually."
+
+#: tools/translator/autosync.py:440
 #, python-brace-format
 msgid "{var0}  Remplacements appliqués au code source{var1}"
 msgstr "{var0}  Replacements applied to source code{var1}"
 
-#: tools/translator/autosync.py:406
+#: tools/translator/autosync.py:444
 #, python-brace-format
 msgid "Applicator: {e}"
 msgstr "Applicator: {e}"
 
-#: tools/translator/autosync.py:412
+#: tools/translator/autosync.py:450
 #, python-brace-format
 msgid ""
 "\n"
@@ -3266,22 +2837,22 @@ msgstr ""
 "\n"
 "{var0}[Step 3/6 | COMPARE]{var1} Comparing OLD vs NEW"
 
-#: tools/translator/autosync.py:423
+#: tools/translator/autosync.py:461
 #, python-brace-format
 msgid "  {var0}Première installation - ancien EN non trouvé{var1}"
 msgstr "  {var0}First installation - old EN not found{var1}"
 
-#: tools/translator/autosync.py:454
+#: tools/translator/autosync.py:492
 #, python-brace-format
 msgid "{var0}  Ancien      : {var1}{old_short}{var3}"
 msgstr "{var0}  Old          : {var1}{old_short}{var3}"
 
-#: tools/translator/autosync.py:455
+#: tools/translator/autosync.py:493
 #, python-brace-format
 msgid "{var0}  Nouveau     : {var1}{plugin_name}/{new_rel}{var4}"
 msgstr "{var0}  New          : {var1}{plugin_name}/{new_rel}{var4}"
 
-#: tools/translator/autosync.py:459
+#: tools/translator/autosync.py:497
 #, python-brace-format
 msgid ""
 "{var0}  Changements : {var1}{added} ajoutées{var3}, {var4}{changed} "
@@ -3290,17 +2861,17 @@ msgstr ""
 "{var0}  Changes: {var1}{added} added{var3}, {var4}{changed} modified{var5}, "
 "{var6}{deleted} deleted{var7}"
 
-#: tools/translator/autosync.py:466
+#: tools/translator/autosync.py:504
 #, python-brace-format
 msgid "{var0}  Détails     : {var1}{plugin_name}/{rel_compare}{var4}"
 msgstr "{var0}  Details      : {var1}{plugin_name}/{rel_compare}{var4}"
 
-#: tools/translator/autosync.py:470
+#: tools/translator/autosync.py:508
 #, python-brace-format
 msgid "Compare: {e}"
 msgstr "Compare: {e}"
 
-#: tools/translator/autosync.py:476
+#: tools/translator/autosync.py:514
 #, python-brace-format
 msgid ""
 "\n"
@@ -3309,45 +2880,45 @@ msgstr ""
 "\n"
 "{var0}[Step 4/6 | EXTRACT]{var1} Extracting modified keys"
 
-#: tools/translator/autosync.py:477
+#: tools/translator/autosync.py:515
 #, python-brace-format
 msgid "{var0}  → Sélection uniquement des changements détectés{var1}"
 msgstr "{var0}  → Selecting only detected changes{var1}"
 
-#: tools/translator/autosync.py:490
+#: tools/translator/autosync.py:528
 msgid "Aucune langue trouvée dans le plugin"
 msgstr "No language found in the plugin"
 
-#: tools/translator/autosync.py:491
+#: tools/translator/autosync.py:529
 msgid "Aucun fichier de traduction trouvé"
 msgstr "No translation file found"
 
-#: tools/translator/autosync.py:508 tools/translator/autosync.py:549
+#: tools/translator/autosync.py:546 tools/translator/autosync.py:587
 #, python-brace-format
 msgid "  ERREUR {lang_code}: {e}"
 msgstr "  ERROR {lang_code}: {e}"
 
-#: tools/translator/autosync.py:509
+#: tools/translator/autosync.py:547
 #, python-brace-format
 msgid "Extract {lang_code}: {e}"
 msgstr "Extract {lang_code}: {e}"
 
-#: tools/translator/autosync.py:514
+#: tools/translator/autosync.py:552
 #, python-brace-format
 msgid "{var0}  Détails     : {var1}{plugin_name}/{rel_extract}{var4}"
 msgstr "{var0}  Details      : {var1}{plugin_name}/{rel_extract}{var4}"
 
-#: tools/translator/autosync.py:517
+#: tools/translator/autosync.py:555
 #, python-brace-format
 msgid "Erreur extraction: {e}"
 msgstr "Extraction error: {e}"
 
-#: tools/translator/autosync.py:518
+#: tools/translator/autosync.py:556
 #, python-brace-format
 msgid "Extract: {e}"
 msgstr "Extract: {e}"
 
-#: tools/translator/autosync.py:524
+#: tools/translator/autosync.py:562
 #, python-brace-format
 msgid ""
 "\n"
@@ -3356,32 +2927,32 @@ msgstr ""
 "\n"
 "{var0}[Step 5/6 | INJECT]{var1} Injecting translations"
 
-#: tools/translator/autosync.py:525
+#: tools/translator/autosync.py:563
 #, python-brace-format
 msgid "{var0}  → Mise à jour des fichiers de traduction{var1}"
 msgstr "{var0}  → Updating translation files{var1}"
 
-#: tools/translator/autosync.py:550
+#: tools/translator/autosync.py:588
 #, python-brace-format
 msgid "Inject {lang_code}: {e}"
 msgstr "Inject {lang_code}: {e}"
 
-#: tools/translator/autosync.py:553
+#: tools/translator/autosync.py:591
 #, python-brace-format
 msgid "{var0}  {var1}{total_injected}{var3} traduction(s) injectée(s)"
 msgstr "{var0}  {var1}{total_injected}{var3} translation(s) injected"
 
-#: tools/translator/autosync.py:555
+#: tools/translator/autosync.py:593
 #, python-brace-format
 msgid "{var0}  Aucune nouvelle traduction à injecter{var1}"
 msgstr "{var0}  No new translation to inject{var1}"
 
-#: tools/translator/autosync.py:557
+#: tools/translator/autosync.py:595
 #, python-brace-format
 msgid "{var0}  Aucune modification détectée{var1}"
 msgstr "{var0}  No modification detected{var1}"
 
-#: tools/translator/autosync.py:562
+#: tools/translator/autosync.py:600
 #, python-brace-format
 msgid ""
 "\n"
@@ -3390,12 +2961,12 @@ msgstr ""
 "\n"
 "{var0}[Step 6/6 | SYNC]{var1} Final synchronization"
 
-#: tools/translator/autosync.py:563
+#: tools/translator/autosync.py:601
 #, python-brace-format
 msgid "{var0}  → Alignement avec la référence EN (sans marqueurs){var1}"
 msgstr "{var0}  → Aligning with EN reference (without markers){var1}"
 
-#: tools/translator/autosync.py:587
+#: tools/translator/autosync.py:625
 #, python-brace-format
 msgid ""
 "{var0}  {lang_code}: {var2}{added}{var4} ajoutées, {var5}{modified}{var6} "
@@ -3404,22 +2975,22 @@ msgstr ""
 "{var0}  {lang_code}: {var2}{added}{var4} added, {var5}{modified}{var6} "
 "modified, {var7}{removed}{var8} removed"
 
-#: tools/translator/autosync.py:600
+#: tools/translator/autosync.py:638
 #, python-brace-format
 msgid "{var0}  Détails     : {var1}{plugin_name}/{rel_changelog}{var4}"
 msgstr "{var0}  Details      : {var1}{plugin_name}/{rel_changelog}{var4}"
 
-#: tools/translator/autosync.py:603
+#: tools/translator/autosync.py:641
 #, python-brace-format
 msgid "Erreur sync: {e}"
 msgstr "Sync error: {e}"
 
-#: tools/translator/autosync.py:604
+#: tools/translator/autosync.py:642
 #, python-brace-format
 msgid "Sync: {e}"
 msgstr "Sync: {e}"
 
-#: tools/translator/autosync.py:610
+#: tools/translator/autosync.py:648
 #, python-brace-format
 msgid ""
 "\n"
@@ -3428,37 +2999,37 @@ msgstr ""
 "\n"
 "{var0}[Finalization]{var1} Updating EN file"
 
-#: tools/translator/autosync.py:621
+#: tools/translator/autosync.py:659
 #, python-brace-format
 msgid "{var0}  Backup      : {var1}{plugin_name}/{rel_backup}/{var4}{var5}"
 msgstr "{var0}  Backup      : {var1}{plugin_name}/{rel_backup}/{var4}{var5}"
 
-#: tools/translator/autosync.py:625
+#: tools/translator/autosync.py:663
 #, python-brace-format
 msgid "{var0}  {filename} → mis à jour{var1}"
 msgstr "{var0}  {filename} → updated{var1}"
 
-#: tools/translator/autosync.py:628
+#: tools/translator/autosync.py:666
 #, python-brace-format
 msgid "ERREUR copie EN: {e}"
 msgstr "ERROR copying EN: {e}"
 
-#: tools/translator/autosync.py:629
+#: tools/translator/autosync.py:667
 #, python-brace-format
 msgid "Copy EN: {e}"
 msgstr "Copy EN: {e}"
 
-#: tools/translator/autosync.py:641
+#: tools/translator/autosync.py:679
 #, python-brace-format
 msgid "{var0}[ERREUR]{var1} Workflow interrompu"
 msgstr "{var0}[ERROR]{var1} Workflow interrupted"
 
-#: tools/translator/autosync.py:645
+#: tools/translator/autosync.py:683
 #, python-brace-format
 msgid "{var0}[OK]{var1} Workflow complet sans erreur"
 msgstr "{var0}[OK]{var1} Workflow complete without errors"
 
-#: tools/translator/autosync.py:649
+#: tools/translator/autosync.py:687
 #, python-brace-format
 msgid ""
 "\n"
@@ -5693,6 +5264,467 @@ msgstr "{var0}  Search for [NEW] and [NEEDS_REVIEW] in the files{var1}"
 #, python-brace-format
 msgid "{var0}  pour compléter les traductions.{var1}"
 msgstr "{var0}  to complete the translations.{var1}"
+
+#: LocalizationToolKit.py:129
+msgid "la racine doit être un objet JSON"
+msgstr "the root must be a JSON object"
+
+#: LocalizationToolKit.py:144
+#, python-brace-format
+msgid "Erreur lecture config: {error}"
+msgstr "Config read error: {error}"
+
+#: LocalizationToolKit.py:146
+#, python-brace-format
+msgid "Erreur lecture config locale: {error}"
+msgstr "Error reading local configuration: {error}"
+
+#: LocalizationToolKit.py:173
+#, python-brace-format
+msgid ""
+"{file} est illisible : la modification n'est pas enregistrée. Corrigez ou "
+"supprimez ce fichier."
+msgstr ""
+"{file} is unreadable: the change is not saved. Fix or delete this file."
+
+#: LocalizationToolKit.py:180
+#, python-brace-format
+msgid "Erreur sauvegarde config: {error}"
+msgstr "Config save error: {error}"
+
+#: LocalizationToolKit.py:202
+#, python-brace-format
+msgid "Configuration mise à jour dans {file}"
+msgstr "Configuration updated in {file}"
+
+#: LocalizationToolKit.py:209 LocalizationToolKit.py:214
+#: LocalizationToolKit.py:830 LocalizationToolKit.py:839
+msgid "(non défini)"
+msgstr "(not set)"
+
+#: LocalizationToolKit.py:212
+msgid "Configuration actuelle:"
+msgstr "Current configuration:"
+
+#: LocalizationToolKit.py:215 LocalizationToolKit.py:840
+msgid "Plugin path"
+msgstr "Plugin path"
+
+#: LocalizationToolKit.py:219 LocalizationToolKit.py:853
+#: LocalizationToolKit.py:923
+msgid "Langue par défaut"
+msgstr "Default language"
+
+#: LocalizationToolKit.py:228 LocalizationToolKit.py:862
+#, python-brace-format
+msgid "Exécutions récentes dans {dir}/:"
+msgstr "Recent executions in {dir}/:"
+
+#: LocalizationToolKit.py:239 LocalizationToolKit.py:871
+msgid "(aucune)"
+msgstr "(none)"
+
+#: LocalizationToolKit.py:320
+msgid "Dossier temporaire pour les outils de localisation"
+msgstr "Temporary folder for localization tools"
+
+#: LocalizationToolKit.py:323
+#, python-brace-format
+msgid "Ajouté '{line}' au .gitignore"
+msgstr "Added '{line}' to .gitignore"
+
+#: LocalizationToolKit.py:327
+#, python-brace-format
+msgid "Impossible d'ajouter au .gitignore: {error}"
+msgstr "Cannot add to .gitignore: {error}"
+
+#: LocalizationToolKit.py:355
+#, python-brace-format
+msgid "Impossible de lire le .gitignore: {error}"
+msgstr "Cannot read .gitignore: {error}"
+
+#: LocalizationToolKit.py:362
+#, python-brace-format
+msgid "Le dossier temporaire '{dir}' n'est pas dans le .gitignore"
+msgstr "Temporary folder '{dir}' is not in .gitignore"
+
+#: LocalizationToolKit.py:363
+msgid "Voulez-vous l'ajouter automatiquement ?"
+msgstr "Do you want to add it automatically?"
+
+#: LocalizationToolKit.py:364
+msgid "Ligne à ajouter:"
+msgstr "Line to add:"
+
+#: LocalizationToolKit.py:366
+msgid "Ajouter au .gitignore? [O/n]:"
+msgstr "Add to .gitignore? [Y/n]:"
+
+#: LocalizationToolKit.py:387
+msgid "(pas de dépôt git)"
+msgstr "(no git repository)"
+
+#: LocalizationToolKit.py:393
+msgid "Absent"
+msgstr "Missing"
+
+#: LocalizationToolKit.py:399
+msgid "Erreur lecture"
+msgstr "Read error"
+
+#: LocalizationToolKit.py:410
+msgid "Exception .gitignore - sera ajouté"
+msgstr ".gitignore exception - will be added"
+
+#: LocalizationToolKit.py:411
+msgid "Exception .gitignore - manquant"
+msgstr ".gitignore exception - missing"
+
+#: LocalizationToolKit.py:441
+#, python-brace-format
+msgid "Script introuvable: {path}"
+msgstr "Script not found: {path}"
+
+#: LocalizationToolKit.py:461
+msgid "Lancement:"
+msgstr "Running:"
+
+#: LocalizationToolKit.py:462
+msgid "Répertoire:"
+msgstr "Directory:"
+
+#: LocalizationToolKit.py:473
+#, python-brace-format
+msgid "[ERREUR] Erreur exécution: {error}"
+msgstr "[ERROR] Execution error: {error}"
+
+#: LocalizationToolKit.py:481
+msgid "Erreur: Script Extractor introuvable"
+msgstr "Error: Script Extractor not found"
+
+#: LocalizationToolKit.py:519
+msgid "Erreur: Script Applicator introuvable"
+msgstr "Error: Script Applicator not found"
+
+#: LocalizationToolKit.py:533
+msgid "[ERREUR] Aucune extraction précédente. Lancez d'abord l'Extractor."
+msgstr "[ERROR] No previous extraction. Run Extractor first."
+
+#: LocalizationToolKit.py:552 LocalizationToolKit.py:628
+msgid "Erreur: Script Translator introuvable"
+msgstr "Error: Script Translator not found"
+
+#: LocalizationToolKit.py:565
+msgid "[ERREUR] Plugin non configuré."
+msgstr "[ERROR] Plugin not configured."
+
+#: LocalizationToolKit.py:578
+msgid "Erreur: Script Restore introuvable"
+msgstr "Error: Restore script not found"
+
+#: LocalizationToolKit.py:592
+msgid "Erreur: Script Delete introuvable"
+msgstr "Error: Script Delete not found"
+
+#: LocalizationToolKit.py:633 LocalizationToolKit.py:961
+#: LocalizationToolKit.py:971
+msgid "Plugin non configuré!"
+msgstr "Plugin not configured!"
+
+#: LocalizationToolKit.py:690
+msgid "Plugin non configuré ou introuvable"
+msgstr "Plugin not configured or not found"
+
+#: LocalizationToolKit.py:702
+msgid "OUTILS DE LOCALISATION"
+msgstr "LOCALIZATION TOOLS"
+
+#: LocalizationToolKit.py:704
+msgid "Extractor      - Extraire les chaînes"
+msgstr "Extractor      - Extract strings"
+
+#: LocalizationToolKit.py:705
+msgid "Applicator     - Appliquer les localisations"
+msgstr "Applicator     - Apply localizations"
+
+#: LocalizationToolKit.py:706
+msgid "Translator     - Gérer les traductions"
+msgstr "Translator     - Manage translations"
+
+#: LocalizationToolKit.py:707
+msgid "Restore        - Restaurer les backups"
+msgstr "Restore        - Restore backups"
+
+#: LocalizationToolKit.py:708
+msgid "Supprimer"
+msgstr "Delete   "
+
+#: LocalizationToolKit.py:708
+msgid "Nettoyer le dossier temporaire"
+msgstr "Clean temporary folder"
+
+#: LocalizationToolKit.py:712
+msgid "MISE A JOUR EXPRESS"
+msgstr "EXPRESS UPDATE"
+
+#: LocalizationToolKit.py:715
+msgid "AUTO-SYNC ⭐    - Maintenir à jour"
+msgstr "AUTO-SYNC ⭐    - Keep up to date"
+
+#: LocalizationToolKit.py:716
+msgid "(code lua + traductions)"
+msgstr "(Lua code + translations)"
+
+#: LocalizationToolKit.py:718
+msgid "AUTO-SYNC      - Maintenir à jour"
+msgstr "AUTO-SYNC      - Keep up to date"
+
+#: LocalizationToolKit.py:719
+msgid "(aucun TranslatedStrings)"
+msgstr "(no TranslatedStrings)"
+
+#: LocalizationToolKit.py:721
+msgid "CONFIGURATION"
+msgstr "SETTINGS"
+
+#: LocalizationToolKit.py:739
+#, python-brace-format
+msgid "{message} (pour cette session uniquement)"
+msgstr "{message} (for this session only)"
+
+#: LocalizationToolKit.py:744
+msgid "Configuration du chemin du plugin"
+msgstr "Plugin path configuration"
+
+#: LocalizationToolKit.py:757
+msgid "Nouveau chemin (ENTRÉE pour garder):"
+msgstr "New path (ENTER to keep):"
+
+#: LocalizationToolKit.py:776
+#, python-brace-format
+msgid "Plugin configuré: {path}"
+msgstr "Plugin configured: {path}"
+
+#: LocalizationToolKit.py:780
+msgid "Sorties dans:"
+msgstr "Output in:"
+
+#: LocalizationToolKit.py:787
+msgid "Configuration du dossier temporaire"
+msgstr "Temporary folder configuration"
+
+#: LocalizationToolKit.py:793
+msgid "Ce dossier est créé dans le plugin pour stocker les"
+msgstr "This folder is created in the plugin to store"
+
+#: LocalizationToolKit.py:794
+msgid "fichiers générés par les outils (extractions, backups, etc.)"
+msgstr "files generated by the tools (extractions, backups, etc.)"
+
+#: LocalizationToolKit.py:801
+msgid "Nouveau nom (ENTRÉE pour garder):"
+msgstr "New name (ENTER to keep):"
+
+#: LocalizationToolKit.py:804
+msgid "Nom inchangé"
+msgstr "Name unchanged"
+
+#: LocalizationToolKit.py:808
+#, python-brace-format
+msgid "Caractères invalides dans le nom: {chars}"
+msgstr "Invalid characters in name: {chars}"
+
+#: LocalizationToolKit.py:813
+#, python-brace-format
+msgid "Dossier temporaire: {name}"
+msgstr "Temporary folder: {name}"
+
+#: LocalizationToolKit.py:817
+msgid "Nouveau chemin:"
+msgstr "New path:"
+
+#: LocalizationToolKit.py:837
+msgid "Paramètres actuels:"
+msgstr "Current settings:"
+
+#: LocalizationToolKit.py:845 LocalizationToolKit.py:856
+#: LocalizationToolKit.py:892 LocalizationToolKit.py:940
+msgid "activé"
+msgstr "enabled"
+
+#: LocalizationToolKit.py:845 LocalizationToolKit.py:856
+#: LocalizationToolKit.py:892 LocalizationToolKit.py:940
+msgid "désactivé"
+msgstr "disabled"
+
+#: LocalizationToolKit.py:846
+msgid "Auto-ajout .gitignore"
+msgstr "Auto-add .gitignore"
+
+#: LocalizationToolKit.py:849 LocalizationToolKit.py:905
+msgid "activée"
+msgstr "enabled"
+
+#: LocalizationToolKit.py:849 LocalizationToolKit.py:905
+msgid "désactivée"
+msgstr "disabled"
+
+#: LocalizationToolKit.py:850
+msgid "Animation au démarrage"
+msgstr "Startup animation"
+
+#: LocalizationToolKit.py:857
+msgid "Debug i18n"
+msgstr "Debug i18n"
+
+#: LocalizationToolKit.py:875
+msgid "Entrez le numéro d'un paramètre pour le modifier, ou 0 pour revenir"
+msgstr "Enter the number of a setting to modify, or 0 to go back"
+
+#: LocalizationToolKit.py:893
+#, python-brace-format
+msgid "Auto-ajout au .gitignore: {status}"
+msgstr "Auto-add to .gitignore: {status}"
+
+#: LocalizationToolKit.py:897
+#, python-brace-format
+msgid "Le dossier '{dir}' sera automatiquement ajouté au .gitignore du plugin"
+msgstr "Folder '{dir}' will be automatically added to the plugin's .gitignore"
+
+#: LocalizationToolKit.py:899
+#, python-brace-format
+msgid "Le dossier '{dir}' ne sera pas ajouté automatiquement au .gitignore"
+msgstr "Folder '{dir}' will not be automatically added to .gitignore"
+
+#: LocalizationToolKit.py:906
+#, python-brace-format
+msgid "Animation au démarrage: {status}"
+msgstr "Startup animation: {status}"
+
+#: LocalizationToolKit.py:910
+msgid "Préfixe de localisation"
+msgstr "Localization prefix"
+
+#: LocalizationToolKit.py:914
+msgid "Nouveau préfixe (ENTRÉE pour garder):"
+msgstr "New prefix (ENTER to keep):"
+
+#: LocalizationToolKit.py:919
+msgid "Préfixe inchangé"
+msgstr "Prefix unchanged"
+
+#: LocalizationToolKit.py:925
+msgid "Actuelle:"
+msgstr "Current:"
+
+#: LocalizationToolKit.py:929
+msgid "Nouvelle langue (ENTRÉE pour garder):"
+msgstr "New language (ENTER to keep):"
+
+#: LocalizationToolKit.py:934
+msgid "Langue inchangée"
+msgstr "Language unchanged"
+
+#: LocalizationToolKit.py:941
+#, python-brace-format
+msgid "Debug i18n: {status}"
+msgstr "Debug i18n: {status}"
+
+#: LocalizationToolKit.py:943 LocalizationToolKit.py:967
+#: LocalizationToolKit.py:977 LocalizationToolKit.py:984
+#: LocalizationToolKit.py:987 LocalizationToolKit.py:990
+#: LocalizationToolKit.py:1000 LocalizationToolKit.py:1005
+msgid "Appuyez sur ENTRÉE pour continuer..."
+msgstr "Press ENTER to continue..."
+
+#: LocalizationToolKit.py:996
+msgid ""
+"AUTO-SYNC indisponible : aucun fichier TranslatedStrings_xx.txt à la racine "
+"du plugin."
+msgstr ""
+"AUTO-SYNC unavailable: no TranslatedStrings_xx.txt file at the plugin root."
+
+#: LocalizationToolKit.py:998
+msgid ""
+"  → Première installation : lancez l'Extractor (1), puis la commande INSTALL "
+"du Translator (3)."
+msgstr ""
+"  → First installation: run the Extractor (1), then the Translator INSTALL "
+"command (3)."
+
+#: LocalizationToolKit.py:1037
+msgid "Usage:"
+msgstr "Usage:"
+
+#: LocalizationToolKit.py:1038
+msgid "Menu interactif"
+msgstr "Interactive menu"
+
+#: LocalizationToolKit.py:1039
+msgid "Lancer Extractor"
+msgstr "Run Extractor"
+
+#: LocalizationToolKit.py:1040
+msgid "Lancer Applicator (menu)"
+msgstr "Run Applicator (menu)"
+
+#: LocalizationToolKit.py:1042
+msgid "Appliquer en CLI (simulation seulement avec --dry-run)"
+msgstr "Apply in CLI mode (simulation only with --dry-run)"
+
+#: LocalizationToolKit.py:1043
+msgid "Lancer Translator"
+msgstr "Run Translator"
+
+#: LocalizationToolKit.py:1044
+msgid "Lancer Restore"
+msgstr "Run Restore"
+
+#: LocalizationToolKit.py:1045
+msgid "Supprimer dossier temporaire"
+msgstr "Delete temporary folder"
+
+#: LocalizationToolKit.py:1047
+msgid "Mettre à jour plugin + langues (AUTOSYNC)"
+msgstr "Update plugin + languages (AUTOSYNC)"
+
+#: LocalizationToolKit.py:1048
+msgid "Afficher config"
+msgstr "Show config"
+
+#: LocalizationToolKit.py:1049
+msgid "Afficher cette aide"
+msgstr "Show this help"
+
+#: LocalizationToolKit.py:1050
+msgid ""
+"Codes retour : 0 succès, 1 erreur, 2 option inconnue ou non prise en charge."
+msgstr "Exit codes: 0 success, 1 error, 2 unknown or unsupported option."
+
+#: LocalizationToolKit.py:1069
+#, python-brace-format
+msgid "Option inconnue: {option}"
+msgstr "Unknown option: {option}"
+
+#: LocalizationToolKit.py:1078
+#, python-brace-format
+msgid "Option non prise en charge par la commande {cmd}: {option}"
+msgstr "Option not supported by the {cmd} command: {option}"
+
+#: LocalizationToolKit.py:1105
+#, python-brace-format
+msgid "Commande inconnue: {cmd}"
+msgstr "Unknown command: {cmd}"
+
+#, python-brace-format
+#~ msgid ""
+#~ "{var0}Recherche des backups legacy (.lua.bak à côté des fichiers)...{var1}"
+#~ msgstr ""
+#~ "{var0}Searching for legacy backups (.lua.bak next to files)...{var1}"
+
+#, python-brace-format
+#~ msgid "Impossible de supprimer la session temporaire {path} : {error}"
+#~ msgstr "Could not delete the temporary session {path}: {error}"
 
 #~ msgid "Sessions Applicator avec backups disponibles"
 #~ msgstr "Applicator sessions with available backups"
