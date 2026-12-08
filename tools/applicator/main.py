@@ -60,8 +60,7 @@ import glob
 import subprocess
 
 from tools.extractor.utils import (
-    blank_spans, block_comment_state, build_loc_call as _build_loc_call, comment_spans,
-    pick_literal_position
+    blank_spans, build_loc_call as _build_loc_call, non_code_spans, pick_literal_position
 )
 from tools.translator.common import HEADER_TITLE_PREFIX
 from .menu import show_interactive_menu
@@ -329,19 +328,19 @@ def process_file_with_replacements(file_path: str, file_replacements: Dict,
     modified = False
     new_lines = []
     total_applied = 0
-    # Niveau du commentaire bloc ouvert au début de la ligne courante (comme
-    # l'Extractor) : un commentaire peut s'étendre sur plusieurs lignes
-    open_comment = None
+    # Commentaire bloc ou chaîne longue ouvert en fin de ligne précédente (comme
+    # l'Extractor) : ces blocs peuvent s'étendre sur plusieurs lignes
+    block_state = None
 
     for line_num, line in enumerate(lines, 1):
-        comment_at_start = open_comment
-        open_comment = block_comment_state(line, comment_at_start)
+        spans, block_state = non_code_spans(line, block_state)
         if line_num in replacements_by_line:
             replacement = replacements_by_line[line_num]
             members = replacement.get('members', [])
 
-            # Code seul, aux mêmes colonnes : les commentaires sont des espaces
-            code_line = blank_spans(line, comment_spans(line, comment_at_start))
+            # Code seul, aux mêmes colonnes : commentaires et chaînes longues
+            # multi-lignes sont des espaces
+            code_line = blank_spans(line, spans)
 
             # Appliquer les remplacements
             new_line, applied_members = apply_replacements_to_line(line, members, code_line)

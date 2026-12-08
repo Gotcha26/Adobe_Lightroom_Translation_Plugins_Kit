@@ -73,6 +73,34 @@ def test_multiline_block_comment_quote_on_closing_line(tmp_path):
     assert content == f'--[==[ start\na " b ]==] title = {_LOC}\n'
 
 
+def test_quote_in_multiline_long_string_before_target(tmp_path):
+    # Le guillemet de la fin de la chaîne longue décalerait l'énumération des littéraux
+    lines = ['local help = [[ say\n', 'a " b ]] title = "Export photos"\n']
+    content, applied, report = _apply_to_file(tmp_path, lines, 2)
+    assert applied == 1
+    assert content == f'local help = [[ say\na " b ]] title = {_LOC}\n'
+    assert report.skipped == []
+
+
+def test_line_inside_multiline_long_string_not_replaced(tmp_path):
+    lines = ["local help = [==[\n", 'title = "Export photos" ]]\n', "]==]\n"]
+    content, applied, _report = _apply_to_file(tmp_path, lines, 2)
+    assert applied == 0
+    assert content == "".join(lines)
+
+
+def test_pipeline_with_quote_in_multiline_long_string(tmp_path, isolated_config):
+    plugin = tmp_path / "p.lrplugin"
+    plugin.mkdir()
+    source = 'local help = [[ say\n"hi ]] local t = { title = "Export photos" }\n'
+    (plugin / "PWExport.lua").write_text(source, encoding="utf-8")
+    run_extraction(str(plugin), "", "$$$/Test", "en", [], 3, True, silent=True)
+    process_plugin_directory(str(plugin), dry_run=False, create_backup=False, silent=True)
+    lua = (plugin / "PWExport.lua").read_text(encoding="utf-8")
+    assert lua == ('local help = [[ say\n"hi ]] local t = { title = '
+                   'LOC "$$$/Test/PWExport/ExportPhotos=Export photos" }\n')
+
+
 def test_line_inside_multiline_block_comment_not_replaced(tmp_path):
     lines = ["--[[\n", 'title = "Export photos"\n', "]]\n"]
     content, applied, _report = _apply_to_file(tmp_path, lines, 2)

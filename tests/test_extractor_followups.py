@@ -16,7 +16,7 @@ from tools.extractor.models import ExtractedString
 from tools.extractor.output import OutputGenerator
 from tools.extractor.utils import (
     VERBATIM_BACKSLASH, comment_spans, escape_lua_string, find_literal_positions,
-    log_call_spans, unescape_lua_string
+    log_call_spans, non_code_spans, unescape_lua_string
 )
 
 
@@ -287,6 +287,32 @@ def test_comment_spans():
     assert comment_spans('title = --[[ old ]] "Export"', None) == [(8, 19)]
     line = 'a --[[ x ]] b --[==[ y ]] still'
     assert comment_spans(line, None) == [(2, 11), (14, len(line))]
+
+
+def test_non_code_spans_long_strings():
+    comment, string = ("comment", ""), ("string", "")
+    # Chaîne longue fermée sur la ligne : un littéral, pas une zone
+    assert non_code_spans('s = [[ a ( b ]] x', None) == ([], None)
+    # Ouverte et non fermée : zone jusqu'à la fin de ligne, état « chaîne »
+    assert non_code_spans('s = [[ a (\n', None) == ([(4, 10)], string)
+    assert non_code_spans('s = [==[ x ]] --[[', None) == ([(4, 18)], ("string", "=="))
+    # Ligne de fermeture : zone jusqu'au délimiteur de même niveau inclus
+    assert non_code_spans(' b ]] t = 1', string) == ([(0, 5)], None)
+    assert non_code_spans(' ]] b ]==] t', ("string", "==")) == ([(0, 10)], None)
+    assert non_code_spans('still inside', string) == ([(0, 12)], string)
+    # Commentaires inchangés
+    assert non_code_spans('x --[[ c', None) == ([(2, 8)], comment)
+    assert non_code_spans(']] y', comment) == ([(0, 2)], None)
+    assert non_code_spans('t = 1 -- [[ x', None) == ([(6, 13)], None)
+    # Chaîne longue dans un commentaire, commentaire dans une chaîne longue
+    assert non_code_spans('--[[ [[ ]] t = 1', None) == ([(0, 10)], None)
+    assert non_code_spans('s = [[ --', None) == ([(4, 9)], string)
+    assert non_code_spans('"[[" .. \'[=[\' t', None) == ([], None)
+    # Indexation : pas une chaîne longue
+    assert non_code_spans('a = t[i] .. a[b[1]] .. c[ [=[x]=] ]', None) == ([], None)
+    # Chaîne fermée puis commentaire bloc ouvert sur la même ligne
+    line = 's = [[ a ]] --[==[ b'
+    assert non_code_spans(line, None) == ([(12, len(line))], ("comment", "=="))
 
 
 def test_code_after_mid_line_block_comment_is_extracted(tmp_path):

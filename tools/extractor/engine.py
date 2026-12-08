@@ -34,8 +34,8 @@ from .models import ExtractedString, ExtractionStats
 from .utils import (
     extract_spacing, extract_all_string_literals, is_line_concatenated,
     extract_suffix, is_technical_string, generate_loc_key, generate_replacement_code,
-    is_in_technical_context, unescape_lua_string, block_comment_state, has_undecoded_escape,
-    find_literal_positions, log_call_spans, blank_spans, comment_spans
+    is_in_technical_context, unescape_lua_string, has_undecoded_escape,
+    find_literal_positions, log_call_spans, blank_spans, non_code_spans
 )
 
 
@@ -156,6 +156,8 @@ class LocalizableStringExtractor:
         self.text_to_key: Dict[str, str] = {}
         self.spacing_metadata: Dict[str, Dict] = {}
         self.used_keys: set = set()
+        # Avertissements de l'analyse (déjà affichés), ex. appel de log jamais refermé
+        self.warnings: List[str] = []
 
         # Contexte multi-ligne
         self.multi_line_ctx = MultiLineContext()
@@ -238,21 +240,24 @@ class LocalizableStringExtractor:
 
         file_has_strings = False
         self.multi_line_ctx.reset()
-        # Niveau du commentaire bloc --[=*[ ouvert ('=' * n), None hors commentaire
-        block_comment_level = None
+        # Commentaire bloc ou chaîne longue ouvert en fin de ligne précédente
+        # (voir non_code_spans), None hors de ces blocs
+        block_state = None
         # Appel de log resté ouvert à la ligne précédente (voir log_call_spans)
+        # et ligne où il s'est ouvert
         log_open_call = None
+        log_open_line = 0
 
         for line_num, line in enumerate(lines, 1):
             line_stripped = line.strip()
 
-            # Commentaires Lua : seul le code de la ligne est analysé. Les
-            # commentaires (fin d'un bloc ouvert plus haut, bloc ouvert et fermé
-            # sur la ligne, bloc resté ouvert ou commentaire de ligne) sont
-            # effacés par des espaces pour garder les colonnes de la ligne source.
-            level_at_start = block_comment_level
-            block_comment_level = block_comment_state(line, level_at_start)
-            code_line = blank_spans(line, comment_spans(line, level_at_start))
+            # Commentaires Lua et chaînes longues multi-lignes : seul le code de
+            # la ligne est analysé. Ces zones (fin d'un bloc ouvert plus haut,
+            # bloc ouvert et fermé sur la ligne, bloc resté ouvert ou commentaire
+            # de ligne) sont effacées par des espaces pour garder les colonnes
+            # de la ligne source.
+            spans, block_state = non_code_spans(line, block_state)
+            code_line = blank_spans(line, spans)
 
             # CONTRAINTE 1: Ignorer les arguments des appels de log. Seuls ces
             # arguments sont effacés (espaces, colonnes inchangées) : le reste de
@@ -261,7 +266,10 @@ class LocalizableStringExtractor:
             # délimiteur fermant. L'effacement précède le bloc multi-ligne : ses
             # lignes stockées ne contiennent plus aucun argument de log.
             if self.ignore_log:
+                was_open = log_open_call is not None
                 code_line, log_open_call = self._blank_log_calls(code_line, log_open_call)
+                if log_open_call is not None and not was_open:
+                    log_open_line = line_num
 
             if not code_line.strip():
                 continue  # Ligne vide, entièrement en commentaire ou dans un log
@@ -324,6 +332,14 @@ class LocalizableStringExtractor:
             self.multi_line_ctx.reset()
             if extracted_from_block:
                 file_has_strings = True
+
+        # Appel de log jamais refermé : tout ce qui le suit a été effacé. Le
+        # signaler, les chaînes de cette fin de fichier ne sont pas extraites.
+        if log_open_call is not None:
+            warning = _("Avertissement : appel de log jamais refermé dans {file} (ouvert ligne {line}) : "
+                        "la suite du fichier n'a pas été analysée.").format(file=rel_path, line=log_open_line)
+            self.warnings.append(warning)
+            print(warning)
 
         if file_has_strings:
             self.stats.files_with_strings += 1
