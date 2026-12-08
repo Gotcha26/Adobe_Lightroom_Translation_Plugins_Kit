@@ -44,6 +44,13 @@ def test_revert_is_offered_in_the_advanced_tools():
     assert 'tool(t("tool.revert"), "revert")' in source
 
 
+def test_failed_action_offers_undo_from_any_known_backup():
+    """Un revert échoué publie safety_backup_dir sans backup_dir : le bouton doit rester offert."""
+    source = _read(os.path.join(STATIC, "views", "action.js"))
+    assert "summary && summary.backup_dir ? undoButton" not in source
+    assert "summary.backup_dir || summary.safety_backup_dir" in source
+
+
 def test_i18n_keys_used_in_js_exist_in_api():
     from gui.api import UI_STRINGS
     used = set()

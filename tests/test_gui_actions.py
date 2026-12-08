@@ -85,6 +85,33 @@ def test_revert_after_prepare_and_autosync_restores_the_original_lua(plugin_dir,
     assert open(os.path.join(p, "PWExport.lua"), encoding="utf-8").read() == before
     assert not actions.is_prepared(p)
 
+def _revert_lines(p, params=None):
+    return " ".join(actions.analyze("revert", p, params or {"remove_langs": []})["lines"])
+
+def test_revert_warns_about_undated_backups_only_when_there_are_some(plugin_dir, isolated_config):
+    import shutil
+    p = _unprepared(plugin_dir)
+    m = jobs.JobManager()
+    m.wait(m.start("prepare", actions.runner("prepare", p)).id, timeout=60)
+    # Une sauvegarde de l'éditeur de traductions est datée : elle ne doit rien déclencher
+    translator = os.path.join(p, "__i18n_tmp__", "3_Translator", "20260101_000000", "backups")
+    os.makedirs(translator, exist_ok=True)
+    shutil.copy2(os.path.join(p, "Info.lua"), os.path.join(translator, "Info.lua.bak"))
+    assert "sans date" not in _revert_lines(p)
+    # Un dossier de repli hors session, lui, n'a pas d'horodatage
+    undated = os.path.join(p, "__i18n_tmp__", "backups")
+    os.makedirs(undated, exist_ok=True)
+    shutil.copy2(os.path.join(p, "Info.lua"), os.path.join(undated, "Info.lua.bak"))
+    assert "sans date" in _revert_lines(p)
+
+def test_revert_warns_when_a_language_file_is_kept(plugin_dir, isolated_config):
+    p = _unprepared(plugin_dir)
+    m = jobs.JobManager()
+    m.wait(m.start("prepare", actions.runner("prepare", p)).id, timeout=60)
+    names = [f["name"] for f in actions.language_files(p)]
+    assert "encore vu comme préparé" in _revert_lines(p, {"remove_langs": []})
+    assert "encore vu comme préparé" not in _revert_lines(p, {"remove_langs": names})
+
 def test_revert_refused_without_applicator_session(plugin_dir, isolated_config):
     res = actions.analyze("revert", _unprepared(plugin_dir), {"remove_langs": []})
     assert res["allowed"] is False and res["reason"]

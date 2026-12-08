@@ -345,15 +345,34 @@ def test_foreign_host_header_is_403(server, host):
         conn.close()
 
 
-@pytest.mark.parametrize("bad", [
-    ["../TranslatedStrings_en.txt"],
-    ["sub/TranslatedStrings_en.txt"],
-    ["Info.lua"],
-    "TranslatedStrings_en.txt",
+def _prepared_for_revert(plugin_dir):
+    """Plugin préparé : une session Applicator existe, donc `revert` atteint la validation."""
+    _unprepared(plugin_dir)
+    manager = jobs.JobManager()
+    job = manager.wait(manager.start("prepare", actions.runner("prepare", plugin_dir)).id, timeout=60)
+    assert job.status == "done", job.error
+    return plugin_dir
+
+
+@pytest.mark.parametrize("bad, message", [
+    (["../TranslatedStrings_en.txt"], "non retirable"),
+    (["sub/TranslatedStrings_en.txt"], "non retirable"),
+    (["Info.lua"], "non retirable"),
+    (["TranslatedStrings_zz.txt"], "non retirable"),
+    ([42], "non retirable"),
+    ("TranslatedStrings_en.txt", "Requête invalide"),
 ])
-def test_revert_refuses_invalid_remove_langs(plugin_dir, isolated_config, bad):
-    with pytest.raises(actions.NotAllowed):
-        actions.runner("revert", plugin_dir, {"remove_langs": bad})
+def test_revert_refuses_invalid_remove_langs(plugin_dir, isolated_config, bad, message):
+    p = _prepared_for_revert(plugin_dir)
+    with pytest.raises(actions.NotAllowed, match=message):
+        actions.runner("revert", p, {"remove_langs": bad})
+
+
+def test_revert_accepts_a_language_file_of_the_plugin_root(plugin_dir, isolated_config):
+    """Contrôle du test ci-dessus : sur le même plugin, un nom valide passe la validation."""
+    p = _prepared_for_revert(plugin_dir)
+    name = actions.language_files(p)[0]["name"]
+    assert callable(actions.runner("revert", p, {"remove_langs": [name]}))
 
 
 def _no_real_opening(monkeypatch):

@@ -486,10 +486,16 @@ def _langs_to_remove(plugin_path: str, params: Optional[Dict]) -> List[str]:
 
 
 def _undated_sources(plugin_path: str) -> bool:
-    """Vrai s'il existe des sauvegardes hors session Applicator, que le revert n'utilise pas."""
-    from tools.toolbox.restore_backup import find_applicator_sessions
+    """
+    Vrai s'il existe des sauvegardes sans horodatage, que le revert ne peut pas situer.
 
-    return len(_all_restore_sources(plugin_path)) > len(find_applicator_sessions(plugin_path))
+    Seules les sources de `find_restore_sources` comptent : les sessions Translator, bien
+    que hors du périmètre du revert, sont datées — les compter ferait apparaître
+    l'avertissement à chaque enregistrement de l'éditeur, et après chaque revert.
+    """
+    from tools.toolbox.restore_backup import find_applicator_sessions, find_restore_sources
+
+    return len(find_restore_sources(plugin_path)) > len(find_applicator_sessions(plugin_path))
 
 
 def _analyze_revert(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
@@ -504,6 +510,12 @@ def _analyze_revert(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
     lines = [_("{n} fichiers Lua seront remis dans l'état d'avant le premier passage du kit").format(
         n=len(pairs))]
     lines += [_("Le fichier {file} sera retiré").format(file=os.path.basename(path)) for path in removed]
+    # is_prepared ne regarde que la présence d'un TranslatedStrings_* : en laisser un
+    # décoché laisse le plugin « préparé », donc « Préparer » refusé. Le dire ici.
+    kept = len(language_files(plugin_path)) - len(removed)
+    if kept > 0:
+        lines.append(_("{n} fichier(s) de langue resteront : le plugin sera encore vu comme préparé").format(
+            n=kept))
     if _undated_sources(plugin_path):
         lines.append(_("D'autres sauvegardes sans date existent et ne sont pas utilisées : voir Restaurer"))
     lines.append(_("L'état actuel sera d'abord copié dans une nouvelle sauvegarde"))

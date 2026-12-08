@@ -259,8 +259,11 @@ export function renderAction(ctx, params) {
       }
       if (status === "failed") {
         logBox.open = true;
-        // Échec après écriture : la sauvegarde connue permet d'annuler tout de suite
-        const undo = summary && summary.backup_dir ? undoButton(summary, analysis) : null;
+        // Échec après écriture : la sauvegarde connue permet d'annuler tout de suite.
+        // undoParams choisit la bonne (backup_dir, ou safety_backup_dir pour restore et
+        // revert, qui ne publient que celle-ci) et rend null quand rien n'est annulable.
+        const undo = summary && (summary.backup_dir || summary.safety_backup_dir)
+          ? undoButton(summary, analysis) : null;
         result.replaceChildren(h("p", { class: "warning", role: "alert" }, error || t("action.failed")),
           h("div", { class: "actions" }, undo,
             h("button", { type: "button", class: "btn", onclick: () => ctx.goHome() }, t("dashboard.back"))));

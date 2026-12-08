@@ -6223,6 +6223,11 @@ msgstr ""
 msgid "Le fichier {file} sera retiré"
 msgstr ""
 
+#: gui/actions.py:510
+#, python-brace-format
+msgid "{n} fichier(s) de langue resteront : le plugin sera encore vu comme préparé"
+msgstr ""
+
 #: gui/actions.py:508
 msgid "D'autres sauvegardes sans date existent et ne sont pas utilisées : voir Restaurer"
 msgstr ""

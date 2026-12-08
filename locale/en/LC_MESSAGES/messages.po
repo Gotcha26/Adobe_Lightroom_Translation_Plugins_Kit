@@ -6572,6 +6572,11 @@ msgstr "{n} Lua files will be put back as they were before the kit first ran"
 msgid "Le fichier {file} sera retiré"
 msgstr "The file {file} will be removed"
 
+#: gui/actions.py:510
+#, python-brace-format
+msgid "{n} fichier(s) de langue resteront : le plugin sera encore vu comme préparé"
+msgstr "{n} language file(s) will remain: the plugin will still be seen as prepared"
+
 #: gui/actions.py:508
 msgid "D'autres sauvegardes sans date existent et ne sont pas utilisées : voir Restaurer"
 msgstr "Other undated backups exist and are not used: see Restore"
