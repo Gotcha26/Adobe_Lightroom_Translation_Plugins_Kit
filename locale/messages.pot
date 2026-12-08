@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LocalizationToolKit 1.2.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 16:28+0100\n"
+"POT-Creation-Date: 2026-12-08 16:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -589,7 +589,7 @@ msgstr ""
 msgid "Chemin vers le répertoire du plugin (active le mode CLI)"
 msgstr ""
 
-#: core/colors.py:224 core/colors.py:260 gui/api.py:147
+#: core/colors.py:224 core/colors.py:260 gui/api.py:150
 msgid "OK"
 msgstr ""
 
@@ -706,7 +706,7 @@ msgstr ""
 msgid "Dossier"
 msgstr ""
 
-#: core/output_formatters.py:175 gui/api.py:94 gui/api.py:122
+#: core/output_formatters.py:175 gui/api.py:94 gui/api.py:125
 msgid "Langue"
 msgstr ""
 
@@ -1080,7 +1080,7 @@ msgstr ""
 msgid "Choisir ce dossier"
 msgstr ""
 
-#: gui/api.py:85 gui/api.py:97 gui/api.py:158
+#: gui/api.py:85 gui/api.py:97 gui/api.py:161
 msgid "Annuler"
 msgstr ""
 
@@ -1100,7 +1100,7 @@ msgstr ""
 msgid "Retour"
 msgstr ""
 
-#: gui/api.py:90 gui/api.py:150
+#: gui/api.py:90 gui/api.py:153
 msgid "Erreur"
 msgstr ""
 
@@ -1161,294 +1161,308 @@ msgid "Terminé"
 msgstr ""
 
 #: gui/api.py:108
-msgid "Échec"
+msgid "Démarrage…"
 msgstr ""
 
 #: gui/api.py:109
-msgid "en cours"
+msgid "Connexion perdue, suivi par sondage…"
 msgstr ""
 
 #: gui/api.py:110
-msgid "terminé"
+#, python-brace-format
+msgid ""
+"{n} modification(s) n'ont pas pu être réappliquées : la clé n'existe plus."
 msgstr ""
 
 #: gui/api.py:111
-msgid "échec"
+msgid "Échec"
 msgstr ""
 
 #: gui/api.py:112
-msgid "Ajoutées"
+msgid "en cours"
 msgstr ""
 
-#: gui/api.py:113 gui/api.py:141
-msgid "Modifiées"
+#: gui/api.py:113
+msgid "terminé"
 msgstr ""
 
 #: gui/api.py:114
-msgid "Erreurs"
+msgid "échec"
 msgstr ""
 
 #: gui/api.py:115
-msgid "Textes extraits"
+msgid "Ajoutées"
 msgstr ""
 
-#: gui/api.py:116
-msgid "Fichiers"
+#: gui/api.py:116 gui/api.py:144
+msgid "Modifiées"
 msgstr ""
 
 #: gui/api.py:117
-msgid "Remplacements"
+msgid "Erreurs"
 msgstr ""
 
 #: gui/api.py:118
-msgid "Installés"
+msgid "Textes extraits"
 msgstr ""
 
 #: gui/api.py:119
-msgid "Restaurés"
+msgid "Fichiers"
 msgstr ""
 
 #: gui/api.py:120
-msgid "Supprimé"
+msgid "Remplacements"
 msgstr ""
 
 #: gui/api.py:121
-msgid "Octets"
+msgid "Installés"
+msgstr ""
+
+#: gui/api.py:122
+msgid "Restaurés"
 msgstr ""
 
 #: gui/api.py:123
-msgid "Fichier"
+msgid "Supprimé"
 msgstr ""
 
 #: gui/api.py:124
+msgid "Octets"
+msgstr ""
+
+#: gui/api.py:126
+msgid "Fichier"
+msgstr ""
+
+#: gui/api.py:127
 #, python-brace-format
 msgid "À traduire en {lang}"
 msgstr ""
 
-#: gui/api.py:125
+#: gui/api.py:128
 #, python-brace-format
 msgid "Traduire {lang} maintenant"
 msgstr ""
 
-#: gui/api.py:126
+#: gui/api.py:129
 msgid "Ouvrir le rapport"
 msgstr ""
 
-#: gui/api.py:127
+#: gui/api.py:130
 msgid "Dossier du rapport"
 msgstr ""
 
-#: gui/api.py:128
+#: gui/api.py:131
 msgid "Annuler (restaurer)"
 msgstr ""
 
-#: gui/api.py:129
+#: gui/api.py:132
 msgid "Continuer"
 msgstr ""
 
-#: gui/api.py:130
+#: gui/api.py:133
 msgid "Code de la nouvelle langue (ex. de)"
 msgstr ""
 
-#: gui/api.py:131
+#: gui/api.py:134
 msgid "Sauvegarde à restaurer"
 msgstr ""
 
-#: gui/api.py:132
+#: gui/api.py:135
 msgid "Ancienne version (chemin du fichier)"
 msgstr ""
 
-#: gui/api.py:133
+#: gui/api.py:136
 msgid "Nouvelle version (chemin du fichier)"
 msgstr ""
 
-#: gui/api.py:134
+#: gui/api.py:137
 msgid "Première langue"
 msgstr ""
 
-#: gui/api.py:135
+#: gui/api.py:138
 msgid "Seconde langue"
 msgstr ""
 
-#: gui/api.py:136
+#: gui/api.py:139
 #, python-brace-format
 msgid "{label} · {date} · {n} fichiers"
 msgstr ""
 
-#: gui/api.py:137
+#: gui/api.py:140
 msgid "Aucune sauvegarde disponible"
 msgstr ""
 
-#: gui/api.py:138
+#: gui/api.py:141
 #, python-brace-format
 msgid "Traduction : {lang}"
 msgstr ""
 
-#: gui/api.py:139
+#: gui/api.py:142
 msgid "Rechercher une clé ou un texte"
 msgstr ""
 
-#: gui/api.py:140 gui/api.py:148
+#: gui/api.py:143 gui/api.py:151
 msgid "À faire"
 msgstr ""
 
-#: gui/api.py:142
+#: gui/api.py:145
 msgid "Tout"
 msgstr ""
 
-#: gui/api.py:143 gui/api.py:162
+#: gui/api.py:146 gui/api.py:165
 msgid "Clé"
 msgstr ""
 
-#: gui/api.py:144 gui/api.py:163
+#: gui/api.py:147 gui/api.py:166
 msgid "Référence"
 msgstr ""
 
-#: gui/api.py:145 gui/api.py:164
+#: gui/api.py:148 gui/api.py:167
 msgid "Traduction"
 msgstr ""
 
-#: gui/api.py:146
+#: gui/api.py:149
 msgid "État"
 msgstr ""
 
-#: gui/api.py:149
+#: gui/api.py:152
 msgid "Modifiée"
 msgstr ""
 
-#: gui/api.py:151
+#: gui/api.py:154
 #, python-brace-format
 msgid "{ok} / {total} traduites ({percent} %)"
 msgstr ""
 
-#: gui/api.py:152
+#: gui/api.py:155
 msgid "Avancement"
 msgstr ""
 
-#: gui/api.py:153
+#: gui/api.py:156
 #, python-brace-format
 msgid "Enregistrer ({n} modifiées)"
 msgstr ""
 
-#: gui/api.py:154
+#: gui/api.py:157
 msgid "Enregistrer quand même"
 msgstr ""
 
-#: gui/api.py:155
+#: gui/api.py:158
 msgid "Le fichier a changé, rechargez"
 msgstr ""
 
-#: gui/api.py:156
-msgid "Recharger"
-msgstr ""
-
-#: gui/api.py:157
-#, python-brace-format
-msgid "Enregistré · sauvegarde dans {dir}"
-msgstr ""
-
 #: gui/api.py:159
-msgid "Modifications annulées"
+msgid "Recharger"
 msgstr ""
 
 #: gui/api.py:160
 #, python-brace-format
+msgid "Enregistré · sauvegarde dans {dir}"
+msgstr ""
+
+#: gui/api.py:162
+msgid "Modifications annulées"
+msgstr ""
+
+#: gui/api.py:163
+#, python-brace-format
 msgid "Éléments à conserver manquants dans {n} lignes"
 msgstr ""
 
-#: gui/api.py:161
+#: gui/api.py:164
 msgid "Entrée"
 msgstr ""
 
-#: gui/api.py:165
+#: gui/api.py:168
 msgid "Éléments à conserver"
 msgstr ""
 
-#: gui/api.py:166
+#: gui/api.py:169
 msgid "manquant"
 msgstr ""
 
-#: gui/api.py:167
+#: gui/api.py:170
 msgid "Précédent à faire"
 msgstr ""
 
-#: gui/api.py:168
+#: gui/api.py:171
 msgid "Suivant à faire"
 msgstr ""
 
-#: gui/api.py:169
+#: gui/api.py:172
 msgid "Fermer le volet"
 msgstr ""
 
-#: gui/api.py:170
+#: gui/api.py:173
 msgid "Aucune ligne"
 msgstr ""
 
-#: gui/api.py:171
+#: gui/api.py:174
 msgid "Modifier"
 msgstr ""
 
-#: gui/api.py:172
+#: gui/api.py:175
 msgid ""
 "Entrée valide et passe à la suivante à faire ; Maj + Entrée ajoute un saut "
 "de ligne."
 msgstr ""
 
-#: gui/api.py:173
+#: gui/api.py:176
 msgid "Des modifications ne sont pas enregistrées. Quitter quand même ?"
 msgstr ""
 
-#: gui/api.py:230
+#: gui/api.py:233
 msgid "Route inconnue"
 msgstr ""
 
-#: gui/api.py:271
+#: gui/api.py:274
 msgid "Langue non prise en charge"
 msgstr ""
 
-#: gui/api.py:291
+#: gui/api.py:294
 msgid "Chemin de plugin manquant"
 msgstr ""
 
-#: gui/api.py:295
+#: gui/api.py:298
 msgid "Chemin de plugin invalide"
 msgstr ""
 
-#: gui/api.py:306
+#: gui/api.py:309
 #, python-brace-format
 msgid "Clé de configuration non autorisée : {key}"
 msgstr ""
 
-#: gui/api.py:337 gui/api.py:347
+#: gui/api.py:340 gui/api.py:350
 msgid "Action inconnue"
 msgstr ""
 
-#: gui/api.py:340 gui/api.py:350 gui/api.py:370 gui/api.py:382 gui/api.py:398
-#: gui/api.py:421
+#: gui/api.py:343 gui/api.py:353 gui/api.py:373 gui/api.py:385 gui/api.py:401
+#: gui/api.py:424
 msgid "Aucun plugin valide sélectionné"
 msgstr ""
 
-#: gui/api.py:342 gui/api.py:408 gui/api.py:428 gui/jobs.py:43
+#: gui/api.py:345 gui/api.py:411 gui/api.py:431 gui/jobs.py:43
 msgid "Une action est déjà en cours d'exécution."
 msgstr ""
 
-#: gui/api.py:354
+#: gui/api.py:357
 msgid "Action non autorisée"
 msgstr ""
 
-#: gui/api.py:364 gui/server.py:190
+#: gui/api.py:367 gui/server.py:190
 msgid "Job inconnu"
 msgstr ""
 
-#: gui/api.py:384 gui/api.py:400 gui/api.py:423
+#: gui/api.py:387 gui/api.py:403 gui/api.py:426
 msgid "Langue introuvable"
 msgstr ""
 
-#: gui/api.py:406 gui/api.py:426 gui/server.py:152 gui/server.py:155
+#: gui/api.py:409 gui/api.py:429 gui/server.py:152 gui/server.py:155
 msgid "Requête invalide"
 msgstr ""
 
-#: gui/api.py:437 gui/api.py:443
+#: gui/api.py:440 gui/api.py:446
 msgid "Sauvegarde introuvable"
 msgstr ""
 
