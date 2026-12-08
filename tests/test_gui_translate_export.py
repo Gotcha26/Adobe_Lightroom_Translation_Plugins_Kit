@@ -126,7 +126,7 @@ def test_read_export_omits_an_empty_target_but_keeps_one_equal_to_the_reference(
         "[KEY] $$$/T/B\n[EN]  Cancel\n[FR] → \n\n"
         "[KEY] $$$/T/C\n[EN]  Close\n[FR] → Fermer\n"
     )
-    assert translate_export.read_export(text) == {"$$$/T/A": "OK", "$$$/T/C": "Fermer"}
+    assert translate_export.read_export(text, "fr") == {"$$$/T/A": "OK", "$$$/T/C": "Fermer"}
 
 
 def test_save_language_can_mark_what_it_writes(plugin_dir, isolated_config):
@@ -154,3 +154,21 @@ def test_save_language_without_mark_clears_a_marker_left_by_an_import(plugin_dir
     translations.save_language(plugin_dir, lang, {key: "Validée"}, result.version)
     after = {row.key: row for row in translations.load_language(plugin_dir, lang).rows}
     assert after[key].value == "Validée" and after[key].state == "ok"
+
+
+def test_read_export_ignores_a_reference_marker_and_keeps_the_target():
+    """Une IA qui mime la flèche sur la ligne de référence ne doit pas faire écrire l'anglais."""
+    text = "[KEY] $$$/A\n[EN] → OK\n[FR] → D'accord\n"
+    assert translate_export.read_export(text, "fr") == {"$$$/A": "D'accord"}
+
+
+def test_read_export_ignores_a_marker_of_another_language():
+    text = "[KEY] $$$/A\n[DE] → Einverstanden\n[FR] → D'accord\n"
+    assert translate_export.read_export(text, "fr") == {"$$$/A": "D'accord"}
+
+
+def test_read_export_accepts_an_indented_paste():
+    """Un collage depuis un bloc de code est indenté : il ne doit pas être lu comme vide."""
+    text = "  [KEY] $$$/A\n  [FR] → Fermer\n"
+    assert translate_export.read_export(text, "fr") == {"$$$/A": "Fermer"}
+    assert translate_export.count_entries(text) == 1

@@ -482,12 +482,19 @@ export function renderTranslate(ctx, params) {
     const send = h("button", {
       type: "button", class: "btn primary",
       onclick: async () => {
-        if (!area.value.trim()) return;
+        const typed = area.value.trim();
+        if (!typed) return;
+        // Un agent écrit des fichiers : des lignes qui sont toutes des chemins (aucune ligne
+        // du format, qui commence par [ ou #) sont envoyées comme tels, pas comme contenu
+        const lines = typed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        const looksLikePaths = lines.length > 0
+          && lines.every((line) => !line.startsWith("[") && !line.startsWith("#"));
         send.disabled = true;
         try {
-          const data = await post(`/api/translations/${encodeURIComponent(lang)}/import`, {
-            content: area.value, version: st.version,
-          });
+          const data = await post(`/api/translations/${encodeURIComponent(lang)}/import`,
+            looksLikePaths
+              ? { paths: lines, version: st.version }
+              : { content: area.value, version: st.version });
           result.replaceChildren(h("p", {}, fmt(t("tr.import.done"), {
             applied: data.applied, unchanged: data.unchanged,
             empty: data.empty, rejected: data.rejected.length,

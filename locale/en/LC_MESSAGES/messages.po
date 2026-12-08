@@ -6871,3 +6871,11 @@ msgstr "{n} displayed lines will be exported"
 #: gui/api.py
 msgid "Écrire le fichier"
 msgstr "Write the file"
+
+#: gui/api.py
+msgid "Caractère de contrôle interdit"
+msgstr "Control character not allowed"
+
+#: gui/api.py
+msgid "Collez ici le fichier revenu de l'IA, ou un chemin de fichier par ligne"
+msgstr "Paste the file returned by the AI here, or one file path per line"

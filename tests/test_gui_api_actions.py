@@ -171,3 +171,74 @@ def test_config_accepts_an_existing_corpora_dir_and_rejects_a_missing_one(server
     assert _call(server, "POST", "/api/config", {"corpora_dirs": [existing]})[0] == 200
     assert _call(server, "GET", "/api/config")[1]["corpora_dirs"] == [existing]
     assert _call(server, "POST", "/api/config", {"corpora_dirs": ["Z:/nulle/part"]})[0] == 400
+
+
+def test_import_treats_a_re_escaped_quote_as_unchanged(server, plugin_dir):
+    """L'en-tête demande à l'IA d'écrire \\" ; une valeur déjà validée ne doit pas repasser à faire."""
+    lang = _target_lang(server, plugin_dir)
+    table = _call(server, "GET", f"/api/translations/{lang}")[1]
+    row = next(r for r in table["rows"] if '"' in r["value"])
+    escaped = row["value"].replace('"', '\\"')
+    body = _call(server, "POST", f"/api/translations/{lang}/import",
+                 {"content": f"[KEY] {row['key']}\n[{lang.upper()}] → {escaped}",
+                  "version": table["version"]})[1]
+    assert body["unchanged"] == 1 and body["applied"] == 0
+    after = {r["key"]: r for r in _call(server, "GET", f"/api/translations/{lang}")[1]["rows"]}
+    assert after[row["key"]]["state"] == row["state"]
+
+
+def test_import_rejects_only_the_entry_carrying_a_control_character(server, plugin_dir):
+    lang = _target_lang(server, plugin_dir)
+    table = _call(server, "GET", f"/api/translations/{lang}")[1]
+    good, bad = table["rows"][0]["key"], table["rows"][1]["key"]
+    content = (f"[KEY] {good}\n[{lang.upper()}] → Correcte\n"
+               f"[KEY] {bad}\n[{lang.upper()}] → Trier\tpar date\n")
+    status, body, _h = _call(server, "POST", f"/api/translations/{lang}/import",
+                             {"content": content, "version": table["version"]})
+    assert status == 200, body
+    assert body["applied"] == 1
+    assert [r["key"] for r in body["rejected"]] == [bad]
+
+
+def test_import_refuses_an_entry_whose_placeholder_is_lost(server, plugin_dir):
+    import os
+
+    key = "$$$/Test/WithToken"
+    for name, value in (("en", "Copied %1 photos"), ("fr", "Copied %1 photos")):
+        path = os.path.join(plugin_dir, f"TranslatedStrings_{name}.txt")
+        if os.path.isfile(path):
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(f'"{key}={value}"\n')
+    lang = _target_lang(server, plugin_dir)
+    table = _call(server, "GET", f"/api/translations/{lang}")[1]
+    row = next(r for r in table["rows"] if r["key"] == key)
+    assert row["tokens"] == ["%1"]
+    body = _call(server, "POST", f"/api/translations/{lang}/import",
+                 {"content": f"[KEY] {key}\n[{lang.upper()}] → sans jeton",
+                  "version": table["version"]})[1]
+    assert body["applied"] == 0
+    assert [r["key"] for r in body["rejected"]] == [key]
+
+
+def test_import_counts_empty_and_unchanged_separately(server, plugin_dir):
+    lang = _target_lang(server, plugin_dir)
+    table = _call(server, "GET", f"/api/translations/{lang}")[1]
+    rows = table["rows"]
+    content = (f"[KEY] {rows[0]['key']}\n[{lang.upper()}] → {rows[0]['value']}\n"
+               f"[KEY] {rows[1]['key']}\n[{lang.upper()}] → \n")
+    body = _call(server, "POST", f"/api/translations/{lang}/import",
+                 {"content": content, "version": table["version"]})[1]
+    assert body["unchanged"] == 1 and body["empty"] == 1 and body["applied"] == 0
+
+
+def test_import_accepts_a_file_path(server, plugin_dir, tmp_path):
+    lang = _target_lang(server, plugin_dir)
+    table = _call(server, "GET", f"/api/translations/{lang}")[1]
+    key = table["rows"][0]["key"]
+    source = tmp_path / "revenu.txt"
+    source.write_text(f"[KEY] {key}\n[{lang.upper()}] → Depuis un fichier\n", encoding="utf-8")
+    body = _call(server, "POST", f"/api/translations/{lang}/import",
+                 {"paths": [str(source)], "version": table["version"]})[1]
+    assert body["applied"] == 1
+    after = {r["key"]: r for r in _call(server, "GET", f"/api/translations/{lang}")[1]["rows"]}
+    assert after[key]["value"] == "Depuis un fichier"

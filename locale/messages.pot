@@ -6485,3 +6485,11 @@ msgstr ""
 #: gui/api.py
 msgid "Écrire le fichier"
 msgstr ""
+
+#: gui/api.py
+msgid "Caractère de contrôle interdit"
+msgstr ""
+
+#: gui/api.py
+msgid "Collez ici le fichier revenu de l'IA, ou un chemin de fichier par ligne"
+msgstr ""

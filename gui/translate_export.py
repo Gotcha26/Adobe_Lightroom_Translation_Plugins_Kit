@@ -280,8 +280,7 @@ def write_export(plugin_path: str, lang: str, keys: List[str], chunk: int = 150,
                               occurrences, lang)
         blocks.append((name, lines))
 
-    out_dir = os.path.join(get_tool_output_path(plugin_path, "Translator"), AI_SUBDIR)
-    os.makedirs(out_dir, exist_ok=True)
+    out_dir = ai_dir(plugin_path)
 
     header = export_header(lang, degraded, corpora or [])
     parts = _split(blocks, chunk)
@@ -302,11 +301,19 @@ def write_export(plugin_path: str, lang: str, keys: List[str], chunk: int = 150,
 
 # -- relecture du fichier revenu --------------------------------------------
 
-# Ligne de cible « [XX] → ... », quel que soit le code de langue écrit par l'IA
-_TARGET_RE = re.compile(r"^\[[^\]]+\] ?" + re.escape(TRANSLATE_ARROW))
+def _target_re(lang: str) -> "re.Pattern[str]":
+    """
+    Ligne de cible de la **langue visée** seulement : « [FR] → … ».
+
+    Accepter n'importe quel code ferait prendre pour une traduction la ligne de référence
+    quand une IA y mime la flèche (« [EN] → OK ») : la vraie traduction serait perdue et
+    l'anglais écrit à sa place, dans tous les fichiers de langue.
+    """
+    return re.compile(r"^\[\s*" + re.escape(lang) + r"\s*\] ?" + re.escape(TRANSLATE_ARROW),
+                      re.IGNORECASE)
 
 
-def read_export(text: str) -> Dict[str, str]:
+def read_export(text: str, lang: str) -> Dict[str, str]:
     """
     Traductions d'un fichier TRANSLATE revenu : clé → valeur telle qu'écrite.
 
@@ -315,16 +322,17 @@ def read_export(text: str) -> Dict[str, str]:
     cette substitution rend indistinguables « l'IA n'a pas répondu » et « la traduction est
     légitimement identique à l'anglais » (OK, Email, Piwigo), et ferait perdre la seconde.
     """
+    target = _target_re(lang)
     found: Dict[str, str] = {}
     key: Optional[str] = None
     for raw in text.splitlines():
-        line = raw.rstrip()
-        if not line.strip() or line.lstrip().startswith("#"):
+        line = raw.strip()
+        if not line or line.startswith("#"):
             continue
         if line.startswith(TRANSLATE_KEY):
             key = line[len(TRANSLATE_KEY):].strip() or None
             continue
-        match = _TARGET_RE.match(line)
+        match = target.match(line)
         if match and key:
             value = line[match.end():].strip()
             if value:
@@ -337,13 +345,30 @@ def read_export(text: str) -> Dict[str, str]:
 
 def count_entries(text: str) -> int:
     """Nombre de blocs `[KEY]` d'un fichier revenu, cibles vides comprises."""
-    return sum(1 for line in text.splitlines() if line.startswith(TRANSLATE_KEY))
+    return sum(1 for line in text.splitlines() if line.strip().startswith(TRANSLATE_KEY))
+
+
+def ai_dir(plugin_path: str) -> str:
+    """
+    Dossier `ai/` de la session Translator courante, réutilisé s'il en existe une.
+
+    `get_tool_output_path` crée une session neuve à chaque appel et attend la seconde
+    suivante si l'horodatage est pris : l'appeler pour chaque export puis pour chaque import
+    sèmerait des sessions quasi vides dans la liste que propose le menu CLI, et séparerait la
+    trace d'un import de l'export dont il vient.
+    """
+    from core.paths import find_session_dirs
+
+    sessions = sorted(find_session_dirs(get_i18n_kit_path(plugin_path), "Translator"))
+    session = sessions[-1] if sessions else get_tool_output_path(plugin_path, "Translator")
+    out_dir = os.path.join(session, AI_SUBDIR)
+    os.makedirs(out_dir, exist_ok=True)
+    return out_dir
 
 
 def store_pasted(plugin_path: str, lang: str, content: str) -> str:
     """Écrit un contenu collé sous le dossier des exports, pour garder trace de l'import."""
-    out_dir = os.path.join(get_tool_output_path(plugin_path, "Translator"), AI_SUBDIR)
-    os.makedirs(out_dir, exist_ok=True)
+    out_dir = ai_dir(plugin_path)
     path = os.path.join(out_dir, "IMPORT_{lang}.ai.txt".format(lang=lang))
     with open(path, "w", encoding="utf-8") as f:
         f.write(content)

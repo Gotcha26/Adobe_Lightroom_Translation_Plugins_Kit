@@ -37,9 +37,10 @@ from core.paths import backup_once, fresh_backup_dir, get_i18n_kit_path, set_i18
 from gui import actions, explorer, translate_export
 from gui.actions import NotAllowed, is_prepared, list_backup_sources
 from gui.jobs import Busy, JobManager
-from gui.translations import (InvalidValue, StaleVersion, UnknownKey, installed_languages,
-                              language_progress, load_language, save_language)
-from tools.translator.common import parse_translation_file
+from gui.translations import (_CONTROL_RE, InvalidValue, StaleVersion, UnknownKey,
+                              escape_newlines, installed_languages, language_progress,
+                              load_language, save_language)
+from tools.translator.common import escape_translation_value, parse_translation_file
 
 # Clés de configuration modifiables depuis la page, avec leur valeur par défaut (lecture)
 CONFIG_DEFAULTS: Dict[str, Any] = {
@@ -257,7 +258,7 @@ UI_STRINGS = {
     "tr.export.done": N_("{n} fichier(s) écrits dans :"),
     "tr.export.send": N_("Écrire le fichier"),
     "tr.import": N_("Importer une traduction"),
-    "tr.import.content": N_("Collez ici le fichier revenu de l'IA"),
+    "tr.import.content": N_("Collez ici le fichier revenu de l'IA, ou un chemin de fichier par ligne"),
     "tr.import.send": N_("Appliquer"),
     "tr.import.done": N_("{applied} appliquées, {unchanged} inchangées, {empty} vides, {rejected} refusées"),
     "tr.import.open": N_("Ouvrir le dossier"),
@@ -682,14 +683,22 @@ class Api:
         proposed, blocks = {}, 0
         for _source, text in texts:
             blocks += translate_export.count_entries(text)
-            proposed.update(translate_export.read_export(text))
+            proposed.update(translate_export.read_export(text, lang))
+
+        def canonical(value: str) -> str:
+            """Forme comparable : l'en-tête demande à l'IA d'écrire `\\"`, l'éditeur affiche `"`."""
+            return escape_translation_value(escape_newlines(value))
 
         rejected, changes, unchanged = [], {}, 0
         for key, value in proposed.items():
             row = rows.get(key)
             if row is None:
                 rejected.append({"key": key, "reason": _("Clé inconnue")})
-            elif value == row.value:
+            elif _CONTROL_RE.search(escape_newlines(value)):
+                # Refusée seule : un seul caractère de contrôle ne doit pas faire échouer
+                # l'import entier, qui perdrait toutes les autres traductions
+                rejected.append({"key": key, "reason": _("Caractère de contrôle interdit")})
+            elif canonical(value) == canonical(row.value):
                 unchanged += 1
             else:
                 changes[key] = value
