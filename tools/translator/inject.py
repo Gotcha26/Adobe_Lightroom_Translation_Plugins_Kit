@@ -16,7 +16,7 @@ Important :
 Usage CLI :
 Non fourni
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -28,7 +28,7 @@ from typing import Dict, Optional
 
 from .common import (
     parse_translation_file, update_translation_file_surgical,
-    load_update_json, c, escape_translation_value,
+    load_update_json, c, escape_translation_value, MARKER_NEW,
     TRANSLATE_KEY, TRANSLATE_ARROW, translate_ref_marker, translate_after_marker,
 )
 from .config_loader import get_reference_lang
@@ -188,11 +188,17 @@ def run_inject(translate_file: str, target_file: str,
         for key, change in update_data.get('changed', {}).items():
             en_values[key] = change.get('new', '')
 
+    added_keys = set(update_data.get('added', {})) if update_data else set()
+    markers = {}
+
     for key, translation in new_translations.items():
         if translation:
             # Vérifier si c'est la valeur EN ou une vraie traduction
             if key in en_values and translation == en_values[key]:
                 stats['from_ref'] += 1
+                # Clé nouvelle restée en anglais : marquée « à traduire » (état lu par la GUI)
+                if key in added_keys:
+                    markers[key] = f"{MARKER_NEW} " + _("À traduire")
             else:
                 stats['injected'] += 1
             existing[key] = translation
@@ -208,7 +214,7 @@ def run_inject(translate_file: str, target_file: str,
     }
 
     # Écrire le fichier avec mise à jour chirurgicale
-    update_translation_file_surgical(target_file, update_data, existing, metadata=metadata)
+    update_translation_file_surgical(target_file, update_data, existing, markers, metadata=metadata)
 
     return stats
 

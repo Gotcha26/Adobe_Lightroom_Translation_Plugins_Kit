@@ -212,18 +212,6 @@ def test_sync_markers_start_with_machine_constants(tmp_path, language):
     assert any(line.startswith(MARKER_NEEDS_REVIEW) for line in lines)
 
 
-def test_clean_markers_only_removes_toolkit_markers(tmp_path):
-    from tools.translator.autosync import clean_markers_from_file
-    from tools.translator.common import MARKER_NEEDS_REVIEW, MARKER_NEW
-
-    target = tmp_path / "TranslatedStrings_fr.txt"
-    content = [MARKER_NEW + " À traduire", '"$$$/A=a"', MARKER_NEEDS_REVIEW + " Modifié", '"$$$/B=b"',
-               "-- [autre] commentaire", ""]
-    target.write_text("\n".join(content), encoding="utf-8")
-    clean_markers_from_file(str(target))
-    assert target.read_text(encoding="utf-8").splitlines() == ['"$$$/A=a"', '"$$$/B=b"', "-- [autre] commentaire"]
-
-
 # =============================================================================
 # MENU : ANNULER ≠ ERREUR
 # =============================================================================

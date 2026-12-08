@@ -4056,7 +4056,7 @@ msgstr ""
 
 #: tools/translator/autosync.py:601
 #, python-brace-format
-msgid "{var0}  → Alignement avec la référence EN (sans marqueurs){var1}"
+msgid "{var0}  → Alignement avec la référence EN (marqueurs d'état conservés){var1}"
 msgstr ""
 
 #: tools/translator/autosync.py:625

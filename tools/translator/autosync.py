@@ -13,7 +13,7 @@ Cette commande automatise le workflow entier de synchronisation :
   3. Compare l'ancienne version avec la nouvelle via COMPARE
   4. Extrait les nouvelles clés/modifications via EXTRACT
   5. Injecte les traductions via INJECT (modifie directement le plugin)
-  6. Synchronise les langues avec la référence via SYNC (sans marqueurs)
+  6. Synchronise les langues avec la référence via SYNC (marqueurs d'état conservés)
   7. Copie le nouveau fichier de référence vers le plugin
   8. Génère un rapport consolidé
 
@@ -21,7 +21,7 @@ C'est le raccourci idéal pour la maintenance courante :
   - Une seule commande pour tout le workflow
   - Rapport unifié de toutes les étapes
   - Gestion automatique des fichiers temporaires
-  - Pas de marqueurs [NEW]/[NEEDS_REVIEW] dans les fichiers finaux
+  - Marqueurs [NEEDS_REVIEW] conservés, [NEW] retirés seulement une fois la valeur traduite
   - Backups centralisés dans le dossier Applicator
 
 Usage CLI :
@@ -50,7 +50,7 @@ from core.colors import c
 from core.i18n import _
 from tools.extractor.main import run_extraction
 from tools.applicator.main import process_plugin_directory
-from .common import KEY_LINE_RE, MARKER_NEW, is_marker_line, is_translated_value
+from .common import KEY_LINE_RE, MARKER_NEW, is_translated_value, parse_translation_file
 from .compare import run_compare
 from .config_loader import (
     get_prefix, get_reference_filename, get_reference_lang, get_update_filename, load_config
@@ -145,18 +145,6 @@ def drop_stale_new_markers(file_path: str, reference: Dict[str, str]) -> int:
         with open(file_path, 'w', encoding='utf-8', newline='') as f:
             f.writelines(kept)
     return removed
-
-
-def clean_markers_from_file(file_path: str):
-    """Supprime les marqueurs [NEW] et [NEEDS_REVIEW] d'un fichier de traduction."""
-    if not os.path.isfile(file_path):
-        return
-
-    with open(file_path, 'r', encoding='utf-8') as f:
-        lines = f.readlines()
-
-    with open(file_path, 'w', encoding='utf-8') as f:
-        f.writelines(line for line in lines if not is_marker_line(line))
 
 
 def menu_autosync(plugin_path: str):
@@ -622,10 +610,11 @@ def run_autosync(plugin_path: str, *, assume_yes: bool = False) -> Dict:
         print(_("{var0}  Aucune modification détectée{var1}").format(var0=c.DIM, var1=c.RESET))
 
     # =========================================================================
-    # ETAPE 6: SYNC (synchronise directement dans le plugin, SANS marqueurs)
+    # ETAPE 6: SYNC (synchronise directement dans le plugin ; les marqueurs
+    # [NEW] / [NEEDS_REVIEW] portent l'état des lignes et sont conservés)
     # =========================================================================
     print(_("\n{var0}[Étape 6/6 | SYNC]{var1} Synchronisation finale").format(var0=c.INFO, var1=c.RESET))
-    print(_("{var0}  → Alignement avec la référence EN (sans marqueurs){var1}").format(var0=c.DIM, var1=c.RESET))
+    print(_("{var0}  → Alignement avec la référence EN (marqueurs d'état conservés){var1}").format(var0=c.DIM, var1=c.RESET))
 
     try:
         # Utiliser le nouveau EN généré par Extractor comme référence
@@ -639,11 +628,12 @@ def run_autosync(plugin_path: str, *, assume_yes: bool = False) -> Dict:
             backup_dir=backup_dir  # Centraliser les backups
         )
 
-        # Nettoyer les marqueurs des fichiers finaux
+        # Retirer seulement les [NEW] dont la valeur est désormais traduite
+        reference = parse_translation_file(ref_en_path)
         translation_files = find_all_translation_files(plugin_path)
         for tf in translation_files:
             if os.path.basename(tf) != get_reference_filename():
-                clean_markers_from_file(tf)
+                drop_stale_new_markers(tf, reference)
 
         for lang_code, sync_stats in sync_results.items():
             added = sync_stats.get('added', 0)

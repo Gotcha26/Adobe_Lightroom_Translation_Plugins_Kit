@@ -77,3 +77,91 @@ def test_gui_uses_the_shared_translated_value_rule():
     assert common.is_translated_value("", "Hello") is False
     assert common.is_translated_value("[FR] → Hello", "Hello") is False
     assert common.is_translated_value("Bonjour", None) is False
+
+
+# =============================================================================
+# AUTOSYNC DE BOUT EN BOUT : l'état lu par la GUI survit à « Mettre à jour »
+# =============================================================================
+
+EXISTING = '"$$$/Test/Export/Existing=Libellé existant"'
+
+
+def _autosync(plugin_dir):
+    from tools.translator.autosync import run_autosync
+
+    results = run_autosync(plugin_dir, assume_yes=True)
+    assert results["errors"] == []
+    return results
+
+
+def _states(plugin_dir, lang):
+    from gui.translations import load_language
+
+    return {row.key: row.state for row in load_language(plugin_dir, lang).rows}
+
+
+def _lang_file(plugin_dir, lang):
+    return os.path.join(plugin_dir, f"TranslatedStrings_{lang}.txt")
+
+
+def _replace_in(path, old, new):
+    with open(path, encoding="utf-8") as f:
+        content = f.read()
+    assert old in content
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content.replace(old, new))
+
+
+def test_new_language_stays_untranslated_after_autosync(plugin_dir, isolated_config):
+    """Scénario de l'issue : langue neuve → « Mettre à jour » → progression toujours à 0 %."""
+    from gui.translations import load_language
+    from tools.translator.addlang import create_language_from_reference
+
+    assert create_language_from_reference(plugin_dir, "de", force=True)
+    _autosync(plugin_dir)
+
+    table = load_language(plugin_dir, "de")
+    assert table.ok == 0
+    assert {row.state for row in table.rows} == {"todo"}
+
+
+def test_new_key_arrives_todo(plugin_dir, isolated_config):
+    from tools.translator.common import parse_translation_file
+
+    before = set(parse_translation_file(_lang_file(plugin_dir, "fr")))
+    _autosync(plugin_dir)
+
+    states = _states(plugin_dir, "fr")
+    new_keys = set(states) - before
+    assert new_keys, "le test suppose que l'AUTOSYNC ajoute des clés"
+    assert {states[key] for key in new_keys} == {"todo"}
+
+
+def test_changed_reference_arrives_review(plugin_dir, isolated_config):
+    _replace_in(_lang_file(plugin_dir, "en"), '"$$$/Test/Export/Existing=Existing label"',
+                '"$$$/Test/Export/Existing=Previous label"')
+    _autosync(plugin_dir)
+
+    assert _states(plugin_dir, "fr")["$$$/Test/Export/Existing"] == "review"
+
+
+def test_unreviewed_value_stays_review(plugin_dir, isolated_config):
+    from tools.translator.common import MARKER_NEEDS_REVIEW
+
+    _replace_in(_lang_file(plugin_dir, "fr"), EXISTING, f"{MARKER_NEEDS_REVIEW} IA\n{EXISTING}")
+    _autosync(plugin_dir)
+
+    assert _states(plugin_dir, "fr")["$$$/Test/Export/Existing"] == "review"
+
+
+def test_hand_translated_new_key_becomes_ok(plugin_dir, isolated_config):
+    from tools.translator.addlang import create_language_from_reference
+
+    assert create_language_from_reference(plugin_dir, "de", force=True)
+    _replace_in(_lang_file(plugin_dir, "de"), '"$$$/Test/Export/Existing=Existing label"',
+                '"$$$/Test/Export/Existing=Vorhandene Beschriftung"')
+    _autosync(plugin_dir)
+
+    states = _states(plugin_dir, "de")
+    assert states.pop("$$$/Test/Export/Existing") == "ok"
+    assert set(states.values()) == {"todo"}
