@@ -5,16 +5,18 @@ Nom du fichier : restore_backup.py
 Dépendances : core.paths, core.colors
 
 Description :
-Script pour restaurer les fichiers .lua à partir de leurs sauvegardes .bak
-générées par Applicator.
+Script pour restaurer les fichiers du plugin à partir de leurs sauvegardes .bak.
 
-Les backups sont stockés dans: <plugin>/__i18n_tmp__/2_Applicator/<timestamp>/backups/
+Sources proposées, dans cet ordre :
+- sessions Applicator : <plugin>/__i18n_tmp__/2_Applicator/<timestamp>/backups/
+- sauvegardes de repli : <plugin>/__i18n_tmp__/backups/
+- ancien format : <plugin>/backups/
 
 Usage CLI :
     python -m tools.toolbox.restore_backup                    # Menu interactif
     python -m tools.toolbox.restore_backup /path/to/plugin    # Chemin direct
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -28,7 +30,10 @@ from typing import List, Tuple, Optional
 # Ajouter la racine du projet au path pour importer core
 # (remonter de 2 niveaux: tools/toolbox/ -> tools/ -> racine)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from core.paths import get_i18n_kit_path, get_i18n_dir, validate_plugin_path, find_session_dirs, count_bak_files
+from core.paths import (
+    TIMESTAMP_DIR_RE, count_bak_files, display_relative, find_backup_sources, find_session_dirs,
+    get_i18n_dir, get_i18n_kit_path, validate_plugin_path,
+)
 from core.cli import clear_screen
 from core.colors import c
 from core.i18n import _
@@ -59,6 +64,25 @@ def find_applicator_sessions(plugin_path: str) -> List[Tuple[str, str]]:
     # Trier du plus récent au plus ancien
     sessions.sort(key=lambda x: x[0], reverse=True)
     return sessions
+
+
+def find_restore_sources(plugin_path: str) -> List[Tuple[str, str]]:
+    """
+    Toutes les sources de restauration proposées : sessions Applicator, puis dossiers hors sessions.
+
+    Les dossiers hors sessions (repli `<temp_dir>/backups`, ancien `backups/`) viennent de
+    `core.paths.find_backup_sources` ; leurs `.bak` suivent l'arborescence relative au plugin,
+    comme ceux des sessions (voir `find_backup_pairs_in_dir`).
+
+    Returns:
+        Liste de tuples (timestamp ou libellé, dossier de sauvegarde)
+    """
+    return find_applicator_sessions(plugin_path) + find_backup_sources(plugin_path)
+
+
+def is_session_label(label: str) -> bool:
+    """Vrai si `label` est l'horodatage d'une session (et non le libellé d'une source hors session)."""
+    return bool(TIMESTAMP_DIR_RE.match(label))
 
 
 def find_backup_pairs_in_dir(backup_dir: str, plugin_path: str) -> List[Tuple[str, str]]:
@@ -178,25 +202,32 @@ def format_timestamp(timestamp: str) -> str:
         return timestamp
 
 
-def select_backup_session(sessions: List[Tuple[str, str]]) -> Optional[Tuple[str, str]]:
+def format_source(label: str, backup_dir: str, plugin_path: str = "") -> str:
+    """Libellé affiché d'une source : date de la session, ou libellé et dossier relatif au plugin."""
+    if is_session_label(label):
+        return format_timestamp(label)
+    return "{label} ({folder})".format(label=label, folder=display_relative(backup_dir, plugin_path))
+
+
+def select_backup_session(sessions: List[Tuple[str, str]], plugin_path: str = "") -> Optional[Tuple[str, str]]:
     """
-    Permet à l'utilisateur de sélectionner une session de backup.
+    Permet à l'utilisateur de sélectionner une source de backup (session ou dossier hors session).
 
     Returns:
-        Tuple (timestamp, backup_dir) ou None si annulé
+        Tuple (timestamp ou libellé, backup_dir) ou None si annulé
     """
     print()
-    print(c.title(_("Sessions Applicator avec backups disponibles")))
+    print(c.title(_("Sauvegardes disponibles")))
     print(c.separator())
     print()
 
-    # Afficher les sessions avec numérotation
+    # Afficher les sources avec numérotation
     for i, (timestamp, backup_dir) in enumerate(sessions, 1):
         bak_count = count_backup_files(backup_dir)
-        formatted = format_timestamp(timestamp)
+        formatted = format_source(timestamp, backup_dir, plugin_path)
 
-        # Marquer la plus récente (première)
-        if i == 1:
+        # Marquer la session la plus récente (première), jamais une source hors session
+        if i == 1 and is_session_label(timestamp):
             marker = _("{var0}[DERNIÈRE]{var1} ").format(var0=c.OK, var1=c.RESET)
         else:
             marker = "           "
@@ -299,19 +330,25 @@ def interactive_menu(default_plugin_path: str = "") -> Tuple[str, Optional[str]]
         # Utiliser le plugin par défaut validé
         normalized = default_plugin_path
 
-    # Chercher les sessions Applicator avec backups
+    # Chercher les sessions Applicator, puis les sauvegardes hors sessions (repli, ancien format)
     sessions = find_applicator_sessions(normalized)
+    sources = find_restore_sources(normalized)
     backup_dir = None
 
-    if sessions:
-        print(c.info(_("{var0} session(s) Applicator trouvée(s) dans {var1}/").format(var0=len(sessions), var1=get_i18n_dir())))
+    if sources:
+        if sessions:
+            print(c.info(_("{var0} session(s) Applicator trouvée(s) dans {var1}/").format(var0=len(sessions), var1=get_i18n_dir())))
+        else:
+            print(c.warning(_("Aucune session Applicator trouvée dans {var0}/").format(var0=get_i18n_dir())))
+        if len(sources) > len(sessions):
+            print(c.info(_("{count} autre(s) dossier(s) de sauvegarde trouvé(s)").format(count=len(sources) - len(sessions))))
         print()
 
-        selected = select_backup_session(sessions)
+        selected = select_backup_session(sources, normalized)
         if selected:
-            timestamp, backup_dir = selected
+            label, backup_dir = selected
             print()
-            print(c.success(_("Session sélectionnée: {var0}{var1}{var2}").format(var0=c.VALUE, var1=format_timestamp(timestamp), var2=c.RESET)))
+            print(c.success(_("Sauvegarde sélectionnée : {var0}{var1}{var2}").format(var0=c.VALUE, var1=format_source(label, backup_dir, normalized), var2=c.RESET)))
         else:
             print()
             print(c.warning(_("Restauration annulée")))
@@ -352,11 +389,14 @@ def main():
             print(c.error(_("Répertoire introuvable: {directory}").format(directory=directory)))
             sys.exit(1)
 
-        # En mode CLI, chercher automatiquement la dernière session
-        sessions = find_applicator_sessions(directory)
-        if sessions:
-            timestamp, backup_dir = sessions[0]  # La plus récente
-            print(c.success(_("Session Applicator trouvée: {var0}{var1}{var2}").format(var0=c.VALUE, var1=format_timestamp(timestamp), var2=c.RESET)))
+        # En mode CLI, prendre automatiquement la dernière session, sinon la première source hors session
+        sources = find_restore_sources(directory)
+        if sources:
+            label, backup_dir = sources[0]
+            if is_session_label(label):
+                print(c.success(_("Session Applicator trouvée: {var0}{var1}{var2}").format(var0=c.VALUE, var1=format_timestamp(label), var2=c.RESET)))
+            else:
+                print(c.success(_("Sauvegarde sélectionnée : {var0}{var1}{var2}").format(var0=c.VALUE, var1=format_source(label, backup_dir, directory), var2=c.RESET)))
     else:
         # Menu interactif (avec plugin par défaut si fourni)
         directory, backup_dir = interactive_menu(default_plugin)
