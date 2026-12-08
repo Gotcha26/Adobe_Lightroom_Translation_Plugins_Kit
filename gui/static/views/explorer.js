@@ -14,7 +14,6 @@ import { h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 
 export function renderExplorer(ctx, { cancellable, onDone, onCancel }) {
-  let current = "";
   const input = h("input", {
     type: "text", id: "explorer-path", class: "input", autocomplete: "off", spellcheck: "false",
   });
@@ -22,7 +21,6 @@ export function renderExplorer(ctx, { cancellable, onDone, onCancel }) {
   const choose = h("button", { type: "button", class: "btn primary", disabled: true }, t("explorer.choose"));
 
   function setCurrent(path) {
-    current = path;
     input.value = path;
     choose.disabled = !path;
   }
@@ -31,7 +29,7 @@ export function renderExplorer(ctx, { cancellable, onDone, onCancel }) {
     const open = h("button", {
       type: "button", class: "fs-entry" + (plugin ? " is-plugin" : ""),
       onclick: () => browse(path),
-    }, up ? "↑ " : "📁 ", label);
+    }, h("span", { "aria-hidden": "true" }, up ? "↑ " : "📁 "), label);
     const children = [open];
     if (plugin) {
       children.push(h("span", { class: "badge" }, t("explorer.plugin")));
@@ -85,7 +83,10 @@ export function renderExplorer(ctx, { cancellable, onDone, onCancel }) {
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") browse(input.value.trim());
   });
-  choose.addEventListener("click", () => pick(current || input.value.trim()));
+  input.addEventListener("input", () => {
+    choose.disabled = !input.value.trim();
+  });
+  choose.addEventListener("click", () => pick(input.value.trim()));
 
   const actions = [choose];
   if (cancellable) {
@@ -102,7 +103,10 @@ export function renderExplorer(ctx, { cancellable, onDone, onCancel }) {
     h("div", { class: "actions" }, ...actions));
 
   const start = ctx.state && ctx.state.plugin && ctx.state.plugin.path;
-  browse(start ? parentOf(start) : "");
+  const plugin = ctx.state && ctx.state.plugin;
+  browse(start ? parentOf(start) : "").then(() => {
+    if (plugin && !plugin.valid) notify(plugin.warning || t("plugin.invalid"), "error");
+  });
   return panel;
 }
 

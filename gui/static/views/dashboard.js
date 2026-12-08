@@ -28,7 +28,8 @@ function header(ctx) {
       }, t("plugin.change.short"))),
     h("label", { for: "ui-lang", class: "lang-label" }, t("language")),
     select,
-    h("button", { type: "button", class: "btn small", onclick: ctx.quit }, "⏻ ", t("quit")));
+    h("button", { type: "button", class: "btn small", onclick: ctx.quit },
+      h("span", { "aria-hidden": "true" }, "⏻ "), t("quit")));
 }
 
 function tile(title, description, ...rest) {
@@ -41,7 +42,7 @@ function prepareTile(ctx, plugin, openConfig) {
     type: "button", class: "btn big primary", disabled: plugin.prepared,
     "aria-describedby": plugin.prepared ? "prepare-note" : false,
     onclick: () => ctx.navigate("action", { name: "prepare", params: {} }),
-  }, "⚙ ", t("prepare.title"));
+  }, h("span", { "aria-hidden": "true" }, "⚙ "), t("prepare.title"));
   return tile(t("prepare.title"), t("prepare.desc"), button, plugin.prepared ? done : null,
     h("details", {}, h("summary", {}, t("prepare.options")),
       h("button", { type: "button", class: "btn small", onclick: openConfig }, t("config.title"))));
@@ -53,7 +54,7 @@ function updateTile(ctx, plugin) {
     type: "button", class: "btn big primary", disabled: !plugin.prepared,
     "aria-describedby": plugin.prepared ? false : "update-note",
     onclick: () => ctx.navigate("action", { name: "autosync", params: {} }),
-  }, "↻ ", t("update.short"));
+  }, h("span", { "aria-hidden": "true" }, "↻ "), t("update.short"));
   return tile(t("update.title"), t("update.desc"), button, plugin.prepared ? null : note);
 }
 
@@ -73,11 +74,7 @@ function translateTile(ctx, plugin) {
     plugin.languages.length ? null : h("p", { class: "note" }, t("translate.none")));
 }
 
-const CONFIG_FIELDS = [
-  ["prefix", "config.prefix", "text"],
-  ["lang", "config.lang", "text"],
-  ["temp_dir", "config.temp_dir", "text"],
-];
+const TEXT_KEYS = ["prefix", "lang", "temp_dir"];
 
 function configForm() {
   const form = h("form", { class: "config-form" });
@@ -94,14 +91,14 @@ function configForm() {
   form.append(h("button", { type: "submit", class: "btn primary" }, t("config.save")));
 
   get("/api/config").then((config) => {
-    for (const [key] of CONFIG_FIELDS) inputs[key].value = config[key] ?? "";
+    for (const key of TEXT_KEYS) inputs[key].value = config[key] ?? "";
     inputs.auto_add_gitignore.checked = Boolean(config.auto_add_gitignore);
   }).catch((e) => notify(e.message, "error"));
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const body = { auto_add_gitignore: inputs.auto_add_gitignore.checked };
-    for (const [key] of CONFIG_FIELDS) body[key] = inputs[key].value;
+    for (const key of TEXT_KEYS) body[key] = inputs[key].value;
     try {
       await post("/api/config", body);
       notify(t("config.saved"), "ok");

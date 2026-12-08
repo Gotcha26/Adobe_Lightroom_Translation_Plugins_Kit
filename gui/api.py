@@ -41,12 +41,12 @@ CONFIG_KEYS = ("prefix", "lang", "temp_dir", "auto_add_gitignore")
 # Code de langue accepté dans les chemins /api/translations/<lang>
 LANG_RE = re.compile(r"^[a-z]{2,3}$")
 
-# Chaînes sources (français) de la page, par clé stable ; traduites à chaque requête
 def N_(text: str) -> str:
     """Marque une chaîne à extraire pour gettext sans la traduire immédiatement."""
     return text
 
 
+# Chaînes sources (français) de la page, par clé stable ; traduites à chaque requête
 UI_STRINGS = {
     "app.title": N_("Lightroom Translation Kit"),
     "prepare.title": N_("Préparer mon plugin"),
@@ -75,7 +75,6 @@ UI_STRINGS = {
     "config.saved": N_("Configuration enregistrée"),
     "plugin.change": N_("Changer de plugin"),
     "plugin.change.short": N_("Changer"),
-    "plugin.none": N_("Aucun plugin sélectionné"),
     "plugin.invalid": N_("Ce dossier n'est pas un plugin Lightroom valide"),
     "explorer.title": N_("Choisir le dossier du plugin"),
     "explorer.path": N_("Chemin du dossier"),
@@ -89,6 +88,7 @@ UI_STRINGS = {
     "soon": N_("Bientôt disponible"),
     "back": N_("Retour"),
     "error": N_("Erreur"),
+    "error.network": N_("Impossible de joindre le serveur local"),
     "quit": N_("Quitter"),
     "quit.done": N_("Interface arrêtée : vous pouvez fermer cet onglet."),
     "language": N_("Langue"),

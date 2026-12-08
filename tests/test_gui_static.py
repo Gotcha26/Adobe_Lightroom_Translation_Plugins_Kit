@@ -33,6 +33,12 @@ def test_index_has_app_and_module_script():
     assert 'id="app"' in html and 'type="module"' in html and 'lang="fr"' in html
 
 
+def test_explorer_picks_the_path_shown_in_the_field():
+    js = _read(os.path.join(STATIC, "views", "explorer.js"))
+    assert "current ||" not in js
+    assert "pick(input.value.trim())" in js
+
+
 def test_i18n_keys_used_in_js_exist_in_api():
     from gui.api import UI_STRINGS
     used = set()

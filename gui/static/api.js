@@ -9,13 +9,20 @@
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
+import { t } from "./i18n.js";
+
 async function request(method, path, body) {
   const options = { method, credentials: "same-origin", headers: {} };
   if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
-  const response = await fetch(path, options);
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch (e) {
+    throw new Error(t("error.network"));
+  }
   let data = null;
   try {
     data = await response.json();
@@ -23,7 +30,7 @@ async function request(method, path, body) {
     data = null;
   }
   if (!response.ok) {
-    const error = new Error((data && data.error) || response.statusText || String(response.status));
+    const error = new Error((data && data.error) || `${t("error")} ${response.status}`);
     error.status = response.status;
     throw error;
   }
