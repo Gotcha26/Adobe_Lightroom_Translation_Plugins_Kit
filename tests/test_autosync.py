@@ -13,7 +13,7 @@ import pytest
 
 from core.colors import c
 from core.i18n import _
-from core.paths import display_relative
+from core.paths import display_relative, get_i18n_kit_path
 from tools.translator.autosync import run_autosync
 
 
@@ -323,10 +323,77 @@ def test_remove_new_sessions_continues_after_oserror(plugin_dir, isolated_config
 
     locked = calls[0]
     assert sorted(removed + [locked]) == sorted(sessions)
-    assert [path for path, _error in failed] == [locked]
+    assert [path for path, _error, _renamed in failed] == [locked]
     assert "fichier verrouillé" in failed[0][1]
-    assert os.path.isdir(locked)
+    # Dossier non supprimé : renommé, il ne passe plus pour une session
+    assert failed[0][2] == locked + "_incomplete"
+    assert not os.path.exists(locked)
+    assert os.path.isdir(locked + "_incomplete")
     assert all(not os.path.exists(path) for path in removed)
+
+
+def test_half_removed_session_is_no_longer_the_latest(plugin_dir, isolated_config, monkeypatch):
+    """rmtree interrompu à mi-course : le dossier à moitié vidé n'est plus détecté."""
+
+    from core.paths import find_latest_tool_output
+    from tools.translator import autosync
+
+    i18n_kit = get_i18n_kit_path(plugin_dir)
+    older = os.path.join(i18n_kit, "1_Extractor", "20260101_101010")
+    newer = os.path.join(i18n_kit, "1_Extractor", "20260102_101010")
+    for session in (older, newer):
+        os.makedirs(session)
+        with open(os.path.join(session, "replacements.json"), "w", encoding="utf-8") as f:
+            f.write("{}")
+    with open(os.path.join(newer, "locked.txt"), "w", encoding="utf-8") as f:
+        f.write("x")
+    before = {tool: set() for tool in autosync._SESSION_TOOLS}
+    before["Extractor"] = {older}
+
+    def half_rmtree(path, *args, **kwargs):
+        os.remove(os.path.join(path, "replacements.json"))
+        raise PermissionError(13, "fichier verrouillé", os.path.join(path, "locked.txt"))
+
+    monkeypatch.setattr(autosync.shutil, "rmtree", half_rmtree)
+
+    _removed, failed = autosync._remove_new_sessions(plugin_dir, before)
+
+    assert failed[0][2] == newer + "_incomplete"
+    assert find_latest_tool_output(plugin_dir, "Extractor") == older
+    assert os.path.isfile(os.path.join(newer + "_incomplete", "locked.txt"))
+
+
+def test_autosync_refusal_asks_manual_removal_when_rename_fails(plugin_dir, isolated_config,
+                                                                monkeypatch, capsys):
+    import shutil
+
+    from tools.translator import autosync
+
+    real_rmtree = shutil.rmtree
+    locked = []
+
+    def flaky_rmtree(path, *args, **kwargs):
+        if not locked:
+            locked.append(path)
+            raise PermissionError(13, "fichier verrouillé", path)
+        real_rmtree(path, *args, **kwargs)
+
+    def failing_rename(src, dst):
+        raise PermissionError(13, "renommage refusé", src)
+
+    monkeypatch.setattr(autosync.shutil, "rmtree", flaky_rmtree)
+    monkeypatch.setattr(autosync, "_rename_path", failing_rename)
+    monkeypatch.setattr("builtins.input", lambda *_args: "n")
+
+    run_autosync(plugin_dir)
+
+    out = capsys.readouterr().out
+    error = PermissionError(13, "fichier verrouillé", locked[0])
+    expected = c.warning(_("Impossible de supprimer la session temporaire {path} : {error} ; "
+                           "supprimez ce dossier à la main.").format(
+        path=display_relative(locked[0], plugin_dir), error=error))
+    assert expected in out
+    assert os.path.isdir(locked[0])
 
 
 def test_autosync_refusal_reports_session_it_could_not_remove(plugin_dir, isolated_config, monkeypatch,
@@ -352,8 +419,10 @@ def test_autosync_refusal_reports_session_it_could_not_remove(plugin_dir, isolat
     assert results["errors"] == [_("Annulé par l'utilisateur")]
     out = capsys.readouterr().out
     error = PermissionError(13, "fichier verrouillé", locked[0])
-    expected = c.warning(_("Impossible de supprimer la session temporaire {path} : {error}").format(
-        path=display_relative(locked[0], plugin_dir), error=error))
+    expected = c.warning(_("Impossible de supprimer la session temporaire {path} : {error} ; "
+                           "dossier renommé en {renamed}.").format(
+        path=display_relative(locked[0], plugin_dir), error=error,
+        renamed=display_relative(locked[0] + "_incomplete", plugin_dir)))
     assert expected in out
     assert _("Session temporaire supprimée") in out
 
