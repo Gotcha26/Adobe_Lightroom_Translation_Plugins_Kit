@@ -37,12 +37,14 @@ Usage CLI :
     python LocalizationToolkit.py autosync [--yes]
                                                 # AUTOSYNC (confirmation demandée sans --yes)
     python LocalizationToolkit.py config        # Afficher configuration (alias : 7, --config)
+    python LocalizationToolkit.py gui [--no-browser]
+                                                # Interface graphique web locale (alias : web, 8)
     python LocalizationToolkit.py --help        # Afficher l'aide CLI (alias : -h)
 
-    Alias numériques identiques au menu : 1 extract … 6 autosync, 7 config.
+    Alias numériques identiques au menu : 1 extract … 6 autosync, 7 config, 8 gui.
     Codes retour : 0 succès, 1 erreur, 2 option inconnue.
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -615,6 +617,42 @@ class ToolLauncher:
         script = os.path.join(self.base_dir, "assets", "flip_anim.py")
         return self._run_script(script)
 
+    def run_gui(self, open_browser: bool = True) -> bool:
+        """Lance l'interface graphique web locale et bloque jusqu'à Ctrl+C.
+
+        Le port vient de TOOLKIT_GUI_PORT (0 par défaut : port libre choisi par le système).
+
+        Args:
+            open_browser: Si True, ouvre le navigateur par défaut sur l'interface.
+        """
+        raw_port = os.environ.get("TOOLKIT_GUI_PORT", "0")
+        try:
+            port = int(raw_port)
+            if not 0 <= port <= 65535:
+                raise ValueError(raw_port)
+        except ValueError:
+            print(_("[ERREUR] TOOLKIT_GUI_PORT invalide: {port}").format(port=raw_port))
+            return False
+
+        from gui.server import GuiServer  # import paresseux (évite les cycles)
+
+        try:
+            server = GuiServer(self.base_dir, port, open_browser)
+            server.start()
+        except OSError as exc:
+            print(_("[ERREUR] Impossible de démarrer l'interface (port {port} occupé ?): {error}").format(
+                port=port, error=exc))
+            return False
+
+        print(_("Interface ouverte : {url}").format(url=server.url))
+        print(_("Ctrl+C pour arrêter"))
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            server.shutdown()
+            print("\n" + _("Interface fermée"))
+        return True
+
     def run_autosync(self, assume_yes: bool = False) -> bool:
         """Lance la commande AUTOSYNC du Translator.
 
@@ -721,6 +759,7 @@ class MainMenu:
         print(c.title(_("CONFIGURATION")))
         print(c.separator())
         print(c.menu_option("7", _("Configuration du plugin")))
+        print(c.menu_option("8", _("Interface graphique (navigateur)")))
 
         print()
         print(c.menu_option("0", _("Quitter")))
@@ -949,7 +988,7 @@ class MainMenu:
             self.print_header()
             self.print_menu()
 
-            choice = input(c.prompt(_("Votre choix:") + " (0-7): ")).strip()
+            choice = input(c.prompt(_("Votre choix:") + " (0-8): ")).strip()
 
             if choice == '0':
                 print("\n" + _("Au revoir!"))
@@ -1000,6 +1039,9 @@ class MainMenu:
                 input(f"\n{c.DIM}" + _("Appuyez sur ENTRÉE pour continuer...") + f"{c.RESET}")
             elif choice == '7':
                 self.configure_paths()
+            elif choice == '8':
+                self.launcher.run_gui()
+                input(f"\n{c.DIM}" + _("Appuyez sur ENTRÉE pour continuer...") + f"{c.RESET}")
             else:
                 print(c.error(_("Choix invalide")))
                 input(f"{c.DIM}" + _("Appuyez sur ENTRÉE pour continuer...") + f"{c.RESET}")
@@ -1011,7 +1053,7 @@ class MainMenu:
 
 # Options CLI acceptées après chaque commande du lanceur (prise en charge réelle) :
 # toute autre option est refusée (code 2) au lieu d'être ignorée en silence
-CLI_OPTIONS = ("--dry-run", "--yes")
+CLI_OPTIONS = ("--dry-run", "--yes", "--no-browser")
 COMMAND_OPTIONS = {
     'extract': ("--yes",),
     'apply': ("--dry-run", "--yes"),
@@ -1020,6 +1062,7 @@ COMMAND_OPTIONS = {
     'delete': (),
     'autosync': ("--yes",),
     'config': (),
+    'gui': ("--no-browser",),
 }
 COMMAND_ALIASES = {
     'extract': 'extract', 'extractor': 'extract', '1': 'extract',
@@ -1029,6 +1072,7 @@ COMMAND_ALIASES = {
     'delete': 'delete', 'clean': 'delete', '5': 'delete',
     'autosync': 'autosync', '6': 'autosync',
     '--config': 'config', 'config': 'config', '7': 'config',
+    'gui': 'gui', 'web': 'gui', '8': 'gui',
 }
 
 
@@ -1046,6 +1090,8 @@ def print_cli_usage():
     print("  python LocalizationToolKit.py autosync  (6) [--yes]  # "
           + _("Mettre à jour plugin + langues (AUTOSYNC)"))
     print("  python LocalizationToolKit.py config    (7)       # " + _("Afficher config"))
+    print("  python LocalizationToolKit.py gui       (8) [--no-browser]  # "
+          + _("Interface graphique (navigateur)"))
     print("  python LocalizationToolKit.py --help    (-h)      # " + _("Afficher cette aide"))
     print("\n" + _("Codes retour : 0 succès, 1 erreur, 2 option inconnue ou non prise en charge."))
 
@@ -1101,6 +1147,8 @@ def main():
         elif command == 'config':
             config.display()
             success = True
+        elif command == 'gui':
+            success = launcher.run_gui(open_browser="--no-browser" not in extra)
         else:
             print(_("Commande inconnue: {cmd}").format(cmd=cmd))
             print_cli_usage()

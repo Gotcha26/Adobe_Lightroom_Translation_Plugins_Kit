@@ -5716,6 +5716,33 @@ msgstr "Option not supported by the {cmd} command: {option}"
 msgid "Commande inconnue: {cmd}"
 msgstr "Unknown command: {cmd}"
 
+#: LocalizationToolKit.py:723
+msgid "Interface graphique (navigateur)"
+msgstr "Graphical interface (browser)"
+
+#: LocalizationToolKit.py:651
+#, python-brace-format
+msgid "[ERREUR] TOOLKIT_GUI_PORT invalide: {port}"
+msgstr "[ERROR] Invalid TOOLKIT_GUI_PORT: {port}"
+
+#: LocalizationToolKit.py:659
+#, python-brace-format
+msgid "[ERREUR] Impossible de démarrer l'interface (port {port} occupé ?): {error}"
+msgstr "[ERROR] Cannot start the interface (port {port} in use?): {error}"
+
+#: LocalizationToolKit.py:666
+#, python-brace-format
+msgid "Interface ouverte : {url}"
+msgstr "Interface opened: {url}"
+
+#: LocalizationToolKit.py:667
+msgid "Ctrl+C pour arrêter"
+msgstr "Press Ctrl+C to stop"
+
+#: LocalizationToolKit.py:672
+msgid "Interface fermée"
+msgstr "Interface closed"
+
 #, python-brace-format
 #~ msgid ""
 #~ "{var0}Recherche des backups legacy (.lua.bak à côté des fichiers)...{var1}"
