@@ -32,7 +32,7 @@ flowchart TB
 
     subgraph Output["📤 Outputs"]
         O1["Updated Lua code<br/>(LOC replacements)"]
-        O2["plugin.lrplugin/TranslatedStrings_*.txt<br/>(synchronized, no markers)"]
+        O2["plugin.lrplugin/TranslatedStrings_*.txt<br/>(synchronized, status markers kept)"]
         O3["Centralized backups<br/>__i18n_tmp__/2_Applicator/.../backups/"]
     end
 
@@ -78,7 +78,7 @@ flowchart TD
     F --> G["5. <b>INJECT</b><br/>Inject translations"]
     G --> H["6. <b>SYNC</b><br/>Final synchronization"]
 
-    H --> I["Clean up markers<br/>For clean production output"]
+    H --> I["Drop stale [NEW] markers<br/>Keys translated since"]
     I --> J["Copy TranslatedStrings_xx.txt files to plugin"]
     J --> K["✅ Workflow complete"]
 
@@ -100,7 +100,7 @@ flowchart TD
 | **3** | COMPARE | Compare old EN vs new EN | `UPDATE_<ref>.json` + `CHANGELOG.txt` |
 | **4** | EXTRACT | Generate translation files | `TRANSLATE_xx.txt` (changed keys only) |
 | **5** | INJECT | Inject translations into plugin | Updated `TranslatedStrings_*.txt` files |
-| **6** | SYNC | Synchronize with EN reference | Final files aligned, no markers |
+| **6** | SYNC | Synchronize with EN reference | Final files aligned, status markers kept |
 
 ### Translation Actions
 
@@ -113,7 +113,11 @@ For each language file (fr, de, es...):
 | **Modification** | EN value changed → translation preserved | `"changedKey" = "Existing translation"` |
 | **Deletion** | Obsolete keys → removed | Key disappeared from code |
 
-> **Important Note**: `[NEW]` and `[NEEDS_REVIEW]` markers are generated during the process but **automatically removed** from final files to keep only clean translations. These markers are reserved for a specific workflow.
+> **Important Note**: markers **stay** in the final files, because they carry the state of each line (the GUI editor relies on them):
+> - `[NEW]`: key to translate. It is set on a new key left in English (INJECT, SYNC) and **removed** at step 6 as soon as its value is translated: not empty, no `[XX] →` prefix, different from the English text.
+> - `[NEEDS_REVIEW]`: key to review (English text changed, or value proposed by an AI). It is **never removed automatically**: nothing proves a review took place.
+>
+> Lightroom ignores these `--` lines, like the file header and sections.
 
 ---
 
@@ -196,7 +200,7 @@ Workflow execution...
   8 translation(s) injected
 
 [Step 6/6 | SYNC] Final synchronization
-  → Align with EN reference (no markers)
+  → Aligning with EN reference (status markers kept)
   fr: 2 added, 1 modified, 5 deleted
   Details     : piwigoPublish.lrplugin/__i18n_tmp__/3_Translator/20260206_111533/compare/CHANGELOG.txt
 
@@ -243,7 +247,7 @@ For each language, the report shows:
 | **LOC application** | ✅ Automatic | ❌ Manual (Applicator) |
 | **Comparison** | ✅ Automatic | ❌ Manual (COMPARE) |
 | **Files processed** | All automatically | One by one |
-| **Final markers** | ❌ Removed | ✅ Present (if desired) |
+| **Final markers** | ✅ Kept (line state) | ✅ Present (if desired) |
 | **Backups** | ✅ Centralized | Variables |
 | **Use case** | Daily maintenance | Fine-grained control step by step |
 

@@ -232,7 +232,7 @@ Dans un dossier de session, un `.bak` déjà présent n'est **jamais écrasé** 
 INJECT **fusionne** les traductions, elle ne remplace pas tout le fichier :
 - Les clés existantes sont conservées
 - Seules les clés du fichier TRANSLATE sont mises à jour
-- Les nouvelles clés sont ajoutées
+- Les nouvelles clés sont ajoutées ; une clé nouvelle restée en anglais reçoit le marqueur `[NEW]` (à traduire)
 
 ---
 

@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Extractor: the default technical patterns now also skip dotted identifiers (`pwg.images.getInfo`), single-word camelCase identifiers (`vtkGeneratePoster`) and snake_case array parameters (`image_ids[]`), which were extracted as strings to translate. Sentences, labels with spaces and PascalCase words are not affected (#47)
 
+### Fixed
+- AUTOSYNC (and the GUI Update action) no longer erases the `[NEW]` / `[NEEDS_REVIEW]` markers that carry each line's state: untranslated keys stay To do and unreviewed AI values stay To review. Only a `[NEW]` above a translated value (not empty, no `[XX] →` prefix, different from the reference) is removed; `[NEEDS_REVIEW]` is never removed automatically. INJECT now marks a new key left at its reference value with `[NEW]` (#49)
+
 ---
 
 ## [1.2.0] - 2026-12-08
