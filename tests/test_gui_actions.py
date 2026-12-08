@@ -127,6 +127,16 @@ def test_addlang_refuses_installed_and_adds_new(plugin_dir, isolated_config):
     job = m.wait(m.start("addlang", actions.runner("addlang", plugin_dir, {"lang": "de"})).id, 30)
     assert job.status == "done" and os.path.isfile(os.path.join(plugin_dir, "TranslatedStrings_de.txt"))
 
+def test_addlang_marks_every_key_to_translate(plugin_dir, isolated_config):
+    from gui import translations
+    m = jobs.JobManager()
+    job = m.wait(m.start("addlang", actions.runner("addlang", plugin_dir, {"lang": "de"})).id, 30)
+    assert job.status == "done", job.error
+    table = translations.load_language(plugin_dir, "de")
+    assert table.total > 0
+    assert table.ok == 0
+    assert all(row.state == "todo" for row in table.rows)
+
 def test_compare_versions_writes_report(plugin_dir, isolated_config):
     en = os.path.join(plugin_dir, "TranslatedStrings_en.txt")
     m = jobs.JobManager()

@@ -45,7 +45,7 @@ from core.colors import c
 from core.i18n import _
 
 from .common import (
-    clear_screen, print_header, parse_translation_file,
+    MARKER_NEW, clear_screen, print_header, parse_translation_file,
     write_translation_file
 )
 from .config_loader import get_reference_lang, get_reference_filename, is_reference_lang
@@ -321,11 +321,15 @@ def create_language_from_reference(plugin_path: str, lang_code: str,
             'note': 'Generated with default EN values - Ready for translation'
         }
 
+        # Chaque clé part « à traduire » : sans marqueur, la copie des valeurs de référence
+        # passerait pour une traduction achevée (100 % dans l'éditeur web)
+        markers = {key: f"{MARKER_NEW} " + _("À traduire") for key in ref_translations}
+
         write_translation_file(
             dest_path,
             lang_code,
             ref_translations,
-            markers={},
+            markers=markers,
             metadata=metadata
         )
 
