@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Terminal menu entry 8 (Graphical interface) and the matching line in `--help`
 - English catalog extended to every GUI string (`N_()` marker added to the `xgettext` command and to the test extractor)
 
+### Changed
+- Extractor: the default technical patterns now also skip dotted identifiers (`pwg.images.getInfo`), single-word camelCase identifiers (`vtkGeneratePoster`) and snake_case array parameters (`image_ids[]`), which were extracted as strings to translate. Sentences, labels with spaces and PascalCase words are not affected (#47)
+
 ---
 
 ## [1.2.0] - 2026-12-08
