@@ -1,14 +1,14 @@
 """
 Nom du fichier : api.py
 
-Dépendances : core, core.i18n, core.paths, gui.actions, gui.explorer, gui.jobs, gui.translations
+Dépendances : core, core.i18n, core.paths, gui.actions, gui.explorer, gui.jobs, gui.sources, gui.translations
 
 Description :
 Routes JSON de l'interface web : état, chaînes d'interface, langue, explorateur de dossiers,
 plugin courant, configuration (valeurs validées), arrêt, ouverture d'un dossier de sortie dans
 l'explorateur du système, actions (analyse / lancement), jobs, sauvegardes, aperçu du retour à
-l'état d'origine, traductions, et aller-retour de traduction par une IA (export contextualisé
-puis import des valeurs, marquées à relire). Les opérations qui touchent le plugin ou la configuration (analyse,
+l'état d'origine, lecture confinée d'un fichier Lua du plugin, traductions, et aller-retour
+de traduction par une IA (export contextualisé puis import des valeurs, marquées à relire). Les opérations qui touchent le plugin ou la configuration (analyse,
 enregistrement, restauration, écriture de la configuration, arrêt) prennent le verrou des
 actions (`JobManager.exclusive`) : 409 si une action tourne. `Api.dispatch` s'appuie sur une table de routes exactes (méthode, chemin) puis
 sur une liste de routes paramétrées (méthode, expression régulière) ; les erreurs sont
@@ -34,7 +34,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import core
 from core.i18n import _, get_current_language, get_supported_languages, set_language
 from core.paths import backup_once, fresh_backup_dir, get_i18n_kit_path, set_i18n_dir, validate_plugin_path
-from gui import actions, explorer, translate_export
+from gui import actions, explorer, sources, translate_export
 from gui.actions import NotAllowed, is_prepared, list_backup_sources
 from gui.jobs import Busy, JobManager
 from gui.translations import (_CONTROL_RE, InvalidValue, StaleVersion, UnknownKey,
@@ -319,6 +319,7 @@ class Api:
             ("POST", "/api/open"): self._open,
             ("GET", "/api/backups"): self._backups,
             ("GET", "/api/revert"): self._revert_info,
+            ("GET", "/api/source"): self._source,
         }
         # Routes paramétrées, essayées dans l'ordre après la table exacte
         self._patterns: List[Tuple[str, "re.Pattern[str]", Callable[..., Response]]] = [
@@ -470,6 +471,20 @@ class Api:
         except OSError as exc:
             return _error(500, _("Ouverture impossible : {error}").format(error=exc))
         return 200, {"ok": True}
+
+    def _source(self, query, body) -> Response:
+        """Texte d'un fichier Lua du plugin ouvert, chemin relatif confiné au plugin."""
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        rel = (query.get("path") or [""])[0]
+        if not rel:
+            return _error(400, _("Requête invalide"))
+        try:
+            text = sources.read_plugin_source(plugin, rel)
+        except sources.SourceRefused as e:
+            return _error(e.status, e.message)
+        return 200, {"path": rel.replace("\\", "/"), "text": text}
 
     # -- actions et jobs ------------------------------------------------
 

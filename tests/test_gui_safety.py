@@ -95,6 +95,30 @@ def test_api_save_control_character_is_400_naming_the_key(server, plugin_dir):
     assert s == 400 and key in body["error"]
 
 
+# -- lecture confinée d'un fichier Lua du plugin -------------------------------
+
+def test_api_source_returns_the_file_text(server, plugin_dir):
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    with open(os.path.join(plugin_dir, "ui", "Dialog.lua"), encoding="utf-8", newline="") as f:
+        expected = f.read()
+    s, body, _h = _call(server, "GET", "/api/source?path=ui%2FDialog.lua")
+    assert s == 200 and body["path"] == "ui/Dialog.lua" and body["text"] == expected
+
+
+def test_api_source_refuses_a_path_leaving_the_plugin(server, plugin_dir):
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    with open(os.path.join(os.path.dirname(plugin_dir), "outside.lua"), "w") as f:
+        f.write("x = 1\n")
+    s, body, _h = _call(server, "GET", "/api/source?path=..%2Foutside.lua")
+    assert s == 400 and body["error"]
+
+
+def test_api_source_without_path_is_400(server, plugin_dir):
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    s, body, _h = _call(server, "GET", "/api/source")
+    assert s == 400 and body["error"]
+
+
 # -- F2 : un dossier de sauvegarde par enregistrement --------------------------
 
 def test_two_saves_in_the_same_second_get_their_own_backup(plugin_dir, isolated_config, monkeypatch):
