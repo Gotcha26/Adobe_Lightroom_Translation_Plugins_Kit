@@ -336,6 +336,45 @@ Modifiable via : `[Option 7] Configurer le plugin`
 
 > **Note** : Lorsque `auto_add_gitignore` est activé, le toolkit détecte automatiquement si le plugin est dans un dépôt Git et propose d'ajouter le dossier temporaire au `.gitignore` pour éviter de versionner les fichiers générés qui peuvent être nombreux et non essentiel à versionner.
 
+### Règles propres à un plugin (`.i18n_kit.json`)
+
+***Extractor*** écarte d'office les chaînes qui n'ont rien à faire dans un fichier de langue. Ce sont des **motifs techniques** : une chaîne qui y correspond n'est pas proposée à la traduction.
+
+| Famille | Exemples écartés |
+| --- | --- |
+| Identifiants en `snake_case`, y compris paramètre tableau | `image_ids`, `image_ids[]` |
+| Identifiants à points (méthodes d'API) | `pwg.images.getInfo` |
+| `camelCase` sans espace | `vtkGeneratePoster` |
+| Mots courts tout en minuscules | `boundary`, `length` |
+| URL, types MIME, chemins, UUID, nombres, versions | `https://…`, `application/json`, `/tmp`, `1.0.0` |
+| En-têtes HTTP, préfixe du SDK Lightroom | `Content-Type`, `LrHttp` |
+
+Une phrase, un libellé avec des espaces ou un mot qui commence par une majuscule (`Piwigo`, `Annuler`) restent traduisibles. Un fragment à l'allure étrange comme `MB):\n\n` aussi : il contient une unité à traduire (`MB` → `Mo`).
+
+Si votre plugin produit encore des chaînes parasites, inutile de toucher au kit. Déposez un fichier `.i18n_kit.json` **à la racine du plugin** : ***Extractor*** le lit et **ajoute** ses règles à celles par défaut.
+
+```json
+{
+  "ignore_exact": ["Piwigo Publisher"],
+  "technical_patterns": ["^[A-Z]{2,}_[A-Z_]+$"],
+  "ignore_loc_key_patterns": ["/UpdateChecker/Accept$"],
+  "ignore_loc_values": ["PiwigoPublish-Lightroom-Plugin"],
+  "strip_file_prefixes": ["PW", "Piwigo"]
+}
+```
+
+| Clé | Effet |
+| --- | --- |
+| `ignore_exact` | Chaînes à écarter telles quelles (nom du plugin, marque…) |
+| `technical_patterns` | Expressions régulières : toute chaîne qui y correspond est écartée (ici, les constantes `EN_MAJUSCULES`) |
+| `ignore_loc_key_patterns` | Expressions régulières sur les **clés** `LOC` déjà présentes dans le code : les entrées correspondantes ne sont pas reprises |
+| `ignore_loc_values` | Valeurs de `LOC` déjà présentes dans le code à ne pas reprendre |
+| `strip_file_prefixes` | Préfixes retirés du nom de fichier pour former la catégorie de la clé (`PWExport.lua` → `…/Export/…`) |
+
+Toutes les clés sont facultatives. Une expression régulière invalide est signalée puis ignorée, sans bloquer l'extraction. Un exemple complet se trouve dans [`doc/examples/.i18n_kit.json`](../examples/.i18n_kit.json).
+
+> **Note** : une règle trop large rend une chaîne légitime non traduisible, sans que personne ne le remarque. Mieux vaut un motif précis qu'un filet trop grand.
+
 ---
 
 ## 🛠️ Installation du toolkit
