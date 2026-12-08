@@ -2,7 +2,7 @@
 """
 Nom du fichier : main.py
 
-Dépendances : core.paths, core.colors, core.i18n, .menu
+Dépendances : core.paths, core.colors, core.i18n, tools.extractor.utils, .menu
 
 Description :
 Script d'application des localisations aux plugins Lightroom. Remplace les chaînes
@@ -35,7 +35,7 @@ Usage CLI :
     traduction n'est proposée que sans --yes et si l'entrée standard est un terminal.
     Codes retour : 0 succès, 1 erreur (dont fichiers introuvables), 2 arguments invalides.
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -59,7 +59,10 @@ from core.i18n import _
 import glob
 import subprocess
 
-from tools.extractor.utils import build_loc_call as _build_loc_call, pick_literal_position
+from tools.extractor.utils import (
+    blank_spans, block_comment_state, build_loc_call as _build_loc_call, comment_spans,
+    pick_literal_position
+)
 from tools.translator.common import HEADER_TITLE_PREFIX
 from .menu import show_interactive_menu
 
@@ -233,12 +236,24 @@ def build_loc_call(member: Dict) -> str:
     )
 
 
-def apply_replacements_to_line(line: str, members: List[Dict]) -> Tuple[str, List[Dict]]:
+def apply_replacements_to_line(line: str, members: List[Dict],
+                               code_line: Optional[str] = None) -> Tuple[str, List[Dict]]:
     """
     Applique les remplacements a une ligne.
 
+    Args:
+        line: Ligne source, dans laquelle les littéraux sont remplacés
+        members: Membres à remplacer (original_text, column éventuelle…)
+        code_line: La même ligne aux commentaires effacés (même longueur, voir
+            blank_spans). Le choix des littéraux et le test « déjà dans un LOC »
+            s'y font : un guillemet dans un commentaire ne décale plus les
+            littéraux, un littéral en commentaire n'est jamais remplacé.
+            None : la ligne elle-même.
+
     Retourne (nouvelle_ligne, membres_appliques)
     """
+    if code_line is None:
+        code_line = line
     result = line
     applied_members = []
 
@@ -258,7 +273,7 @@ def apply_replacements_to_line(line: str, members: List[Dict]) -> Tuple[str, Lis
         # de log sur la même ligne, par exemple), sinon le premier libre (#34)
         column = member.get('column')
         preferred = indent + column if column is not None else None
-        pos = pick_literal_position(result, original_text, used_positions, preferred)
+        pos = pick_literal_position(code_line, original_text, used_positions, preferred)
         if pos is not None:
             members_with_pos.append((pos, member, search_str))
 
@@ -267,8 +282,9 @@ def apply_replacements_to_line(line: str, members: List[Dict]) -> Tuple[str, Lis
 
     for pos, member, search_str in members_with_pos:
         # Verifier que cette chaine n'est pas deja dans un LOC
-        # Chercher "LOC" avant la position
-        before_context = result[max(0, pos-20):pos]
+        # Chercher "LOC" avant la position (dans le code : les remplacements
+        # se font de droite à gauche, la partie gauche de code_line est intacte)
+        before_context = code_line[max(0, pos-20):pos]
         if 'LOC ' in before_context or 'LOC("' in before_context or "LOC'" in before_context:
             continue  # Deja localisee
 
@@ -313,21 +329,29 @@ def process_file_with_replacements(file_path: str, file_replacements: Dict,
     modified = False
     new_lines = []
     total_applied = 0
+    # Niveau du commentaire bloc ouvert au début de la ligne courante (comme
+    # l'Extractor) : un commentaire peut s'étendre sur plusieurs lignes
+    open_comment = None
 
     for line_num, line in enumerate(lines, 1):
+        comment_at_start = open_comment
+        open_comment = block_comment_state(line, comment_at_start)
         if line_num in replacements_by_line:
             replacement = replacements_by_line[line_num]
             members = replacement.get('members', [])
 
+            # Code seul, aux mêmes colonnes : les commentaires sont des espaces
+            code_line = blank_spans(line, comment_spans(line, comment_at_start))
+
             # Appliquer les remplacements
-            new_line, applied_members = apply_replacements_to_line(line, members)
+            new_line, applied_members = apply_replacements_to_line(line, members, code_line)
 
             if new_line != line and applied_members:
                 report.add_change(file_path, line_num, line, new_line, applied_members)
                 new_lines.append(new_line)
                 modified = True
                 total_applied += len(applied_members)
-            elif 'LOC "$$$/' in line:
+            elif 'LOC "$$$/' in code_line:
                 # Ligne deja localisee : rien a faire, pas un echec
                 new_lines.append(line)
             else:
