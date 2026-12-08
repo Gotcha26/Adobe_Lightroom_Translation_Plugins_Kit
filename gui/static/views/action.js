@@ -15,8 +15,12 @@ import { t } from "../i18n.js";
 
 // Flux SSE en cours (fermé quand on quitte la vue ou à la fin du job)
 let stream = null;
+// Sondage de secours en cours
+let pollTimer = null;
 
 function closeStream() {
+  clearTimeout(pollTimer);
+  pollTimer = null;
   if (stream) {
     stream.close();
     stream = null;
@@ -177,7 +181,7 @@ export function renderAction(ctx, params) {
       },
     }, t("action.details"));
     const apply = h("button", {
-      type: "button", class: "btn primary", disabled: ctx.state.busy, onclick: () => start(analysis),
+      type: "button", class: "btn primary", disabled: ctx.state.busy, onclick: () => start(analysis, apply),
     }, t("action.apply"));
     body.replaceChildren(h("section", { class: "confirm", role: "dialog", "aria-labelledby": "confirm-title" },
       h("h2", { id: "confirm-title" }, analysis.title),
@@ -194,7 +198,14 @@ export function renderAction(ctx, params) {
 
   // -- exécution -----------------------------------------------------------
 
-  async function start(analysis) {
+  let starting = false;
+
+  async function start(analysis, applyButton) {
+    // Un second clic pendant le démarrage ne doit ni relancer ni remplacer la vue
+    if (starting) return;
+    starting = true;
+    applyButton.disabled = true;
+    applyButton.textContent = t("action.starting");
     let jobId;
     try {
       jobId = (await post(`/api/actions/${name}/run`, { params: actionParams })).job_id;
@@ -207,7 +218,8 @@ export function renderAction(ctx, params) {
     const log = h("pre", { class: "log" });
     const logBox = h("details", { class: "log-box" }, h("summary", {}, t("action.log")), log);
     const result = h("div", { class: "result" });
-    body.replaceChildren(h("h2", {}, analysis.title), stepList, logBox, result);
+    const noteBox = h("div", { class: "poll-note" });
+    body.replaceChildren(h("h2", {}, analysis.title), stepList, noteBox, logBox, result);
 
     const drawSteps = (steps) => stepList.replaceChildren(...steps.map((step) => h("li", { class: "step " + step.status },
       h("span", { class: "step-mark", "aria-hidden": "true" },
@@ -221,6 +233,7 @@ export function renderAction(ctx, params) {
       if (finished) return;
       finished = true;
       closeStream();
+      noteBox.replaceChildren();
       try {
         await ctx.loadState();
       } catch (e) {
@@ -237,6 +250,34 @@ export function renderAction(ctx, params) {
       showSummary(result, summary || {}, analysis);
     };
 
+    // Sondage de secours quand le flux SSE est perdu (arrêt dès la fin du job ou si la vue disparaît)
+    const poll = async () => {
+      if (finished || !body.isConnected) return;
+      try {
+        const snap = await get(`/api/jobs/${jobId}`);
+        drawSteps(snap.steps || []);
+        if (snap.status !== "running") {
+          finish(snap.status, snap.summary, snap.error);
+          return;
+        }
+      } catch (e) {
+        // Nouvel essai au prochain tour
+      }
+      pollTimer = setTimeout(poll, 1500);
+    };
+
+    // État courant d'abord : un job déjà terminé n'a pas besoin du flux
+    try {
+      const snap = await get(`/api/jobs/${jobId}`);
+      drawSteps(snap.steps || []);
+      if (snap.status !== "running") {
+        finish(snap.status, snap.summary, snap.error);
+        return;
+      }
+    } catch (e) {
+      // Le flux ci-dessous ou le sondage prendra le relais
+    }
+
     stream = new EventSource(`/api/jobs/${jobId}/events`);
     stream.onmessage = (event) => {
       let data;
@@ -249,17 +290,11 @@ export function renderAction(ctx, params) {
       else if (data.type === "log") log.append(document.createTextNode(data.line + "\n"));
       else if (data.type === "done") finish(data.status, data.summary, data.error);
     };
-    stream.onerror = async () => {
+    stream.onerror = () => {
       if (finished) return;
       closeStream();
-      try {
-        const snap = await get(`/api/jobs/${jobId}`);
-        drawSteps(snap.steps || []);
-        if (snap.status !== "running") finish(snap.status, snap.summary, snap.error);
-        else notify(t("error.network"), "error");
-      } catch (e) {
-        notify(e.message, "error");
-      }
+      noteBox.replaceChildren(h("p", { class: "note", role: "status" }, t("action.polling")));
+      poll();
     };
   }
 
@@ -278,8 +313,7 @@ export function renderAction(ctx, params) {
     }
     const buttons = h("div", { class: "actions" });
     const best = todo.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
-    const installed = ctx.state.plugin.languages;
-    const nextLang = best ? best[0] : (summary.lang || (todo.length && installed.length ? installed[0].code : null));
+    const nextLang = best ? best[0] : summary.lang;
     if (nextLang) {
       buttons.append(h("button", {
         type: "button", class: "btn primary",

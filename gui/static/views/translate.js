@@ -29,13 +29,14 @@ export function renderTranslate(ctx, params) {
     rows: [], version: "", edits: {}, errors: {}, selected: null,
     filter: "todo", query: "", message: null, loaded: false,
   };
+  let saving = false;
   const root = h("main", { class: "page translate" });
   const toolbar = h("div", { class: "tr-toolbar" });
   const messageBox = h("div", { class: "tr-message", role: "status" });
   const tableBox = h("div", { class: "tr-table-wrap" });
   const panel = h("aside", { class: "tr-panel", "aria-label": t("tr.panel.title"), hidden: true });
   const search = h("input", {
-    type: "search", class: "input", id: "tr-search", autocomplete: "off",
+    type: "search", class: "input", id: "tr-search", autocomplete: "off", placeholder: t("tr.search"),
     oninput: (event) => {
       st.query = event.target.value.trim().toLowerCase();
       drawTable();
@@ -107,11 +108,11 @@ export function renderTranslate(ctx, params) {
         h("span", { class: "muted" }, fmt(t("tr.progress"), { ok: done, total: c.all, percent }))),
       h("div", { class: "tr-save" },
         forceKeys.length ? h("button", {
-          type: "button", class: "btn", disabled: ctx.state.busy,
+          type: "button", class: "btn", disabled: ctx.state.busy || saving,
           onclick: () => save(forceKeys),
         }, t("tr.save.force")) : null,
         h("button", {
-          type: "button", class: "btn primary", disabled: ctx.state.busy || c.changed === 0,
+          type: "button", class: "btn primary", disabled: ctx.state.busy || saving || c.changed === 0,
           onclick: () => save([]),
         }, fmt(t("tr.save"), { n: c.changed }))));
   }
@@ -210,6 +211,7 @@ export function renderTranslate(ctx, params) {
 
   function drawPanel(focus) {
     const row = st.rows.find((r) => r.key === st.selected);
+    root.classList.toggle("panel-open", Boolean(row));
     if (!row) {
       panel.hidden = true;
       panel.replaceChildren();
@@ -273,32 +275,53 @@ export function renderTranslate(ctx, params) {
 
   // -- chargement, enregistrement, annulation -----------------------------
 
+  // Envoi en cours : Enregistrer, Enregistrer quand même et Annuler sont désactivés
+  function setSaving(value) {
+    saving = value;
+    drawToolbar();
+    for (const button of messageBox.querySelectorAll("button")) button.disabled = value;
+  }
+
+  // Relit le fichier ; les modifications locales sont conservées et réappliquées quand
+  // leur clé existe encore (retourne le nombre de modifications qui n'ont pu l'être).
   async function load() {
     const data = await get("/api/translations/" + encodeURIComponent(lang));
+    const previous = st.edits;
+    const selected = st.selected;
     st.rows = data.rows;
     st.version = data.version;
     st.edits = {};
     st.errors = {};
-    st.selected = null;
+    let lost = 0;
+    for (const [key, value] of Object.entries(previous)) {
+      const row = st.rows.find((r) => r.key === key);
+      if (!row) lost += 1;
+      else if (value !== row.value) st.edits[key] = value;
+    }
+    st.selected = st.rows.some((r) => r.key === selected) ? selected : null;
     st.loaded = true;
     setUnsaved();
     if (!st.rows.some(isTodo)) st.filter = "all";
     drawToolbar();
     drawTable();
     drawPanel();
+    return lost;
   }
 
   async function reload() {
     try {
       st.message = null;
       drawMessage();
-      await load();
+      const lost = await load();
+      if (lost) setMessage(fmt(t("tr.lost"), { n: lost }), "error");
     } catch (e) {
       setMessage(e.message, "error");
     }
   }
 
   async function save(force) {
+    if (saving) return;
+    setSaving(true);
     const changes = { ...st.edits };
     try {
       const result = await post("/api/translations/" + encodeURIComponent(lang),
@@ -309,7 +332,8 @@ export function renderTranslate(ctx, params) {
         if (row.key in changes && !(row.key in errors)) {
           row.value = changes[row.key];
           if (row.state === "todo") row.state = "ok";
-          delete st.edits[row.key];
+          // Une frappe faite pendant l'envoi reste une modification en attente
+          if (st.edits[row.key] === changes[row.key]) delete st.edits[row.key];
         }
       }
       st.errors = errors;
@@ -327,9 +351,6 @@ export function renderTranslate(ctx, params) {
         setMessage(`${fmt(t("tr.errors"), { n: failed })} · ${fmt(t("tr.saved"), { dir: backup })}`, "error",
           { label: t("tr.undo"), run: () => undo(backup) });
       }
-      drawToolbar();
-      drawTable();
-      drawPanel();
     } catch (e) {
       if (e.status === 409) {
         st.message = null;
@@ -340,16 +361,23 @@ export function renderTranslate(ctx, params) {
       } else {
         setMessage(e.message, "error");
       }
+    } finally {
+      setSaving(false);
+      drawTable();
     }
   }
 
   async function undo(backupDir) {
+    if (saving) return;
+    setSaving(true);
     try {
       await post(`/api/translations/${encodeURIComponent(lang)}/restore`, { backup_dir: backupDir });
-      await load();
-      setMessage(t("tr.undone"), "ok");
+      const lost = await load();
+      setMessage(lost ? fmt(t("tr.lost"), { n: lost }) : t("tr.undone"), lost ? "error" : "ok");
     } catch (e) {
       setMessage(e.message, "error");
+    } finally {
+      setSaving(false);
     }
   }
 
