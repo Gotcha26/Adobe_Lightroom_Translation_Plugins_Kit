@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ConfigManager` no longer overwrites an unreadable `config.local.json` (invalid JSON, non-object root, encoding or I/O error): the change is kept in memory, an error names the file, and the file on disk is left untouched (#35)
 - Toolbox (restore backup, delete temp dir) recognised Applicator sessions by substring: any folder whose name contained "applicator" was listed as a session. Sessions are now matched on the exact names created by `core.paths` (`2_Applicator`/`Applicator` then `YYYYMMDD_HHMMSS`), through a single `find_session_dirs` (#36)
 - Fallback backups (no session, no plugin path) went to `backups/` next to the target file, i.e. at the plugin root for `TranslatedStrings_xx.txt`; they now go under `<temp_dir>/backups`. Applicator no longer drops `.bak` files next to the source file either (#36)
-- Backups made without a session now go to `<plugin>/<temp_dir>/backups/`; a `<plugin>/backups/` folder left by earlier versions is no longer used and can be deleted (#36)
+- Backups made without a session now go to `<plugin>/<temp_dir>/backups/`; a `<plugin>/backups/` folder left by earlier versions is no longer written to, but the restore tool still offers it (#36)
 - Configuration menu: when `config.local.json` is unreadable (or cannot be written), the error was followed by a green success message ("Plugin configured…"). `ConfigManager.set()` now reports whether the value was saved, and the menu then says the value applies to the current session only (#35)
 - INJECT/SYNC "backups created" messages now give the number of `.bak` files actually created by that operation and the folder really used, relative to the plugin (#36)
 - Extractor: non-simple Lua escapes (`\ddd`, `\xXX`, `\u{...}`, `\z`) were kept as-is when unescaped, then their `\` was doubled when re-escaped, so `"Caf\195\169"` became `LOC "…=Caf\\195\\169"`. Decimal byte escapes forming valid UTF-8 are now decoded to real text (`Café`); any other sequence comes back verbatim, and a string that keeps such a sequence is left hard-coded instead of being extracted (#34)
@@ -35,12 +35,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - COMPARE no longer hard-codes "EN": the CHANGELOG title, value lines, menu texts and docstrings use the configured reference language code (#37)
 - INJECT: `parse_translate_file` detected the target line with a hard-coded `→` and `split`, so a reference value starting with `→` (`[EN]  → Next`) was read as a translation. The target line is now recognised from `[XX] →` at the start of the line, using `TRANSLATE_ARROW` (#39)
 - `ngettext` fallback for the source language (French) now uses the French rule (singular for 0 and 1, plural for n > 1) instead of `n == 1` (#39)
+- Extractor: log calls written as `logger:method(...)`, `logInfo{ ... }` or `logInfo "..."` are now ignored like `log:info(...)`; `catalog:`, `dialog(` and similar identifiers are not mistaken for logs
+- Extractor: a log call spanning several lines is ignored up to its closing parenthesis or brace, and the code after it is still analysed; inside a multi-line UI block, a log literal is never chosen as the line of a UI string, and members found in a multi-line block now carry their `column`
+- Extractor: the line shown in the report and in `replacements.json` (`original_line`) is the real source line, no longer the line with comments and log arguments blanked out
+- Applicator: Lua comments are ignored when locating the literal to replace. A quote or apostrophe inside a comment (including a multi-line block comment) no longer shifts literal detection, and a literal inside a comment is never replaced
+- Fallback backups (`<temp_dir>/backups`) are no longer overwritten by a later INJECT or SYNC: the first backup keeps the original content, as session backups do. The backup message lists every folder used when backups went to several folders
+- AUTOSYNC: cancelling now removes every temporary session it can and warns about any it cannot delete (e.g. a file locked on Windows), instead of stopping at the first failure
+- Tool sessions started within the same second no longer share a folder: the toolkit waits for the next second instead of reusing an existing timestamped folder
+- `ConfigManager.save()` no longer overwrites an unreadable `config.local.json`; the refusal now lives in `save()` itself, so every caller is protected, not just `set()`
 
 ### Added
+- The restore tool offers fallback (`<temp_dir>/backups`) and legacy (`backups/`) backup folders after the Applicator sessions, and restores them in place
 - Tests for SYNC from the menu, the `inject` CLI (`from_ref`), existing markers surviving INJECT, `parse_translate_file` guards (target equal to the reference, `[XX] →` without trailing space), malformed `.i18n_kit.json`, INJECT backup content, `isolated_config` covering `ConfigManager`, and the `is_technical_string("error\n")` behaviour (#39)
 
 ### Changed
 - `--default-plugin` and `--plugin-path` argparse definitions shared by the Extractor, Applicator and Translator moved to `core.cli` (same names, help and defaults) (#37)
+- Test suite: assertions that could never fail in the follow-up tests now check the exact output, and the config tests also check the message shown for an unreadable local file
 - Embedded help pages (`tools/*/__doc__`) now use the current module names and `python -m tools.<tool>.main` commands, present the update file as `UPDATE_<ref>.json`, document the Applicator `--yes` option, its two reports and the fallback backup folder, and no longer contain broken relative links; `[1.1.0]` gains an Upgrade note on the `Colon` key suffix (#38)
 
 ---
@@ -57,9 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > with `"Name"` (whichever came second got a numeric `2`). Re-extracting a plugin extracted with
 > an older version therefore changes these keys, and the translations recorded under the old
 > keys in `TranslatedStrings_xx.txt` become orphaned. To upgrade: re-extract with the Extractor,
-> then run COMPARE (old reference file vs new one) and
-> SYNC for each language: the old keys appear as removed and the `...Colon` keys as added, and
-> the added ones must be translated again (the old value can be copied over).
+> then run COMPARE (old reference file vs new one) and SYNC for each language: the old keys
+> appear as removed and the `...Colon` keys as added, and the added ones must be translated
+> again (the old value can be copied over).
 
 ### Fixed
 - **Critical**: AUTOSYNC was inoperative because file names were corrupted by the automatic i18n pass (#11)
@@ -121,15 +131,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python 3.10+
 - Zero external dependencies (standard library only)
 - Adobe Lightroom SDK compliance
-
----
-
-## [Unreleased]
-
-### Planned
-- Additional UI languages
-- GitHub Actions for CI/CD
-- Unit tests
 
 ---
 
