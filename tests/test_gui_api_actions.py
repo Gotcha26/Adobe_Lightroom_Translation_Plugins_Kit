@@ -62,6 +62,17 @@ def test_backups_needs_plugin_then_lists(server, plugin_dir):
     assert s == 200 and isinstance(body["sources"], list)
 
 
+def test_revert_info_needs_plugin_then_lists(server, plugin_dir):
+    assert _call(server, "GET", "/api/revert")[0] == 400
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    status, body, _h = _call(server, "GET", "/api/revert")
+    assert status == 200
+    assert body["files"] == 0
+    names = [lang["name"] for lang in body["langs"]]
+    assert "TranslatedStrings_fr.txt" in names
+    assert all(isinstance(lang["generated"], bool) for lang in body["langs"])
+
+
 def test_translations_get_save_conflict_restore(server, plugin_dir):
     _call(server, "POST", "/api/plugin", {"path": plugin_dir})
     s, table, _ = _call(server, "GET", "/api/translations/fr")

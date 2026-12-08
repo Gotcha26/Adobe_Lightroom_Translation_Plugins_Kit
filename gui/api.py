@@ -6,7 +6,8 @@ Dépendances : core, core.i18n, core.paths, gui.actions, gui.explorer, gui.jobs,
 Description :
 Routes JSON de l'interface web : état, chaînes d'interface, langue, explorateur de dossiers,
 plugin courant, configuration (valeurs validées), arrêt, ouverture d'un dossier de sortie dans
-l'explorateur du système, actions (analyse / lancement), jobs, sauvegardes et traductions. Les opérations qui touchent le plugin ou la configuration (analyse,
+l'explorateur du système, actions (analyse / lancement), jobs, sauvegardes, aperçu du retour à
+l'état d'origine et traductions. Les opérations qui touchent le plugin ou la configuration (analyse,
 enregistrement, restauration, écriture de la configuration, arrêt) prennent le verrou des
 actions (`JobManager.exclusive`) : 409 si une action tourne. `Api.dispatch` s'appuie sur une table de routes exactes (méthode, chemin) puis
 sur une liste de routes paramétrées (méthode, expression régulière) ; les erreurs sont
@@ -276,6 +277,7 @@ class Api:
             ("POST", "/api/quit"): self._quit,
             ("POST", "/api/open"): self._open,
             ("GET", "/api/backups"): self._backups,
+            ("GET", "/api/revert"): self._revert_info,
         }
         # Routes paramétrées, essayées dans l'ordre après la table exacte
         self._patterns: List[Tuple[str, "re.Pattern[str]", Callable[..., Response]]] = [
@@ -478,6 +480,14 @@ class Api:
         if plugin is None:
             return _error(400, _("Aucun plugin valide sélectionné"))
         return 200, {"sources": list_backup_sources(plugin)}
+
+    def _revert_info(self, query, body) -> Response:
+        """Ce qu'un retour à l'état d'origine toucherait : fichiers Lua et fichiers de langue."""
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        return 200, {"files": len(actions.original_pairs(plugin)),
+                     "langs": actions.language_files(plugin)}
 
     # -- traductions ----------------------------------------------------
 
