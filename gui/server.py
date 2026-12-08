@@ -1,0 +1,235 @@
+"""
+Nom du fichier : server.py
+
+Dépendances : gui.api, gui.jobs, core.i18n
+
+Description :
+Serveur HTTP local de l'interface web (127.0.0.1 uniquement). Protégé par un jeton aléatoire
+(cookie lrtk_key ou en-tête X-LRTK-Key), contrôle de l'en-tête Origin sur les POST, taille
+de corps limitée, fichiers statiques de gui/static servis sans cache. Les routes /api/*
+sont déléguées à gui.api.Api.
+
+Usage CLI :
+    Non pourvu
+
+Date : 2026-12-08
+GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
+Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
+
+"""
+
+import json
+import os
+import secrets
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Dict, Optional
+from urllib.parse import parse_qs, unquote, urlparse
+
+from core.i18n import _
+from gui.api import Api
+from gui.jobs import JobManager
+
+COOKIE_NAME = "lrtk_key"
+KEY_HEADER = "X-LRTK-Key"
+MAX_BODY = 1024 * 1024  # 1 MiB
+STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+
+CONTENT_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".svg": "image/svg+xml",
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    """Gestionnaire de requêtes ; l'état (jeton, API) est porté par `self.server`."""
+
+    protocol_version = "HTTP/1.0"
+
+    def log_message(self, format, *args):  # noqa: A002 - signature imposée
+        """Silencieux : les jobs capturent stdout/stderr pour tout le processus."""
+
+    # -- réponses -------------------------------------------------------
+
+    def _send(self, status: int, body: bytes, content_type: str,
+              extra: Optional[Dict[str, str]] = None) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for name, value in (extra or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _send_json(self, status: int, payload: Dict[str, Any]) -> None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self._send(status, data, "application/json; charset=utf-8")
+
+    def _send_html_error(self, status: int, message: str) -> None:
+        html = f'<!doctype html><meta charset="utf-8"><p>{message}</p>'
+        self._send(status, html.encode("utf-8"), "text/html; charset=utf-8")
+
+    # -- contrôles ------------------------------------------------------
+
+    def _cookie_key(self) -> str:
+        for part in self.headers.get("Cookie", "").split(";"):
+            name, _sep, value = part.strip().partition("=")
+            if name == COOKIE_NAME:
+                return value
+        return ""
+
+    def _token_ok(self) -> bool:
+        token = self.server.token
+        supplied = self.headers.get(KEY_HEADER) or self._cookie_key()
+        return bool(supplied) and secrets.compare_digest(supplied, token)
+
+    def _origin_ok(self) -> bool:
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return True
+        port = self.server.server_address[1]
+        return origin in (f"http://127.0.0.1:{port}", f"http://localhost:{port}")
+
+    # -- méthodes HTTP --------------------------------------------------
+
+    def do_GET(self) -> None:
+        self._handle("GET")
+
+    def do_POST(self) -> None:
+        self._handle("POST")
+
+    def _handle(self, method: str) -> None:
+        parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/"):
+            self._handle_api(method, parsed)
+        elif method == "GET":
+            self._handle_static(parsed)
+        else:
+            self._send_html_error(404, _("Introuvable"))
+
+    def _handle_api(self, method: str, parsed) -> None:
+        if not self._token_ok():
+            self._send_json(403, {"error": _("Clé invalide : relancez la GUI")})
+            return
+        body: Optional[Dict] = None
+        if method == "POST":
+            if not self._origin_ok():
+                self._send_json(403, {"error": _("Origine refusée")})
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                self._send_json(400, {"error": _("Requête invalide")})
+                return
+            if length > MAX_BODY:
+                self._drain(length)
+                self._send_json(413, {"error": _("Requête trop volumineuse")})
+                return
+            if length:
+                try:
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                except ValueError:
+                    self._send_json(400, {"error": _("JSON invalide")})
+                    return
+                if not isinstance(body, dict):
+                    self._send_json(400, {"error": _("JSON invalide")})
+                    return
+        try:
+            status, payload = self.server.api.dispatch(method, parsed.path, parse_qs(parsed.query), body)
+        except Exception as e:  # une route ne doit jamais faire tomber le serveur
+            status, payload = 500, {"error": str(e) or _("Erreur interne")}
+        self._send_json(status, payload)
+
+    def _drain(self, length: int) -> None:
+        """Consomme (sans le garder) un corps refusé, pour que le client reçoive bien la réponse."""
+        remaining = min(length, 16 * MAX_BODY)
+        try:
+            while remaining > 0:
+                chunk = self.rfile.read(min(65536, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except OSError:
+            pass
+
+    def _handle_static(self, parsed) -> None:
+        set_cookie: Dict[str, str] = {}
+        rel = unquote(parsed.path)
+        if rel in ("", "/"):
+            supplied = (parse_qs(parsed.query).get("key") or [""])[0]
+            if supplied and secrets.compare_digest(supplied, self.server.token):
+                set_cookie = {"Set-Cookie": f"{COOKIE_NAME}={self.server.token}; Path=/; SameSite=Strict; HttpOnly"}
+            elif not self._token_ok():
+                self._send_html_error(403, _("Clé invalide : relancez la GUI"))
+                return
+            rel = "/index.html"
+        if ".." in rel or "\\" in rel or "\x00" in rel:
+            self._send_html_error(404, _("Introuvable"))
+            return
+        full = os.path.realpath(os.path.join(STATIC_DIR, rel.lstrip("/")))
+        root = os.path.realpath(STATIC_DIR)
+        content_type = CONTENT_TYPES.get(os.path.splitext(full)[1].lower())
+        if (content_type is None or os.path.commonpath([root, full]) != root
+                or not os.path.isfile(full)):
+            self._send_html_error(404, _("Introuvable"))
+            return
+        with open(full, "rb") as f:
+            self._send(200, f.read(), content_type, set_cookie)
+
+
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    token: str
+    api: Api
+
+
+class GuiServer:
+    """Serveur local de la GUI : jeton, API et cycle de vie."""
+
+    def __init__(self, base_dir: str, port: int = 0, open_browser: bool = True) -> None:
+        from LocalizationToolKit import ConfigManager  # import paresseux (évite les cycles)
+
+        self.base_dir = base_dir
+        self.open_browser = open_browser
+        self.token = secrets.token_urlsafe(32)
+        self.config = ConfigManager(base_dir)
+        self.jobs = JobManager()
+        self.api = Api(self.config, self.jobs)
+        self.api.on_quit = self.shutdown
+        self._httpd = _Server(("127.0.0.1", port), Handler)
+        self._httpd.token = self.token
+        self._httpd.api = self.api
+        self.port: int = self._httpd.server_address[1]
+        self.url = f"http://127.0.0.1:{self.port}/?key={self.token}"
+        self._thread: Optional[threading.Thread] = None
+        self._closed = False
+        self._lock = threading.Lock()
+
+    def start(self) -> None:
+        """Démarre le serveur dans un thread, puis ouvre le navigateur si demandé."""
+        self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
+        self._thread.start()
+        if self.open_browser:
+            webbrowser.open(self.url)
+
+    def serve_forever(self) -> None:
+        """Bloque jusqu'à `shutdown()` (démarre le serveur au besoin)."""
+        if self._thread is None:
+            self.start()
+        self._thread.join()
+
+    def shutdown(self) -> None:
+        """Arrête le serveur et libère le port (idempotent)."""
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+        if self._thread is not None:
+            self._httpd.shutdown()
+        self._httpd.server_close()
