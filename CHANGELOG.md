@@ -18,8 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Double-click launchers `LocalizationToolKit-GUI.cmd` (Windows) and `LocalizationToolKit-GUI.command` (macOS)
 - Terminal menu entry 8 (Graphical interface) and the matching line in `--help`
 - English catalog extended to every GUI string (`N_()` marker added to the `xgettext` command and to the test extractor)
+- Translation editor: each key shows where it comes from in the Lua code (`file.lua:line`, with the kind of text as a tooltip and a `+N` list when the same text is used in several places), taken from the last extraction
+- Source viewer: clicking an origin opens the Lua file in a dialog, with syntax colouring and the key's line centred, flashed then highlighted; ◂ ▸ go through the other places of the same key, the line is searched again when the file has moved since the extraction, and a warning says so when the key is no longer there
 
 ### Changed
+- Translation editor: the side panel is gone. Each row is a full-width entry (key and origin on top, reference and translation below, stacked on narrow windows) and a translation is edited inside its own entry; the open entry stays open while typing, across a save, a reload after a conflict and an undo, and Escape closes it and returns the focus to its value
 - Extractor: the default technical patterns now also skip dotted identifiers (`pwg.images.getInfo`), single-word camelCase identifiers (`vtkGeneratePoster`) and snake_case array parameters (`image_ids[]`), which were extracted as strings to translate. Sentences, labels with spaces and PascalCase words are not affected (#47)
 
 ---
