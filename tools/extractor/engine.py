@@ -34,7 +34,7 @@ from .models import ExtractedString, ExtractionStats
 from .utils import (
     extract_spacing, extract_all_string_literals, is_line_concatenated,
     extract_suffix, is_technical_string, generate_loc_key, generate_replacement_code,
-    is_in_technical_context, unescape_lua_string, has_undecoded_escape,
+    is_in_technical_context, is_non_ui_position, unescape_lua_string, has_undecoded_escape,
     find_literal_positions, log_call_spans, blank_spans, non_code_spans
 )
 
@@ -406,7 +406,8 @@ class LocalizableStringExtractor:
             if len(original_text.strip()) < self.min_length:
                 continue
 
-            if self._is_ignored_text(unescape_lua_string(original_text), combined):
+            if (is_non_ui_position(combined, start_pos, end_pos)
+                    or self._is_ignored_text(unescape_lua_string(original_text), combined)):
                 self.stats.technical_ignored += 1
                 continue
 
@@ -483,8 +484,9 @@ class LocalizableStringExtractor:
             if len(original_text.strip()) < self.min_length:
                 continue
 
-            if self._is_ignored_text(unescape_lua_string(original_text),
-                                     line if is_tech_context else None):
+            if (is_non_ui_position(line, start_pos, end_pos)
+                    or self._is_ignored_text(unescape_lua_string(original_text),
+                                             line if is_tech_context else None)):
                 self.stats.technical_ignored += 1
                 continue
 
