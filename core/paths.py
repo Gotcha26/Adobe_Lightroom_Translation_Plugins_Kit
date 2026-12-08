@@ -21,6 +21,7 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 import os
 import re
 import shutil
+import time
 from datetime import datetime
 from typing import Optional, List
 
@@ -95,7 +96,8 @@ def get_tool_output_path(plugin_path: str, tool_name: str, create: bool = True) 
     Retourne le chemin de sortie pour un outil avec timestamp.
 
     Crée un nouveau dossier horodaté à chaque exécution pour
-    conserver l'historique des opérations.
+    conserver l'historique des opérations. Un dossier existant n'est jamais
+    réutilisé : s'il existe déjà, on attend la seconde suivante.
 
     Le nom du dossier outil inclut automatiquement le préfixe numérique
     défini dans TOOL_FOLDER_NAMES (ex: 1_Extractor, 2_Applicator, 3_Translator).
@@ -112,21 +114,24 @@ def get_tool_output_path(plugin_path: str, tool_name: str, create: bool = True) 
         >>> get_tool_output_path("/path/to/plugin.lrplugin", "Extractor")
         '/path/to/plugin.lrplugin/__i18n_tmp__/1_Extractor/20260129_143022'
     """
-    timestamp = datetime.now().strftime(TIMESTAMP_FORMAT)
-
     # Mapping TOOL_FOLDER_NAMES, sinon le nom de l'outil tel quel
     prefixed_tool_name = TOOL_FOLDER_NAMES.get(tool_name, tool_name)
+    tool_dir = os.path.join(get_i18n_kit_path(plugin_path), prefixed_tool_name)
 
-    path = os.path.join(
-        get_i18n_kit_path(plugin_path),
-        prefixed_tool_name,
-        timestamp
-    )
+    while True:
+        now = datetime.now()
+        path = os.path.join(tool_dir, now.strftime(TIMESTAMP_FORMAT))
 
-    if create:
-        os.makedirs(path, exist_ok=True)
+        if not create:
+            return path
 
-    return path
+        # Création atomique : un dossier déjà présent (session lancée dans la même
+        # seconde) n'est jamais réutilisé, on attend la seconde suivante.
+        try:
+            os.makedirs(path)
+            return path
+        except FileExistsError:
+            time.sleep(1 - now.microsecond / 1_000_000)
 
 
 def find_session_dirs(i18n_kit: str, tool_name: str) -> List[str]:
