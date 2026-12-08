@@ -73,6 +73,13 @@ def test_translate_view_can_validate_a_row():
     assert "buildChanges(" in source and "keepValidated(" in source
 
 
+def test_translate_view_bulk_validates_visible_review_rows():
+    source = _read(os.path.join(STATIC, "views", "translate.js"))
+    assert "bulkTargets(visibleRows()" in source
+    assert 't("tr.bulk")' in source and 't("tr.bulk.confirm")' in source
+    assert "window.confirm(" in source
+
+
 def test_no_conditional_null_is_passed_to_replace_children():
     """replaceChildren est la méthode DOM : un null y devient le texte « null »,
     contrairement à l'aide h() qui l'ignore."""

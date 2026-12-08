@@ -6904,3 +6904,13 @@ msgstr "Remove validation"
 #: gui/api.py
 msgid "Valeur vide ou non traduite : rien à valider."
 msgstr "Empty or untranslated value: nothing to validate."
+
+#: gui/api.py
+#, python-brace-format
+msgid "Valider les {n} lignes à relire affichées"
+msgstr "Validate the {n} displayed rows to review"
+
+#: gui/api.py
+#, python-brace-format
+msgid "{n} lignes vont être validées sans être relues une par une. Une ligne « à relire » peut aussi être une ancienne traduction dont le texte anglais a changé. Elles seront comptées traduites à l'enregistrement. Continuer ?"
+msgstr "{n} rows will be validated without being reviewed one by one. A row \"to review\" may also be an old translation whose English text has changed. They will count as translated once saved. Continue?"

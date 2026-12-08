@@ -251,6 +251,10 @@ UI_STRINGS = {
     "tr.validate": N_("Valider"),
     "tr.unvalidate": N_("Retirer la validation"),
     "tr.validate.refused": N_("Valeur vide ou non traduite : rien à valider."),
+    "tr.bulk": N_("Valider les {n} lignes à relire affichées"),
+    "tr.bulk.confirm": N_("{n} lignes vont être validées sans être relues une par une. Une ligne « à relire » "
+                           "peut aussi être une ancienne traduction dont le texte anglais a changé. "
+                           "Elles seront comptées traduites à l'enregistrement. Continuer ?"),
     "tr.close": N_("Fermer le volet"),
     "tr.empty": N_("Aucune ligne"),
     "tr.open": N_("Modifier"),

@@ -6518,3 +6518,13 @@ msgstr ""
 #: gui/api.py
 msgid "Valeur vide ou non traduite : rien à valider."
 msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "Valider les {n} lignes à relire affichées"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "{n} lignes vont être validées sans être relues une par une. Une ligne « à relire » peut aussi être une ancienne traduction dont le texte anglais a changé. Elles seront comptées traduites à l'enregistrement. Continuer ?"
+msgstr ""

@@ -15,7 +15,7 @@ import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 import {
-  buildChanges, defaultFilter, isValidatable, keepValidated, needsAction, statusOf,
+  buildChanges, bulkTargets, defaultFilter, isValidatable, keepValidated, needsAction, statusOf,
 } from "./rows.js";
 
 // Nombre de modifications non enregistrées de la vue affichée (garde-fou beforeunload)
@@ -43,6 +43,7 @@ export function renderTranslate(ctx, params) {
   const toolbar = h("div", { class: "tr-toolbar" });
   const messageBox = h("div", { class: "tr-message", role: "status" });
   const tableBox = h("div", { class: "tr-table-wrap" });
+  const bulkBox = h("span", { class: "tr-bulk" });
   const panel = h("aside", { class: "tr-panel", "aria-label": t("tr.panel.title"), hidden: true });
   // Panneaux de l'aller-retour avec une IA, dépliés par les boutons de la barre d'outils
   const aiBox = h("div", { class: "tr-ai", hidden: true });
@@ -115,6 +116,7 @@ export function renderTranslate(ctx, params) {
       },
     }, `${label} (${n})`);
     const forceKeys = Object.keys(st.errors);
+    drawBulk();
     toolbar.replaceChildren(
       h("div", { class: "tr-filters" },
         filter("todo", t("tr.filter.todo"), c.todo),
@@ -128,6 +130,7 @@ export function renderTranslate(ctx, params) {
         h("span", { class: "muted" }, fmt(t("tr.progress"), { ok: done, total: c.all, percent })
           + (c.review ? ` · ${fmt(t("tr.progress.review"), { n: c.review })}` : ""))),
       h("div", { class: "tr-save" },
+        bulkBox,
         forceKeys.length ? h("button", {
           type: "button", class: "btn", disabled: ctx.state.busy || saving,
           onclick: () => save(forceKeys),
@@ -145,6 +148,16 @@ export function renderTranslate(ctx, params) {
           type: "button", class: "btn", disabled: ctx.state.busy || saving,
           onclick: () => toggleAi("import"),
         }, t("tr.import"))));
+  }
+
+  // Bouton de validation en masse : il compte les lignes affichées, donc suit la table
+  // (recherche comprise) sans redessiner la barre, qui ferait perdre le focus à la recherche
+  function drawBulk() {
+    const keys = bulkTargets(visibleRows(), st.edits, st.validated);
+    bulkBox.replaceChildren(...(keys.length ? [h("button", {
+      type: "button", class: "btn", disabled: ctx.state.busy || saving,
+      onclick: () => validateMany(keys),
+    }, fmt(t("tr.bulk"), { n: keys.length }))] : []));
   }
 
   function drawMessage() {
@@ -168,6 +181,7 @@ export function renderTranslate(ctx, params) {
 
   function drawTable() {
     refreshAi();
+    drawBulk();
     const rows = visibleRows();
     if (!rows.length) {
       tableBox.replaceChildren(h("p", { class: "placeholder" }, t("tr.empty")));
@@ -258,6 +272,17 @@ export function renderTranslate(ctx, params) {
       drawPanel(true);
       drawTable();
     }
+  }
+
+  // Validation en masse des lignes « à relire » affichées : la confirmation dit franchement
+  // qu'elles ne seront pas relues, la relecture humaine étant la garantie de l'import IA
+  function validateMany(keys) {
+    if (!window.confirm(fmt(t("tr.bulk.confirm"), { n: keys.length }))) return;
+    for (const key of keys) st.validated.add(key);
+    setUnsaved();
+    drawToolbar();
+    drawTable();
+    drawPanel();
   }
 
   function unvalidateRow(row) {
