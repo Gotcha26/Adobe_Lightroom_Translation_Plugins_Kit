@@ -322,13 +322,27 @@ def _runner_restore(plugin_path: str, params: Optional[Dict]) -> Callable[[JobCo
     return run
 
 
+def _temp_dir_refusal(plugin_path: str, temp_dir: str) -> Optional[str]:
+    """Motif de refus de la suppression du dossier temporaire, ou None si elle est permise."""
+    if not plugin_path:
+        return _("Chemin du plugin manquant")
+    if not os.path.isdir(temp_dir):
+        return _("Aucun dossier temporaire à supprimer")
+    real_plugin = os.path.normcase(os.path.realpath(plugin_path))
+    real_temp = os.path.normcase(os.path.realpath(temp_dir))
+    if os.path.islink(temp_dir) or os.path.dirname(real_temp) != real_plugin:
+        return _("Le dossier temporaire est un lien ou sort du plugin : suppression refusée")
+    return None
+
+
 def _analyze_delete_temp(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
     from tools.toolbox.delete_temp_dir import find_backup_dirs, format_size, get_dir_size, list_subdirs
 
     title = _("Supprimer le dossier temporaire")
     temp_dir = get_i18n_kit_path(plugin_path)
-    if not os.path.isdir(temp_dir):
-        return _refused(title, _("Aucun dossier temporaire à supprimer"))
+    reason = _temp_dir_refusal(plugin_path, temp_dir)
+    if reason:
+        return _refused(title, reason)
     size, count = get_dir_size(temp_dir)
     lines = [
         _("Le dossier {dir} ({size}, {n} fichiers) sera supprimé").format(
@@ -342,13 +356,17 @@ def _analyze_delete_temp(plugin_path: str, params: Optional[Dict]) -> Dict[str, 
 
 def _runner_delete_temp(plugin_path: str, params: Optional[Dict]) -> Callable[[JobContext], Dict]:
     temp_dir = get_i18n_kit_path(plugin_path)
-    if not os.path.isdir(temp_dir):
-        raise NotAllowed(_("Aucun dossier temporaire à supprimer"))
+    reason = _temp_dir_refusal(plugin_path, temp_dir)
+    if reason:
+        raise NotAllowed(reason)
 
     def run(ctx: JobContext) -> Dict:
         from tools.toolbox.delete_temp_dir import get_dir_size
 
         ctx.step(_("Suppression"))
+        reason_now = _temp_dir_refusal(plugin_path, temp_dir)
+        if reason_now:
+            raise NotAllowed(reason_now)
         size, count = get_dir_size(temp_dir)
         shutil.rmtree(temp_dir)
         summary = {"deleted": temp_dir, "files": count, "bytes": size}
@@ -439,7 +457,10 @@ def _check_new_lang(plugin_path: str, params: Optional[Dict]) -> Tuple[Optional[
     ok, code, error = validate_language_code(str((params or {}).get("lang") or ""))
     if not ok:
         return None, error or _("Code langue invalide")
-    if code in installed_languages(plugin_path) or code == get_reference_lang():
+    wanted = "translatedstrings_{lang}.txt".format(lang=code).lower()
+    # Scan insensible à la casse : sous Windows TranslatedStrings_DE.txt est le même fichier que _de
+    exists = os.path.isdir(plugin_path) and any(n.lower() == wanted for n in os.listdir(plugin_path))
+    if exists or code in installed_languages(plugin_path) or code == get_reference_lang():
         return None, _("La langue {lang} est déjà installée").format(lang=code)
     return code, None
 
@@ -464,6 +485,9 @@ def _runner_addlang(plugin_path: str, params: Optional[Dict]) -> Callable[[JobCo
         from tools.translator.addlang import run_addlang_cli
 
         ctx.step(_("Création du fichier de langue"))
+        recheck, reason_now = _check_new_lang(plugin_path, params)
+        if not recheck:
+            raise NotAllowed(reason_now or "")
         # force=False : la langue est absente (vérifié ci-dessus), aucune question ne peut être posée
         if not run_addlang_cli(plugin_path, code, force=False):
             raise RuntimeError(_("Le fichier de langue {lang} n'a pas pu être créé").format(lang=code))

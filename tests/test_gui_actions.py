@@ -90,6 +90,33 @@ def test_compare_versions_writes_report(plugin_dir, isolated_config):
     job = m.wait(m.start("compare_versions", actions.runner("compare_versions", plugin_dir, {"old": en, "new": en})).id, 30)
     assert job.status == "done" and os.path.isdir(job.summary["report_dir"])
 
+def test_addlang_refuses_case_variant_file(plugin_dir, isolated_config):
+    import pytest
+    with open(os.path.join(plugin_dir, "TranslatedStrings_DE.txt"), "w", encoding="utf-8") as f:
+        f.write("")
+    assert actions.analyze("addlang", plugin_dir, {"lang": "de"})["allowed"] is False
+    with pytest.raises(actions.NotAllowed):
+        actions.runner("addlang", plugin_dir, {"lang": "de"})
+
+def test_delete_temp_refuses_empty_plugin_path(isolated_config):
+    import pytest
+    assert actions.analyze("delete_temp", "")["allowed"] is False
+    with pytest.raises(actions.NotAllowed):
+        actions.runner("delete_temp", "")
+
+def test_delete_temp_refuses_symlink(plugin_dir, isolated_config, tmp_path):
+    import pytest
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    try:
+        os.symlink(str(target), os.path.join(plugin_dir, "__i18n_tmp__"), target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink indisponible")
+    assert actions.analyze("delete_temp", plugin_dir)["allowed"] is False
+    with pytest.raises(actions.NotAllowed):
+        actions.runner("delete_temp", plugin_dir)
+    assert target.is_dir()
+
 def test_compare_langs_writes_report(plugin_dir, isolated_config):
     m = jobs.JobManager()
     params = {"lang1": "en", "lang2": "fr"}
