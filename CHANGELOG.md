@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extractor: in a multi-line block, the same literal on two lines was attached twice to the first line, so only one was replaced. Each occurrence now maps to its own line and column
 - Tool sessions started within the same second no longer share a folder: the toolkit waits for the next second instead of reusing an existing timestamped folder
 - `ConfigManager.save()` no longer overwrites an unreadable `config.local.json`; the refusal now lives in `save()` itself, so every caller is protected, not just `set()`
+- Applicator menu: the output folder was shown as `<plugin>/__i18n_tmp__/Applicator/<timestamp>/`, without the `2_` prefix of the folder actually created; it now uses the real name from `core.paths.TOOL_FOLDER_NAMES`
 
 ### Added
 - The restore tool offers fallback (`<temp_dir>/backups`) and legacy (`backups/`) backup folders after the Applicator sessions, and restores them in place. Old `.lua.bak` files next to the source files are offered as an extra source ("beside the files") after the others, instead of only when no other source exists; in CLI mode a single source is used directly, and with several the user picks one

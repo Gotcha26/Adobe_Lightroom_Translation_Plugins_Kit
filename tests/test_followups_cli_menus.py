@@ -155,6 +155,17 @@ def test_cancelling_extraction_dir_selection_keeps_current_silently(tmp_path, pl
     assert "Fichiers manquants" not in out
 
 
+def test_applicator_menu_shows_real_output_folder(plugin_dir, capsys):
+    """Le dossier de sortie affiché est celui réellement créé (préfixe 2_ compris)."""
+    from core.paths import TOOL_FOLDER_NAMES, get_i18n_dir
+    from tools.applicator.menu import ApplicatorMenu
+
+    ApplicatorMenu(plugin_dir).print_config()
+
+    expected = "<plugin>/{}/{}/<timestamp>/".format(get_i18n_dir(), TOOL_FOLDER_NAMES["Applicator"])
+    assert expected in capsys.readouterr().out
+
+
 def test_choose_tool_output_dir_distinguishes_cancel_from_reselect(tmp_path, monkeypatch):
     from core.menu_helpers import choose_tool_output_dir
 

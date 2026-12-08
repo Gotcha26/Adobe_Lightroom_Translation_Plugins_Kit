@@ -26,7 +26,9 @@ from typing import Tuple, Optional
 # Ajouter la racine du projet au path pour importer core
 # (remonter de 2 niveaux: tools/xxx/ -> tools/ -> racine)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from core.paths import find_latest_tool_output, validate_plugin_path, get_i18n_dir, display_relative
+from core.paths import (
+    TOOL_FOLDER_NAMES, find_latest_tool_output, validate_plugin_path, get_i18n_dir, display_relative,
+)
 from core.cli import clear_screen
 from core.colors import c
 from core.menu_helpers import choose_tool_output_dir
@@ -143,7 +145,8 @@ class ApplicatorMenu:
 
         # Sortie Applicator
         if self.plugin_path:
-            output_path = "<plugin>/{var0}/Applicator/<timestamp>/".format(var0=get_i18n_dir())
+            output_path = "<plugin>/{i18n}/{tool}/<timestamp>/".format(
+                i18n=get_i18n_dir(), tool=TOOL_FOLDER_NAMES["Applicator"])
             print(c.config_line("   " + _("Sortie"), f"{c.DIM}{output_path}{c.RESET}"))
 
         print()
