@@ -74,7 +74,7 @@ Prefer clicking to typing? The same operations are available in a page that open
   - **Translate**: opens the translation editor for an installed language (or adds one).
   - An **Advanced tools** area covers restore, clean-up, comparisons and configuration.
 - **Confirmation before writing**: every action first shows an analysis (what will change, where the backup goes) and only runs when you click **Apply**. A backup is made before any file is modified, and progress is shown as readable steps.
-- **Translation editor**: one entry per key, with the reference and the translation side by side; click the translation to edit it in place, or the key's origin (`file.lua:line`) to see the Lua code; filters (To do / Changed / All), a progress bar, a check of the elements to keep (`%s`, `\n`…), saving with automatic backup, and undo.
+- **Translation editor**: one entry per key, with the reference and the translation side by side; click the translation to edit it in place, or the key's origin (`file.lua:line`) to see the Lua code; filters (To do / To review / Changed / All), a progress bar, a check of the elements to keep (`%s`, `\n`…), saving with automatic backup, and undo.
 - **The terminal menu and the command line remain available** and do exactly the same work (menu entry 8 or `python LocalizationToolKit.py gui` starts the interface).
 - **Safe by design**: the page is served only on `127.0.0.1` (your computer, never the network) and protected by a per-session key.
 
