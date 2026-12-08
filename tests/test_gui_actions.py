@@ -61,6 +61,32 @@ def test_restore_after_prepare(plugin_dir, isolated_config):
     job = m.wait(m.start("restore", actions.runner("restore", p, {"backup_dir": sources[0]["path"]})).id, 30)
     assert job.status == "done" and open(os.path.join(p, "PWExport.lua"), encoding="utf-8").read() == before
 
+def _translator_save(p):
+    """Sauvegarde une valeur en français via l'éditeur ; retourne (résultat, contenu avant)."""
+    from gui import translations
+    path = os.path.join(p, "TranslatedStrings_fr.txt")
+    before = open(path, encoding="utf-8").read()
+    table = translations.load_language(p, "fr")
+    result = translations.save_language(p, "fr", {table.rows[0].key: "Bonjour"}, table.version)
+    return result, before
+
+def test_list_backup_sources_includes_translator_saves(plugin_dir, isolated_config):
+    result, _before = _translator_save(plugin_dir)
+    assert result.backup_dir
+    found = [s for s in actions.list_backup_sources(plugin_dir) if s["path"] == result.backup_dir]
+    assert len(found) == 1 and found[0]["files"] == 1
+
+def test_restore_translator_save_round_trip(plugin_dir, isolated_config):
+    result, before = _translator_save(plugin_dir)
+    path = os.path.join(plugin_dir, "TranslatedStrings_fr.txt")
+    assert open(path, encoding="utf-8").read() != before
+    params = {"backup_dir": result.backup_dir}
+    res = actions.analyze("restore", plugin_dir, params)
+    assert res["allowed"] and res["details"]["files"] == ["TranslatedStrings_fr.txt"]
+    m = jobs.JobManager()
+    job = m.wait(m.start("restore", actions.runner("restore", plugin_dir, params)).id, 30)
+    assert job.status == "done" and open(path, encoding="utf-8").read() == before
+
 def test_restore_refuses_unknown_backup_dir(plugin_dir, isolated_config):
     import pytest
     assert actions.analyze("restore", plugin_dir, {"backup_dir": plugin_dir + "/nope"})["allowed"] is False

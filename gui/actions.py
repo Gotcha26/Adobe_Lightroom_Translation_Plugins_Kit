@@ -253,13 +253,47 @@ def _session_label(label: str) -> str:
     return format_timestamp(label) if _SESSION_RE.match(label) else label
 
 
-def _find_source(plugin_path: str, backup_dir: Optional[str]) -> Optional[Tuple[str, str]]:
-    """Source de restauration (libellé, dossier) correspondant à `backup_dir`, ou None."""
+def _translator_backup_sources(plugin_path: str) -> List[Tuple[str, str]]:
+    """
+    Sauvegardes de l'éditeur de traductions : (libellé, dossier) de chaque
+    `<temp>/3_Translator/<session>/backups*` contenant au moins un .bak, la plus récente d'abord.
+    """
+    from core.paths import find_session_dirs
+
+    sources: List[Tuple[str, str]] = []
+    for session in find_session_dirs(get_i18n_kit_path(plugin_path), "Translator"):
+        stamp = os.path.basename(session)
+        try:
+            leaves = os.listdir(session)
+        except OSError:
+            continue
+        found = []
+        for leaf in leaves:
+            match = re.fullmatch(r"backups(?:_(\d+))?", leaf)
+            path = os.path.join(session, leaf)
+            if not match or not os.path.isdir(path):
+                continue
+            if not any(name.endswith(".bak") for name in os.listdir(path)):
+                continue
+            number = int(match.group(1)) if match.group(1) else 1
+            found.append((number, stamp if number == 1 else "{} ({})".format(stamp, number), path))
+        for _number, label, path in sorted(found, reverse=True):
+            sources.append((label, path))
+    return sources
+
+
+def _all_restore_sources(plugin_path: str) -> List[Tuple[str, str]]:
+    """Sources de restauration de la boîte à outils, puis sauvegardes de l'éditeur de traductions."""
     from tools.toolbox.restore_backup import find_restore_sources
 
+    return list(find_restore_sources(plugin_path)) + _translator_backup_sources(plugin_path)
+
+
+def _find_source(plugin_path: str, backup_dir: Optional[str]) -> Optional[Tuple[str, str]]:
+    """Source de restauration (libellé, dossier) correspondant à `backup_dir`, ou None."""
     if not backup_dir:
         return None
-    for label, path in find_restore_sources(plugin_path):
+    for label, path in _all_restore_sources(plugin_path):
         if _norm(path) == _norm(backup_dir):
             return label, path
     return None
@@ -273,10 +307,10 @@ def _restore_pairs(plugin_path: str, backup_dir: str) -> List[Tuple[str, str]]:
 
 def list_backup_sources(plugin_path: str) -> List[Dict[str, Any]]:
     """Sources de restauration du plugin, la plus récente d'abord, pour l'écran Restaurer."""
-    from tools.toolbox.restore_backup import count_source_files, find_restore_sources
+    from tools.toolbox.restore_backup import count_source_files
 
     sources = []
-    for label, path in find_restore_sources(plugin_path):
+    for label, path in _all_restore_sources(plugin_path):
         sources.append({"label": label, "path": path,
                         "files": count_source_files(path, plugin_path), "date": _session_label(label)})
     return sources
