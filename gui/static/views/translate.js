@@ -8,7 +8,7 @@
 // Précédente / Suivante à traiter parmi les lignes affichées, Fermer ou Échap. L'entrée
 // ouverte reste affichée même sortie du filtre d'état. Enregistrement versionné (conflit
 // 409, jetons manquants avec « Enregistrer quand même »), annulation via la sauvegarde et
-// garde-fou avant fermeture.
+// garde-fou avant fermeture. Les origines d'une clé ouvrent le lecteur de code (source.js).
 //
 // Date : 2026-12-08
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -21,6 +21,7 @@ import {
   buildChanges, bulkTargets, defaultFilter, isShown, isValidatable, keepValidated, pendingNeighbour,
   statusOf,
 } from "./rows.js";
+import { createSourceViewer } from "./source.js";
 
 // Nombre de modifications non enregistrées de la vue affichée (garde-fou beforeunload)
 let unsaved = 0;
@@ -43,6 +44,8 @@ export function renderTranslate(ctx, params) {
     filter: "todo", query: "", message: null, loaded: false,
   };
   let saving = false;
+  // Lecteur du code d'origine, avec son cache de fichiers pour la durée de la vue
+  const viewer = createSourceViewer();
   const root = h("main", { class: "page translate" });
   const toolbar = h("div", { class: "tr-toolbar" });
   const messageBox = h("div", { class: "tr-message", role: "status" });
@@ -184,17 +187,27 @@ export function renderTranslate(ctx, params) {
 
   const entryOf = (key) => tableBox.querySelector(`li.tr-entry[data-key="${CSS.escape(key)}"]`);
 
-  // Origines de la clé en texte simple (la tâche suivante les rend cliquables) : nom de base
-  // et ligne de la première, « +N » pour les autres, chemins et rôles en infobulle
+  // Origines de la clé, chacune ouvrant le lecteur de code : la première en lien (nom de base
+  // et ligne, chemin et rôle en infobulle), les autres dans un « +N » dépliable
   function drawOrigins(row) {
     const origins = row.origins || [];
     if (!origins.length) return h("span", { class: "tr-origins muted" }, t("tr.origin.unknown"));
+    const roleOf = (o) => o.role_label || o.role || "";
+    const link = (i, label, title) => h("button", {
+      type: "button", class: "link", title,
+      onclick: (event) => viewer.open(origins, i, row.key, event.currentTarget),
+    }, label);
     const first = origins[0];
-    const title = origins
-      .map((o) => `${o.path}:${o.line}` + (o.role_label ? ` — ${o.role_label}` : ""))
-      .join("\n");
-    const more = origins.length > 1 ? ` ${fmt(t("tr.origin.more"), { n: origins.length - 1 })}` : "";
-    return h("span", { class: "tr-origins muted", title }, `${first.path.split("/").pop()}:${first.line}${more}`);
+    const firstRole = roleOf(first);
+    const more = origins.length > 1 ? h("details", { class: "tr-origins-more" },
+      h("summary", {}, fmt(t("tr.origin.more"), { n: origins.length - 1 })),
+      h("ul", {}, ...origins.slice(1).map((o, k) => {
+        const label = `${o.path}:${o.line}` + (roleOf(o) ? ` — ${roleOf(o)}` : "");
+        return h("li", {}, link(k + 1, label, label));
+      }))) : null;
+    return h("span", { class: "tr-origins" },
+      link(0, `${first.path.split("/").pop()}:${first.line}`, first.path + (firstRole ? ` — ${firstRole}` : "")),
+      more);
   }
 
   function setBadge(badge, row) {

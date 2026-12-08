@@ -270,6 +270,13 @@ UI_STRINGS = {
     "tr.import.send": N_("Appliquer"),
     "tr.import.done": N_("{applied} appliquées, {unchanged} inchangées, {empty} vides, {rejected} refusées"),
     "tr.import.open": N_("Ouvrir le dossier"),
+    "src.line": N_("ligne {n}"),
+    "src.count": N_("{i} / {n}"),
+    "src.prev": N_("Emplacement précédent"),
+    "src.next": N_("Emplacement suivant"),
+    "src.close": N_("Fermer"),
+    "src.moved": N_("Indiquée ligne {from} par l'extraction, trouvée ligne {to}."),
+    "src.missing": N_("La clé n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."),
 }
 
 

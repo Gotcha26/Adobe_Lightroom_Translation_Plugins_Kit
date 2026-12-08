@@ -3,7 +3,8 @@ Nom du fichier : app.css
 
 Description :
 Styles de l'interface : thème sombre par défaut, thème clair via prefers-color-scheme,
-variables CSS, tuiles en grille (deux colonnes dès 900 px), focus visible.
+variables CSS, tuiles en grille (deux colonnes dès 900 px), focus visible, lecteur modal
+du code d'origine (coloration Lua, ligne visée surlignée, flash coupé en mouvement réduit).
 
 Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -23,6 +24,13 @@ Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
   --warning: #f59e0b;
   --danger: #ef4444;
   --review: #a78bfa;
+  --tok-comment: #8b949e;
+  --tok-string: #a5d6a7;
+  --tok-keyword: #c792ea;
+  --tok-number: #f78c6c;
+  --tok-loc-key: #ffcb6b;
+  --src-target: rgba(59, 130, 246, 0.22);
+  --src-flash: rgba(245, 158, 11, 0.55);
   --radius: 12px;
   color-scheme: dark;
 }
@@ -40,6 +48,13 @@ Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
     --warning: #b45309;
     --danger: #dc2626;
     --review: #7c3aed;
+    --tok-comment: #6a737d;
+    --tok-string: #1a7f37;
+    --tok-keyword: #8250df;
+    --tok-number: #b45309;
+    --tok-loc-key: #0550ae;
+    --src-target: rgba(37, 99, 235, 0.14);
+    --src-flash: rgba(245, 158, 11, 0.45);
     color-scheme: light;
   }
 }
@@ -218,3 +233,44 @@ code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 @media (min-width: 1100px) {
   .page.translate { max-width: 1500px; }
 }
+.tr-origins { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.tr-origins-more { margin: 0; }
+.tr-origins-more summary { display: inline; padding: 0; color: var(--muted); }
+.tr-origins-more ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+
+/* Lecteur du code d'origine */
+dialog.src-dialog {
+  width: 90vw; max-width: 90vw; max-height: 85vh; padding: 0; display: flex; flex-direction: column;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+dialog.src-dialog:not([open]) { display: none; }
+dialog.src-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.src-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.src-head h2 { overflow-wrap: anywhere; }
+.src-nav { display: inline-flex; align-items: baseline; gap: 6px; }
+.src-close { margin-left: auto; }
+.src-body { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: 12px 16px; }
+.src-body .note, .src-body .warning { margin: 0 0 8px; }
+pre.src {
+  margin: 0; overflow: auto; flex: 1; min-height: 0; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; line-height: 1.5;
+}
+.src-line { display: block; padding-right: 12px; white-space: pre; min-width: max-content; }
+.src-num {
+  display: inline-block; width: calc(var(--src-digits, 3) * 1ch + 12px); padding-right: 12px; margin-right: 12px;
+  text-align: right; color: var(--muted); border-right: 1px solid var(--border); user-select: none;
+}
+.src-line.target { background: var(--src-target); }
+.src-line.flash { animation: src-flash 1s ease-out; }
+@keyframes src-flash {
+  0%, 35% { background: var(--src-flash); }
+  100% { background: var(--src-target); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .src-line.flash { animation: none; }
+}
+.tok-comment { color: var(--tok-comment); font-style: italic; }
+.tok-string { color: var(--tok-string); }
+.tok-keyword { color: var(--tok-keyword); font-weight: 600; }
+.tok-number { color: var(--tok-number); }
+.tok-loc-key { color: var(--tok-loc-key); font-weight: 600; }

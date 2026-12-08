@@ -115,6 +115,20 @@ def test_translate_entry_survives_save_and_lets_text_be_selected():
     assert '"aria-label": `${t("tr.open")}' not in source
 
 
+def test_translate_view_opens_the_source_viewer():
+    """Les origines ouvrent le lecteur modal : chemin encodé (parse_qs changerait + en
+    espace), coloration Lua, ligne déplacée ou introuvable annoncée, flash désactivable."""
+    translate = _read(os.path.join(STATIC, "views", "translate.js"))
+    assert 'from "./source.js"' in translate and "createSourceViewer" in translate
+    source = _read(os.path.join(STATIC, "views", "source.js"))
+    for needle in ('from "../lua.js"', "showModal", "/api/source", 't("src.moved")',
+                   't("src.missing")', "encodeURIComponent"):
+        assert needle in source, needle
+    css = _read(os.path.join(STATIC, "app.css"))
+    for needle in ("prefers-reduced-motion", ".src-line.flash", ".tok-loc-key"):
+        assert needle in css, needle
+
+
 def test_no_conditional_null_is_passed_to_replace_children():
     """replaceChildren est la méthode DOM : un null y devient le texte « null »,
     contrairement à l'aide h() qui l'ignore."""

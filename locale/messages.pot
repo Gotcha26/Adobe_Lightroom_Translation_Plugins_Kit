@@ -6541,3 +6541,30 @@ msgstr ""
 #, python-brace-format
 msgid "+{n}"
 msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "ligne {n}"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "{i} / {n}"
+msgstr ""
+
+#: gui/api.py
+msgid "Emplacement précédent"
+msgstr ""
+
+#: gui/api.py
+msgid "Emplacement suivant"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "Indiquée ligne {from} par l'extraction, trouvée ligne {to}."
+msgstr ""
+
+#: gui/api.py
+msgid "La clé n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."
+msgstr ""

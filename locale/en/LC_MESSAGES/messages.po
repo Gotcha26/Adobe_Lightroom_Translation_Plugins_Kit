@@ -6925,3 +6925,30 @@ msgstr "unknown origin"
 #, python-brace-format
 msgid "+{n}"
 msgstr "+{n}"
+
+#: gui/api.py
+#, python-brace-format
+msgid "ligne {n}"
+msgstr "line {n}"
+
+#: gui/api.py
+#, python-brace-format
+msgid "{i} / {n}"
+msgstr "{i} / {n}"
+
+#: gui/api.py
+msgid "Emplacement précédent"
+msgstr "Previous location"
+
+#: gui/api.py
+msgid "Emplacement suivant"
+msgstr "Next location"
+
+#: gui/api.py
+#, python-brace-format
+msgid "Indiquée ligne {from} par l'extraction, trouvée ligne {to}."
+msgstr "Reported on line {from} by the extraction, found on line {to}."
+
+#: gui/api.py
+msgid "La clé n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."
+msgstr "The key no longer appears in this file as it stands today."
