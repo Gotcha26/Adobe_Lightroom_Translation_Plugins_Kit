@@ -100,6 +100,16 @@ def test_translate_view_edits_in_the_entry():
     assert source.count("isComposing") >= 2
 
 
+def test_translate_entry_survives_save_and_lets_text_be_selected():
+    """Un enregistrement qui ne concerne pas l'entrée ouverte garde son textarea ; une
+    sélection de texte n'ouvre pas l'entrée ; le bouton de valeur garde son texte visible
+    dans son nom accessible (pas d'aria-label qui le masque)."""
+    source = _read(os.path.join(STATIC, "views", "translate.js"))
+    assert "drawTable(!openWritten)" in source
+    assert "window.getSelection().isCollapsed" in source
+    assert '"aria-label": `${t("tr.open")}' not in source
+
+
 def test_no_conditional_null_is_passed_to_replace_children():
     """replaceChildren est la méthode DOM : un null y devient le texte « null »,
     contrairement à l'aide h() qui l'ignore."""

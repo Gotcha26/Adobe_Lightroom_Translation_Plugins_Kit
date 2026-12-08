@@ -198,7 +198,7 @@ code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 .tr-val { display: grid; gap: 6px; align-content: start; }
 .tr-val-show {
   font: inherit; color: var(--text); background: none; border: 0; padding: 0; margin: 0;
-  width: 100%; min-height: 1.45em; text-align: left; cursor: pointer;
+  position: relative; width: 100%; min-height: 1.45em; text-align: left; cursor: pointer;
 }
 .tr-val textarea { width: 100%; resize: vertical; }
 .tr-val .warning { margin: 0; }

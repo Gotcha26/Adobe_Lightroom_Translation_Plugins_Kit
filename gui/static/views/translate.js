@@ -211,19 +211,43 @@ export function renderTranslate(ctx, params) {
     tokenBox.hidden = row.tokens.length === 0;
   }
 
-  function drawTable() {
+  // Met à jour l'entrée ouverte sans la redessiner : badge, erreur, Précédente / Suivante
+  function refreshOpened() {
+    const { row } = opened;
+    setBadge(opened.badge, row);
+    opened.entry.classList.toggle("has-error", row.key in st.errors);
+    const visible = visibleRows();
+    opened.prev.disabled = !pendingNeighbour(visible, row.key, -1, st.edits, st.validated);
+    opened.next.disabled = !pendingNeighbour(visible, row.key, 1, st.edits, st.validated);
+  }
+
+  // keepOpen : l'entrée ouverte reste le même nœud (historique d'annulation, hauteur
+  // redimensionnée, défilement et composition IME du textarea conservés) ; seules les
+  // autres entrées sont redessinées autour d'elle
+  function drawTable(keepOpen = false) {
     refreshAi();
     drawBulk();
     // Seule la recherche peut exclure l'entrée ouverte : elle se referme alors
     const current = st.rows.find((r) => r.key === st.selected);
     if (!current || !isShown(current, st, st.edits, st.validated)) st.selected = null;
-    // Un redessin asynchrone (fin d'enregistrement) ne doit pas faire perdre la saisie en cours
+    const rows = visibleRows();
+    const kept = keepOpen && opened && opened.row === current && opened.entry.isConnected ? opened : null;
+    if (kept) {
+      const index = rows.indexOf(current);
+      for (const other of [...kept.entry.parentElement.children]) {
+        if (other !== kept.entry) other.remove();
+      }
+      kept.entry.before(...rows.slice(0, index).map(drawEntry));
+      kept.entry.after(...rows.slice(index + 1).map(drawEntry));
+      refreshOpened();
+      return;
+    }
+    // Redessin complet pendant la frappe (valeur ouverte enregistrée) : curseur restitué
     const active = document.activeElement;
     const typing = active && active.id === "tr-value" && tableBox.contains(active)
       ? { key: active.closest("li").dataset.key, start: active.selectionStart, end: active.selectionEnd }
       : null;
     opened = null;
-    const rows = visibleRows();
     if (!rows.length) {
       tableBox.replaceChildren(h("p", { class: "placeholder" }, t("tr.empty")));
       return;
@@ -244,9 +268,11 @@ export function renderTranslate(ctx, params) {
       class: "tr-entry" + (isOpen ? " open" : "") + (row.key in st.errors ? " has-error" : ""),
       "data-key": row.key,
       // Un clic dans l'entrée déjà ouverte ne fait rien : le redessin perdrait curseur et sélection
+      // Fin d'une sélection de texte à la souris (copier la référence) : ce n'est pas une ouverture
       onclick: (event) => {
         if (row.key === st.selected) return;
         if (event.target.closest("a, button, textarea, summary, details")) return;
+        if (!window.getSelection().isCollapsed) return;
         open(row.key);
       },
       onkeydown: isOpen ? (event) => {
@@ -263,10 +289,9 @@ export function renderTranslate(ctx, params) {
     if (isOpen) {
       drawEditor(row, entry, badge, val);
     } else {
-      val.append(h("button", {
-        type: "button", class: "tr-val-show", "aria-label": `${t("tr.open")} ${row.key}`,
-        onclick: () => open(row.key),
-      }, valueOf(row)));
+      // Nom accessible = préfixe masqué + texte visible (WCAG 2.5.3, le nom contient le libellé)
+      val.append(h("button", { type: "button", class: "tr-val-show", onclick: () => open(row.key) },
+        h("span", { class: "sr-only" }, `${t("tr.open")} ${row.key} : `), valueOf(row)));
     }
     return entry;
   }
@@ -291,10 +316,13 @@ export function renderTranslate(ctx, params) {
     const tokenBox = h("ul", { class: "tokens", "aria-label": t("tr.tokens") });
     drawTokens(row, tokenBox);
     const validated = st.validated.has(row.key);
-    // Les autres lignes ne changent pas d'état pendant la frappe : voisines calculées une fois
-    const visible = visibleRows();
-    const prev = pendingNeighbour(visible, row.key, -1, st.edits, st.validated);
-    const next = pendingNeighbour(visible, row.key, 1, st.edits, st.validated);
+    // Grisés par refreshOpened() quand aucune voisine affichée n'est à traiter
+    const prev = h("button", {
+      type: "button", class: "btn", onclick: () => moveFrom(row.key, -1, visibleRows()),
+    }, t("tr.prev"));
+    const next = h("button", {
+      type: "button", class: "btn", onclick: () => moveFrom(row.key, 1, visibleRows()),
+    }, t("tr.next"));
     val.append(
       textarea,
       refusal,
@@ -305,14 +333,10 @@ export function renderTranslate(ctx, params) {
           type: "button", class: "btn primary",
           onclick: () => (validated ? unvalidateRow(row) : validateRow(row, refusal)),
         }, validated ? t("tr.unvalidate") : t("tr.validate")),
-        h("button", {
-          type: "button", class: "btn", disabled: !prev, onclick: () => moveFrom(row.key, -1, visibleRows()),
-        }, t("tr.prev")),
-        h("button", {
-          type: "button", class: "btn", disabled: !next, onclick: () => moveFrom(row.key, 1, visibleRows()),
-        }, t("tr.next")),
+        prev, next,
         h("button", { type: "button", class: "btn", onclick: () => close(row.key) }, t("tr.close"))));
-    opened = { row, entry, badge, textarea, tokenBox };
+    opened = { row, entry, badge, textarea, tokenBox, prev, next };
+    refreshOpened();
   }
 
   function open(key) {
@@ -353,9 +377,8 @@ export function renderTranslate(ctx, params) {
     setUnsaved();
     drawToolbar();
     if (opened && opened.row === row) {
-      setBadge(opened.badge, row);
+      refreshOpened();
       drawTokens(row, opened.tokenBox);
-      opened.entry.classList.toggle("has-error", row.key in st.errors);
     }
   }
 
@@ -453,6 +476,8 @@ export function renderTranslate(ctx, params) {
     // Modifications, plus les lignes validées telles quelles ; valeurs telles qu'écrites
     // dans le fichier : les sauts de ligne deviennent \n
     const changes = buildChanges(st.rows, sent, new Map(st.validated), escapeNewlines);
+    // L'entrée ouverte n'est redessinée que si sa valeur vient d'être écrite
+    let openWritten = false;
     try {
       const result = await post("/api/translations/" + encodeURIComponent(lang),
         { version: st.version, changes, force });
@@ -465,12 +490,13 @@ export function renderTranslate(ctx, params) {
           // Une frappe faite pendant l'envoi reste une modification en attente
           if (st.edits[row.key] === sent[row.key]) delete st.edits[row.key];
           st.validated.delete(row.key);
+          if (row.key === st.selected) openWritten = true;
         }
       }
       st.errors = errors;
       setUnsaved();
-      // L'entrée ouverte affiche la valeur enregistrée (\n au lieu du saut de ligne saisi) :
-      // le drawTable() du finally la redessine
+      // L'entrée ouverte écrite affiche la valeur enregistrée (\n au lieu du saut de ligne
+      // saisi) et « Valider » au lieu de « Retirer la validation » : le finally la redessine
       const failed = Object.keys(errors).length;
       if (failed) {
         setMessage(fmt(t("tr.errors"), { n: failed }), "error");
@@ -496,7 +522,7 @@ export function renderTranslate(ctx, params) {
       }
     } finally {
       setSaving(false);
-      drawTable();
+      drawTable(!openWritten);
     }
   }
 

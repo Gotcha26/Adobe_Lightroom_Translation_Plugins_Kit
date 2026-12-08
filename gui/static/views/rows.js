@@ -4,9 +4,10 @@
 // Règles pures de l'éditeur de traduction, sans DOM : état affiché d'une ligne (modifiée,
 // validée, à relire, à faire, OK), valeur validable, cibles de la validation en masse,
 // contenu envoyé à l'enregistrement, validations conservées au rechargement, filtre par
-// défaut, ligne affichée par la vue et voisine à traiter. `edits` est un objet {clé: valeur saisie}, `validated` une Map {clé: valeur
-// approuvée sans modification} : la valeur est retenue pour qu'une validation ne puisse
-// jamais approuver un texte arrivé ensuite (réimport, rechargement).
+// défaut, ligne affichée par la vue et voisine à traiter. `edits` est un objet {clé: valeur
+// saisie}, `validated` une Map {clé: valeur approuvée sans modification} : la valeur est
+// retenue pour qu'une validation ne puisse jamais approuver un texte arrivé ensuite
+// (réimport, rechargement).
 //
 // Date : 2026-12-08
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
