@@ -297,8 +297,9 @@ class BackupReport:
     Sauvegardes réellement écrites par une opération (INJECT, SYNC, Applicator…).
 
     Passé en paramètre `backups=` aux fonctions qui sauvegardent : seuls les `.bak`
-    effectivement créés y sont enregistrés (un `.bak` déjà présent, conservé par
-    `backup_once` ou `backup_to_fallback`, n'est pas compté). `directories` liste les dossiers
+    effectivement écrits y sont enregistrés (un `.bak` de session déjà présent, conservé par
+    `backup_once`, n'est pas compté ; `backup_to_fallback` écrase et compte toujours le sien).
+    `directories` liste les dossiers
     de sauvegarde réellement utilisés, dans l'ordre d'apparition (une opération de repli peut
     en utiliser plusieurs : un par dossier de fichier cible).
     """
@@ -319,20 +320,35 @@ class BackupReport:
             self.files.append(backup_path)
 
 
-def backup_to_fallback(file_path: str, backups: Optional[BackupReport] = None) -> str:
+def backup_to_fallback(file_path: str, backups: Optional[BackupReport] = None,
+                       plugin_path: Optional[str] = None) -> str:
     """
-    Sauvegarde `file_path` vers son `.bak` de repli (voir `fallback_backup_dir`), sauf s'il existe déjà.
+    Sauvegarde `file_path` vers son `.bak` de repli (voir `fallback_backup_dir`), en l'écrasant.
 
-    Comme `backup_once`, le premier écrivain gagne : un `.bak` de repli existant garde le
-    contenu d'origine et n'est jamais écrasé. Le `.bak` n'est enregistré dans `backups`
-    que s'il vient d'être créé.
+    Contrairement à `backup_once` (dossier de session, propre à une exécution), le dossier
+    de repli persiste d'une exécution à l'autre : y garder le premier `.bak` ramènerait,
+    à la restauration, à un état ancien en écrasant le travail fait entre-temps. Le `.bak`
+    de repli est donc toujours l'état du fichier juste avant la dernière opération, et il
+    est enregistré dans `backups` à chaque fois.
+
+    Args:
+        plugin_path: Si fourni, le repli est `fallback_backup_dir(plugin_path)` et le `.bak`
+            y garde l'arborescence relative au plugin (voir `backup_path_for`). Sinon, repli
+            du dossier du fichier (voir `local_backup_path`).
+
+    Returns:
+        Chemin du `.bak` écrit
     """
-    backup_path = local_backup_path(file_path)
-    if not os.path.exists(backup_path):
-        os.makedirs(os.path.dirname(backup_path), exist_ok=True)
-        shutil.copy2(file_path, backup_path)
-        if backups is not None:
-            backups.record(backup_path, os.path.dirname(backup_path))
+    if plugin_path:
+        backup_dir = fallback_backup_dir(plugin_path)
+        backup_path = backup_path_for(file_path, plugin_path, backup_dir)
+    else:
+        backup_path = local_backup_path(file_path)
+        backup_dir = os.path.dirname(backup_path)
+    os.makedirs(os.path.dirname(backup_path), exist_ok=True)
+    shutil.copy2(file_path, backup_path)
+    if backups is not None:
+        backups.record(backup_path, backup_dir)
     return backup_path
 
 

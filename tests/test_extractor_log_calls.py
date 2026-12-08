@@ -209,3 +209,64 @@ def test_line_content_is_source_line(tmp_path):
         "Second text": '"Second text"); log:info("x") -- end',
         "Kept": 'local v = { title = LOC "$$$/Test/PWExport/Kept=Kept" } -- note',
     }
+
+
+# --- e) Chaînes longues multi-lignes et appel de log jamais refermé ------------
+# Le contenu d'une chaîne longue [[…]] / [=*[…]=*] répartie sur plusieurs lignes
+# n'est pas du code : ses parenthèses ne comptent pas, ses « title = » non plus.
+
+def test_long_string_paren_in_log_call_does_not_swallow_file(tmp_path):
+    plugin = _plugin_with(tmp_path, (
+        'logger:info([[Start (\n'
+        'details]])\n'
+        'f:static_text { title = "Export photos" }\n'
+        'f:static_text { title = "Cancel upload" }\n'
+    ))
+    entries = _extract(plugin).extracted
+    assert [(e.base_text, e.line_num) for e in entries] == [
+        ("Export photos", 3), ("Cancel upload", 4)]
+
+
+def test_long_string_text_with_log_call_is_not_code(tmp_path):
+    plugin = _plugin_with(tmp_path, (
+        'local help = [[\n'
+        'Open the log (menu\n'
+        ']]\n'
+        'f:static_text { title = "Export photos" }\n'
+    ))
+    assert _texts(plugin) == ["Export photos"]
+
+
+def test_ui_line_inside_multiline_long_string_not_extracted(tmp_path):
+    plugin = _plugin_with(tmp_path, (
+        'local help = [==[\n'
+        'title = "Inside text"\n'
+        ']] title = "Still inside"\n'
+        ']==] local t = { title = "Export photos" }\n'
+        'local u = t[1] .. a[b[1]] local v = { title = "Cancel upload" }\n'
+    ))
+    entries = _extract(plugin).extracted
+    assert [(e.base_text, e.line_num) for e in entries] == [
+        ("Export photos", 4), ("Cancel upload", 5)]
+    assert entries[0].column == entries[0].line_content.index('"Export photos"')
+
+
+def test_unclosed_log_call_at_end_of_file_warns(tmp_path, capsys):
+    plugin = _plugin_with(tmp_path, (
+        'f:static_text { title = "Export photos" }\n'
+        'log:info("x",\n'
+        'f:static_text { title = "Cancel upload" }\n'
+    ))
+    extractor = _extract(plugin)
+    assert [e.base_text for e in extractor.extracted] == ["Export photos"]
+    out = capsys.readouterr().out
+    assert "PWExport.lua" in out
+    assert "ligne 2" in out
+    assert len(extractor.warnings) == 1
+
+
+def test_closed_log_call_does_not_warn(tmp_path, capsys):
+    plugin = _plugin_with(tmp_path, 'log:info("x",\n  "y")\n')
+    extractor = _extract(plugin)
+    assert extractor.warnings == []
+    assert capsys.readouterr().out == ""

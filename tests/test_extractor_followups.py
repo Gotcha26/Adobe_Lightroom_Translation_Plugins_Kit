@@ -16,7 +16,7 @@ from tools.extractor.models import ExtractedString
 from tools.extractor.output import OutputGenerator
 from tools.extractor.utils import (
     VERBATIM_BACKSLASH, comment_spans, escape_lua_string, find_literal_positions,
-    log_call_spans, unescape_lua_string
+    log_call_spans, non_code_spans, unescape_lua_string
 )
 
 
@@ -187,6 +187,55 @@ def test_multiline_find_line_for_string_is_anchored():
     assert ctx.find_line_for_string('Export\\"') == 11
 
 
+def test_multiline_find_line_for_string_nth_occurrence():
+    ctx = MultiLineContext()
+    ctx.start("LrDialogs.message", 10, 'LrDialogs.message(')
+    ctx.add_line(11, '  "Cancel upload", "Cancel upload",')
+    ctx.add_line(12, '  "Cancel upload")')
+    assert ctx.find_line_for_string('Cancel upload') == 11
+    assert ctx.find_literal_occurrence('Cancel upload', 1) == (11, 19)
+    assert ctx.find_literal_occurrence('Cancel upload', 2) == (12, 2)
+    assert ctx.find_line_for_string('Cancel upload', 2) == 12
+    # Occurrence introuvable : première ligne du bloc, colonne inconnue
+    assert ctx.find_literal_occurrence('Cancel upload', 3) == (10, None)
+
+
+_SAME_LITERAL_TWICE = (
+    'LrDialogs.message(\n'
+    '    "Cancel upload",\n'
+    '    "Cancel upload",\n'
+    '    "info")\n'
+)
+
+
+def test_same_literal_on_two_lines_of_a_block(tmp_path):
+    plugin = _plugin_with(tmp_path, _SAME_LITERAL_TWICE)
+    entries = _extract(plugin).extracted
+    assert [(e.base_text, e.line_num, e.column) for e in entries] == [
+        ("Cancel upload", 2, 0), ("Cancel upload", 3, 0)]
+
+
+def test_same_literal_twice_on_one_line_of_a_block(tmp_path):
+    plugin = _plugin_with(tmp_path, (
+        'LrDialogs.message(\n'
+        '    "Cancel upload", "Cancel upload",\n'
+        '    "info")\n'
+    ))
+    entries = _extract(plugin).extracted
+    assert [(e.line_num, e.column) for e in entries] == [(2, 0), (2, 17)]
+
+
+def test_same_literal_on_two_lines_of_a_block_end_to_end(tmp_path, isolated_config):
+    lua = _run_pipeline(_plugin_with(tmp_path, _SAME_LITERAL_TWICE))
+    loc = 'LOC "$$$/Test/PWExport/CancelUpload=Cancel upload"'
+    assert lua == (
+        'LrDialogs.message(\n'
+        f'    {loc},\n'
+        f'    {loc},\n'
+        '    "info")\n'
+    )
+
+
 def test_anchored_search_end_to_end(tmp_path, isolated_config):
     plugin = _plugin_with(tmp_path, _TAIL_LINE + "\n")
     lua = _run_pipeline(plugin)
@@ -287,6 +336,32 @@ def test_comment_spans():
     assert comment_spans('title = --[[ old ]] "Export"', None) == [(8, 19)]
     line = 'a --[[ x ]] b --[==[ y ]] still'
     assert comment_spans(line, None) == [(2, 11), (14, len(line))]
+
+
+def test_non_code_spans_long_strings():
+    comment, string = ("comment", ""), ("string", "")
+    # Chaîne longue fermée sur la ligne : un littéral, pas une zone
+    assert non_code_spans('s = [[ a ( b ]] x', None) == ([], None)
+    # Ouverte et non fermée : zone jusqu'à la fin de ligne, état « chaîne »
+    assert non_code_spans('s = [[ a (\n', None) == ([(4, 10)], string)
+    assert non_code_spans('s = [==[ x ]] --[[', None) == ([(4, 18)], ("string", "=="))
+    # Ligne de fermeture : zone jusqu'au délimiteur de même niveau inclus
+    assert non_code_spans(' b ]] t = 1', string) == ([(0, 5)], None)
+    assert non_code_spans(' ]] b ]==] t', ("string", "==")) == ([(0, 10)], None)
+    assert non_code_spans('still inside', string) == ([(0, 12)], string)
+    # Commentaires inchangés
+    assert non_code_spans('x --[[ c', None) == ([(2, 8)], comment)
+    assert non_code_spans(']] y', comment) == ([(0, 2)], None)
+    assert non_code_spans('t = 1 -- [[ x', None) == ([(6, 13)], None)
+    # Chaîne longue dans un commentaire, commentaire dans une chaîne longue
+    assert non_code_spans('--[[ [[ ]] t = 1', None) == ([(0, 10)], None)
+    assert non_code_spans('s = [[ --', None) == ([(4, 9)], string)
+    assert non_code_spans('"[[" .. \'[=[\' t', None) == ([], None)
+    # Indexation : pas une chaîne longue
+    assert non_code_spans('a = t[i] .. a[b[1]] .. c[ [=[x]=] ]', None) == ([], None)
+    # Chaîne fermée puis commentaire bloc ouvert sur la même ligne
+    line = 's = [[ a ]] --[==[ b'
+    assert non_code_spans(line, None) == ([(12, len(line))], ("comment", "=="))
 
 
 def test_code_after_mid_line_block_comment_is_extracted(tmp_path):

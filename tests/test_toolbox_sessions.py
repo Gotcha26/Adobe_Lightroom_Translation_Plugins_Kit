@@ -158,7 +158,7 @@ def _read(path):
         return f.read()
 
 
-def test_backup_to_fallback_keeps_existing_bak(tmp_path):
+def test_backup_to_fallback_overwrites_existing_bak(tmp_path):
     plugin = str(tmp_path / "plug.lrplugin")
     target = os.path.join(plugin, "TranslatedStrings_fr.txt")
     _write(target, "initial")
@@ -171,11 +171,48 @@ def test_backup_to_fallback_keeps_existing_bak(tmp_path):
     second = paths.BackupReport()
     assert paths.backup_to_fallback(target, second) == bak
 
-    # Premier écrivain gagne : le .bak de repli n'est jamais écrasé, et rien n'est compté
-    assert _read(bak) == "initial"
-    assert second.files == []
-    assert second.directories == []
-    assert second.directory is None
+    # Le repli persiste d'une exécution à l'autre : son .bak est l'état juste
+    # avant la dernière opération (écrasé), et il est compté à chaque fois
+    assert _read(bak) == "modifié"
+    assert second.files == [bak]
+    assert second.directories == [os.path.dirname(bak)]
+
+
+def test_backup_to_fallback_keeps_tree_relative_to_plugin(tmp_path):
+    plugin = str(tmp_path / "plug.lrplugin")
+    target = os.path.join(plugin, "ui", "Dialog.lua")
+    _write(target, "v1")
+    backups = paths.BackupReport()
+
+    bak = paths.backup_to_fallback(target, backups, plugin_path=plugin)
+
+    assert bak == os.path.join(paths.fallback_backup_dir(plugin), "ui", "Dialog.lua.bak")
+    assert backups.directories == [paths.fallback_backup_dir(plugin)]
+    _write(target, "v2")
+    paths.backup_to_fallback(target, plugin_path=plugin)
+    assert _read(bak) == "v2"
+
+
+def test_applicator_fallback_backup_is_state_before_last_run(isolated_config, plugin_dir):
+    from tools.applicator.main import LocalizationReport, load_replacements_json, process_file_with_replacements
+    from tools.extractor.main import run_extraction
+
+    run_extraction(plugin_dir, "", "$$$/Test", "en", [], 3, False, silent=True)
+    extraction_dir = paths.find_latest_tool_output(plugin_dir, "Extractor")
+    files_data = load_replacements_json(extraction_dir, silent=True)["files"]
+    rel = os.path.join("ui", "Dialog.lua")
+    key = next(k for k in files_data if os.path.normpath(k) == rel)
+    target = os.path.join(plugin_dir, rel)
+    before = _read(target)
+    # .bak de repli laissé par une exécution précédente
+    bak = os.path.join(paths.fallback_backup_dir(plugin_dir), rel + ".bak")
+    _write(bak, "état ancien")
+
+    process_file_with_replacements(target, files_data[key], LocalizationReport("plug"), False,
+                                   backup_dir=None, create_backup=True, plugin_path=plugin_dir)
+
+    assert _read(target) != before
+    assert _read(bak) == before
 
 
 def test_backup_report_lists_all_directories(tmp_path):

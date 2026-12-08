@@ -34,8 +34,8 @@ from .models import ExtractedString, ExtractionStats
 from .utils import (
     extract_spacing, extract_all_string_literals, is_line_concatenated,
     extract_suffix, is_technical_string, generate_loc_key, generate_replacement_code,
-    is_in_technical_context, unescape_lua_string, block_comment_state, has_undecoded_escape,
-    find_literal_positions, log_call_spans, blank_spans, comment_spans
+    is_in_technical_context, unescape_lua_string, has_undecoded_escape,
+    find_literal_positions, log_call_spans, blank_spans, non_code_spans
 )
 
 
@@ -115,25 +115,43 @@ class MultiLineContext:
         """Retourne le contenu combiné de toutes les lignes."""
         return ' '.join(line.strip() for _, line in self.lines_with_numbers)
 
-    def find_line_for_string(self, search_text: str) -> int:
+    def find_literal_occurrence(self, search_text: str, occurrence: int = 0
+                                ) -> Tuple[int, Optional[int]]:
         """
-        Trouve le numéro de ligne réel où se trouve une chaîne.
+        Trouve la n-ième occurrence d'un littéral dans le bloc.
+
+        Les occurrences sont comptées dans l'ordre du bloc (ligne par ligne, de
+        gauche à droite) : la n-ième fois qu'un même littéral est rencontré
+        dans le contenu combiné correspond à la n-ième occurrence ici.
 
         Args:
             search_text: La chaîne à rechercher, sous sa forme source (échappée,
                          telle que capturée par extract_all_string_literals)
+            occurrence: Rang de l'occurrence cherchée (0 : la première)
 
         Returns:
-            Le numéro de ligne où la chaîne a été trouvée, ou start_line par défaut
+            (numéro de ligne, position du guillemet ouvrant dans la ligne de
+            code), ou (start_line, None) si l'occurrence est introuvable
         """
         # Littéral entier uniquement (recherche ancrée) : un littéral Lua entre
         # guillemets ne s'étend jamais sur deux lignes
+        remaining = occurrence
         for line_num, line_content in self.lines_with_numbers:
-            if find_literal_positions(line_content, search_text):
-                return line_num
+            positions = find_literal_positions(line_content, search_text)
+            if remaining < len(positions):
+                return line_num, positions[remaining]
+            remaining -= len(positions)
 
-        # Par défaut, retourner la première ligne
-        return self.start_line
+        # Par défaut, la première ligne
+        return self.start_line, None
+
+    def find_line_for_string(self, search_text: str, occurrence: int = 0) -> int:
+        """
+        Trouve le numéro de ligne réel de la n-ième occurrence d'une chaîne.
+
+        Voir find_literal_occurrence ; start_line par défaut.
+        """
+        return self.find_literal_occurrence(search_text, occurrence)[0]
 
 
 class LocalizableStringExtractor:
@@ -156,6 +174,8 @@ class LocalizableStringExtractor:
         self.text_to_key: Dict[str, str] = {}
         self.spacing_metadata: Dict[str, Dict] = {}
         self.used_keys: set = set()
+        # Avertissements de l'analyse (déjà affichés), ex. appel de log jamais refermé
+        self.warnings: List[str] = []
 
         # Contexte multi-ligne
         self.multi_line_ctx = MultiLineContext()
@@ -238,21 +258,24 @@ class LocalizableStringExtractor:
 
         file_has_strings = False
         self.multi_line_ctx.reset()
-        # Niveau du commentaire bloc --[=*[ ouvert ('=' * n), None hors commentaire
-        block_comment_level = None
+        # Commentaire bloc ou chaîne longue ouvert en fin de ligne précédente
+        # (voir non_code_spans), None hors de ces blocs
+        block_state = None
         # Appel de log resté ouvert à la ligne précédente (voir log_call_spans)
+        # et ligne où il s'est ouvert
         log_open_call = None
+        log_open_line = 0
 
         for line_num, line in enumerate(lines, 1):
             line_stripped = line.strip()
 
-            # Commentaires Lua : seul le code de la ligne est analysé. Les
-            # commentaires (fin d'un bloc ouvert plus haut, bloc ouvert et fermé
-            # sur la ligne, bloc resté ouvert ou commentaire de ligne) sont
-            # effacés par des espaces pour garder les colonnes de la ligne source.
-            level_at_start = block_comment_level
-            block_comment_level = block_comment_state(line, level_at_start)
-            code_line = blank_spans(line, comment_spans(line, level_at_start))
+            # Commentaires Lua et chaînes longues multi-lignes : seul le code de
+            # la ligne est analysé. Ces zones (fin d'un bloc ouvert plus haut,
+            # bloc ouvert et fermé sur la ligne, bloc resté ouvert ou commentaire
+            # de ligne) sont effacées par des espaces pour garder les colonnes
+            # de la ligne source.
+            spans, block_state = non_code_spans(line, block_state)
+            code_line = blank_spans(line, spans)
 
             # CONTRAINTE 1: Ignorer les arguments des appels de log. Seuls ces
             # arguments sont effacés (espaces, colonnes inchangées) : le reste de
@@ -261,7 +284,10 @@ class LocalizableStringExtractor:
             # délimiteur fermant. L'effacement précède le bloc multi-ligne : ses
             # lignes stockées ne contiennent plus aucun argument de log.
             if self.ignore_log:
+                was_open = log_open_call is not None
                 code_line, log_open_call = self._blank_log_calls(code_line, log_open_call)
+                if log_open_call is not None and not was_open:
+                    log_open_line = line_num
 
             if not code_line.strip():
                 continue  # Ligne vide, entièrement en commentaire ou dans un log
@@ -325,6 +351,14 @@ class LocalizableStringExtractor:
             if extracted_from_block:
                 file_has_strings = True
 
+        # Appel de log jamais refermé : tout ce qui le suit a été effacé. Le
+        # signaler, les chaînes de cette fin de fichier ne sont pas extraites.
+        if log_open_call is not None:
+            warning = _("Avertissement : appel de log jamais refermé dans {file} (ouvert ligne {line}) : "
+                        "la suite du fichier n'a pas été analysée.").format(file=rel_path, line=log_open_line)
+            self.warnings.append(warning)
+            print(warning)
+
         if file_has_strings:
             self.stats.files_with_strings += 1
 
@@ -361,7 +395,14 @@ class LocalizableStringExtractor:
         if not non_localized:
             return extracted_any
 
+        # Occurrences déjà rencontrées de chaque littéral : la n-ième occurrence
+        # dans le contenu combiné est la n-ième dans les lignes du bloc
+        occurrences: Dict[str, int] = {}
+
         for original_text, start_pos, end_pos in non_localized:
+            occurrence = occurrences.get(original_text, 0)
+            occurrences[original_text] = occurrence + 1
+
             if len(original_text.strip()) < self.min_length:
                 continue
 
@@ -369,8 +410,8 @@ class LocalizableStringExtractor:
                 self.stats.technical_ignored += 1
                 continue
 
-            # Trouver le numéro de ligne réel pour cette chaîne
-            actual_line_num = ctx.find_line_for_string(original_text)
+            # Ligne réelle et position de cette occurrence du littéral
+            actual_line_num, position = ctx.find_literal_occurrence(original_text, occurrence)
 
             # line_content : la ligne source (sans indentation), pas la ligne de
             # code aux zones effacées. La colonne est celle du littéral dans la
@@ -378,14 +419,11 @@ class LocalizableStringExtractor:
             # plus tôt sur la ligne n'est pas le bon), relative à line_content.
             actual_line_content = combined  # Par défaut
             column = None
-            for ln, lc in ctx.lines_with_numbers:
-                if ln == actual_line_num:
-                    source = ctx.source_lines[ln]
-                    actual_line_content = source.strip()
-                    positions = find_literal_positions(lc, original_text)
-                    if positions:
-                        column = positions[0] - (len(source) - len(source.lstrip()))
-                    break
+            if actual_line_num in ctx.source_lines:
+                source = ctx.source_lines[actual_line_num]
+                actual_line_content = source.strip()
+                if position is not None:
+                    column = position - (len(source) - len(source.lstrip()))
 
             entry = self._create_entry(
                 original_text, actual_line_content, rel_path, file_name,

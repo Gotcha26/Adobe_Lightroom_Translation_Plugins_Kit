@@ -311,6 +311,88 @@ def block_comment_close_end(line: str, open_level: str, start: int = 0) -> int |
     return None if idx == -1 else idx + len(closing)
 
 
+# Ouverture d'une chaîne longue [[ / [=*[ (hors littéraux déjà masqués). Lua lit
+# toujours `[[` comme une chaîne longue ; l'indexation `t[i]`, `a[b[1]]` n'a
+# jamais `[` suivi de `=*[`.
+_LONG_STRING_OPEN_PATTERN = re.compile(r'\[(=*)\[')
+
+# État d'une ligne vis-à-vis des blocs multi-lignes non-code :
+# None (code), ('comment', niveau) ou ('string', niveau), niveau = '=' * n
+LuaBlockState = Tuple[str, str] | None
+
+
+def _scan_non_code(line: str, state: LuaBlockState, long_strings: bool
+                   ) -> Tuple[List[Tuple[int, int]], LuaBlockState]:
+    """
+    Parcourt une ligne : zones non-code multi-lignes et état en fin de ligne.
+
+    Voir non_code_spans. Avec long_strings=False, seuls les commentaires sont
+    suivis (une chaîne longue non fermée sur la ligne n'est pas reconnue).
+    """
+    end_of_line = len(line.rstrip('\r\n'))
+    spans: List[Tuple[int, int]] = []
+    pos = 0
+    start = 0  # Début du bloc (commentaire ou chaîne longue) en cours
+    while True:
+        if state is not None:
+            close_end = block_comment_close_end(line, state[1], pos)
+            if close_end is None:
+                spans.append((start, end_of_line))
+                return spans, state
+            spans.append((start, close_end))
+            pos = close_end
+            state = None
+
+        # Littéraux fermés sur la ligne masqués : tout `--` ou `[=*[` restant
+        # est du code (un `--[[` n'est pas masqué : voir _ANY_LUA_LITERAL_PATTERN)
+        rest = _mask_string_literals(line[pos:])
+        dash = rest.find('--')
+        long_open = _LONG_STRING_OPEN_PATTERN.search(rest) if long_strings else None
+        if long_open and (dash == -1 or long_open.start() < dash):
+            # Chaîne longue non fermée sur la ligne : elle continue plus bas
+            start = pos + long_open.start()
+            state = ('string', long_open.group(1))
+            pos += long_open.end()
+            continue
+        if dash == -1:
+            return spans, None
+        start = pos + dash
+        opening = BLOCK_COMMENT_OPEN_PATTERN.match(rest, dash)
+        if not opening:
+            spans.append((start, end_of_line))  # Commentaire de ligne
+            return spans, None
+        state = ('comment', opening.group(1))
+        pos += opening.end()
+
+
+def non_code_spans(line: str, state: LuaBlockState
+                   ) -> Tuple[List[Tuple[int, int]], LuaBlockState]:
+    """
+    Zones (début, fin) d'une ligne qui ne sont pas du code, et état en fin de ligne.
+
+    Zones reconnues, hors littéraux fermés sur la ligne :
+    - commentaires : de ligne `--`, bloc `--[=*[ … ]=*]` sur la ligne ou
+      ouvert sur plusieurs lignes (voir comment_spans) ;
+    - chaînes longues `[=*[ … ]=*]` ouvertes sur la ligne et non fermées : de
+      l'ouverture à la fin de ligne, puis, sur les lignes suivantes, jusqu'au
+      délimiteur fermant de même niveau inclus. Leur contenu (parenthèses,
+      guillemets, « title = ») n'est pas du code. Une chaîne longue fermée sur
+      sa ligne reste un littéral ordinaire.
+
+    Effacer ces zones par des espaces (blank_spans) donne le code seul, aux
+    mêmes colonnes que la ligne source.
+
+    Args:
+        line: La ligne de code Lua
+        state: État en fin de ligne précédente (None au début du fichier)
+
+    Returns:
+        (zones par ordre croissant, état en fin de ligne : None,
+        ('comment', niveau) ou ('string', niveau))
+    """
+    return _scan_non_code(line, state, long_strings=True)
+
+
 def block_comment_state(line: str, open_level: str | None) -> str | None:
     """
     Calcule l'état « commentaire bloc » Lua à la fin d'une ligne.
@@ -318,6 +400,9 @@ def block_comment_state(line: str, open_level: str | None) -> str | None:
     Un commentaire bloc s'ouvre par --[[ ou --[=*[ et se ferme par ]] ou ]=*]
     de même niveau (même nombre de '='). Un `--` hors chaîne qui n'est pas
     suivi de [=*[ est un commentaire de ligne : il clôt l'analyse de la ligne.
+
+    Ne suit que les commentaires : l'Extractor et l'Applicator utilisent
+    non_code_spans, qui suit aussi les chaînes longues multi-lignes.
 
     Args:
         line: La ligne de code Lua
@@ -327,24 +412,9 @@ def block_comment_state(line: str, open_level: str | None) -> str | None:
     Returns:
         Le niveau du commentaire bloc encore ouvert en fin de ligne, ou None
     """
-    pos = 0
-    while True:
-        if open_level is not None:
-            close_end = block_comment_close_end(line, open_level, pos)
-            if close_end is None:
-                return open_level
-            pos = close_end
-            open_level = None
-
-        rest = _mask_string_literals(line[pos:])
-        dash = rest.find('--')
-        if dash == -1:
-            return None
-        opening = BLOCK_COMMENT_OPEN_PATTERN.match(rest, dash)
-        if not opening:
-            return None  # Commentaire de ligne : le reste est ignoré
-        open_level = opening.group(1)
-        pos += opening.end()
+    state = None if open_level is None else ('comment', open_level)
+    _spans, state = _scan_non_code(line, state, long_strings=False)
+    return None if state is None else state[1]
 
 
 def comment_spans(line: str, open_level: str | None) -> List[Tuple[int, int]]:
@@ -358,8 +428,7 @@ def comment_spans(line: str, open_level: str | None) -> List[Tuple[int, int]]:
     - Commentaire bloc qui reste ouvert, ou commentaire de ligne `--` : zone
       jusqu'à la fin de la ligne (saut de ligne exclu).
 
-    Effacer ces zones par des espaces (blank_spans) donne le code seul,
-    aux mêmes colonnes que la ligne source.
+    Ne suit que les commentaires (voir non_code_spans).
 
     Args:
         line: La ligne de code Lua
@@ -369,31 +438,8 @@ def comment_spans(line: str, open_level: str | None) -> List[Tuple[int, int]]:
     Returns:
         Liste de (début, fin) en positions de la ligne, par ordre croissant
     """
-    end_of_line = len(line.rstrip('\r\n'))
-    spans = []
-    pos = 0
-    start = 0  # Début du commentaire bloc en cours
-    while True:
-        if open_level is not None:
-            close_end = block_comment_close_end(line, open_level, pos)
-            if close_end is None:
-                spans.append((start, end_of_line))
-                return spans
-            spans.append((start, close_end))
-            pos = close_end
-            open_level = None
-
-        rest = _mask_string_literals(line[pos:])
-        dash = rest.find('--')
-        if dash == -1:
-            return spans
-        start = pos + dash
-        opening = BLOCK_COMMENT_OPEN_PATTERN.match(rest, dash)
-        if not opening:
-            spans.append((start, end_of_line))  # Commentaire de ligne
-            return spans
-        open_level = opening.group(1)
-        pos += opening.end()
+    state = None if open_level is None else ('comment', open_level)
+    return _scan_non_code(line, state, long_strings=False)[0]
 
 
 def extract_spacing(text: str) -> Tuple[str, int, int]:

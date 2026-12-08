@@ -52,7 +52,7 @@ from typing import Dict, List, Tuple, Optional
 # Ajouter la racine du projet au path pour importer core
 # (remonter de 2 niveaux: tools/xxx/ -> tools/ -> racine)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from core.paths import get_tool_output_path, find_latest_tool_output, backup_once, display_relative, fallback_backup_dir
+from core.paths import get_tool_output_path, find_latest_tool_output, backup_once, backup_to_fallback, display_relative
 from core.colors import c, stdin_is_interactive
 from core.cli import add_default_plugin_arg, add_plugin_path_arg
 from core.i18n import _
@@ -60,8 +60,7 @@ import glob
 import subprocess
 
 from tools.extractor.utils import (
-    blank_spans, block_comment_state, build_loc_call as _build_loc_call, comment_spans,
-    pick_literal_position
+    blank_spans, build_loc_call as _build_loc_call, non_code_spans, pick_literal_position
 )
 from tools.translator.common import HEADER_TITLE_PREFIX
 from .menu import show_interactive_menu
@@ -329,19 +328,19 @@ def process_file_with_replacements(file_path: str, file_replacements: Dict,
     modified = False
     new_lines = []
     total_applied = 0
-    # Niveau du commentaire bloc ouvert au début de la ligne courante (comme
-    # l'Extractor) : un commentaire peut s'étendre sur plusieurs lignes
-    open_comment = None
+    # Commentaire bloc ou chaîne longue ouvert en fin de ligne précédente (comme
+    # l'Extractor) : ces blocs peuvent s'étendre sur plusieurs lignes
+    block_state = None
 
     for line_num, line in enumerate(lines, 1):
-        comment_at_start = open_comment
-        open_comment = block_comment_state(line, comment_at_start)
+        spans, block_state = non_code_spans(line, block_state)
         if line_num in replacements_by_line:
             replacement = replacements_by_line[line_num]
             members = replacement.get('members', [])
 
-            # Code seul, aux mêmes colonnes : les commentaires sont des espaces
-            code_line = blank_spans(line, comment_spans(line, comment_at_start))
+            # Code seul, aux mêmes colonnes : commentaires et chaînes longues
+            # multi-lignes sont des espaces
+            code_line = blank_spans(line, spans)
 
             # Appliquer les remplacements
             new_line, applied_members = apply_replacements_to_line(line, members, code_line)
@@ -373,9 +372,9 @@ def process_file_with_replacements(file_path: str, file_replacements: Dict,
             else:
                 # Repli : un seul <plugin>/<temp_dir>/backups (arborescence relative conservée),
                 # jamais un .bak ni un dossier de repli dans les sous-dossiers du plugin (#36).
-                # Dernier recours sans plugin_path : le dossier du fichier.
-                base_dir = plugin_path or os.path.dirname(file_path)
-                backup_once(file_path, base_dir, fallback_backup_dir(base_dir))
+                # Dernier recours sans plugin_path : le dossier du fichier. Le repli persiste
+                # d'une exécution à l'autre : son .bak est écrasé (état juste avant cette passe).
+                backup_to_fallback(file_path, plugin_path=plugin_path or os.path.dirname(file_path))
         with open(file_path, 'w', encoding='utf-8') as f:
             f.writelines(new_lines)
 
