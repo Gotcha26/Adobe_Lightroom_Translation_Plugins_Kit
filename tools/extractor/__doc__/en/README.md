@@ -846,7 +846,7 @@ Add `__i18n_tmp__/` to your `.gitignore`.
 
 | Version | Date | Modifications |
 |---------|------|---------------|
-| Kit (unreleased) | 2026-12 | Logs also ignored as `logger:info(...)`, `log:info{...}`, `logInfo "..."` and over several lines, only their arguments being ignored; members carry their `column`; `original_line` = real source line; `\ddd` escapes decoded; mid-line block comments — see [CHANGELOG.md](../../../../CHANGELOG.md) |
+| Kit 1.2.0 | 2026-12 | Logs also ignored as `logger:info(...)`, `log:info{...}`, `logInfo "..."` and over several lines, only their arguments being ignored; members carry their `column`; `original_line` = real source line; `\ddd` escapes decoded; mid-line block comments — see [CHANGELOG.md](../../../../CHANGELOG.md) |
 | Kit 1.1.0 | 2026-11-08 | Single kit version (`core.__version__`); escaped quotes `\"` and `--[[ ]]` comments; `Colon` key suffix (older `replacements.json` must be regenerated) |
 | 5.2 | 2026-02-02 | Cleanup |
 | 5.1 | 2026-01-30 | "Ready to go" interactive menu, output centralization in `__i18n_tmp__/` |

@@ -682,7 +682,7 @@ Non, le format `LOC "$$$/Key=Default"` est imposé par le SDK Lightroom.
 
 | Version | Date | Modifications |
 |---------|------|---------------|
-| Kit (non publiée) | 2026-12 | Commentaires Lua ignorés pour localiser le littéral ; `column` des membres respectée ; `.bak` de repli dans `<plugin>/__i18n_tmp__/backups/` — voir [CHANGELOG.md](../../../../CHANGELOG.md) |
+| Kit 1.2.0 | 2026-12 | Commentaires Lua ignorés pour localiser le littéral ; `column` des membres respectée ; `.bak` de repli dans `<plugin>/__i18n_tmp__/backups/` — voir [CHANGELOG.md](../../../../CHANGELOG.md) |
 | Kit 1.1.0 | 2026-11-08 | Version unique du kit (`core.__version__`) ; `.bak` rangés selon l'arborescence du plugin ; option `--yes` ; fichiers `.lua` non UTF-8 signalés sans interrompre l'exécution |
 | 7.2 | 2026-02 | Gestion des traductions : 3 cas + sous-menu + AUTOSYNC |
 | 7.0 | 2026-01 | Structure `__i18n_tmp__/` avec auto-détection Extractor |

@@ -284,7 +284,7 @@ git checkout HEAD -- plugin.lrplugin/*.lua
 
 | Version | Date | Modifications |
 |---------|------|---------------|
-| Kit (non publiée) | 2026-12 | Restore_backup : propose aussi le dossier de repli `__i18n_tmp__/backups/` et l'ancien `<plugin>/backups/` après les sessions, puis les `.lua.bak` à côté des fichiers ; un `.bak` de repli contient l'état d'avant la dernière opération |
+| Kit 1.2.0 | 2026-12 | Restore_backup : propose aussi le dossier de repli `__i18n_tmp__/backups/` et l'ancien `<plugin>/backups/` après les sessions, puis les `.lua.bak` à côté des fichiers ; un `.bak` de repli contient l'état d'avant la dernière opération |
 | Kit 1.1.0 | 2026-11-08 | Version unique du kit (`core.__version__`) affichée par les bannières ; sessions reconnues par leur nom exact ; `.bak` rangés selon l'arborescence du plugin — voir [CHANGELOG.md](../../../../CHANGELOG.md) |
 | 3.0 | 2026-02-01 | Restore_backup : présélection session récente, intégration menu_generator |
 | 2.0 | 2026-02-01 | Delete_temp_dir : suppression sélective (backups/tout) |
