@@ -1323,10 +1323,6 @@ msgstr "To do"
 msgid "Tout"
 msgstr "All"
 
-#: gui/api.py:146 gui/api.py:165
-msgid "Clé"
-msgstr "Key"
-
 #: gui/api.py:147 gui/api.py:166
 msgid "Référence"
 msgstr "Reference"
@@ -1334,10 +1330,6 @@ msgstr "Reference"
 #: gui/api.py:148 gui/api.py:167
 msgid "Traduction"
 msgstr "Translation"
-
-#: gui/api.py:149
-msgid "État"
-msgstr "Status"
 
 #: gui/api.py:152
 msgid "Modifiée"
@@ -1387,10 +1379,6 @@ msgstr "Changes undone"
 msgid "Éléments à conserver manquants dans {n} lignes"
 msgstr "Elements to keep are missing in {n} lines"
 
-#: gui/api.py:164
-msgid "Entrée"
-msgstr "Entry"
-
 #: gui/api.py:168
 msgid "Éléments à conserver"
 msgstr "Elements to keep"
@@ -1407,10 +1395,6 @@ msgstr "Previous to handle"
 msgid "Suivante à traiter"
 msgstr "Next to handle"
 
-#: gui/api.py:172
-msgid "Fermer le volet"
-msgstr "Close the panel"
-
 #: gui/api.py:173
 msgid "Aucune ligne"
 msgstr "No rows"
@@ -1420,12 +1404,8 @@ msgid "Modifier"
 msgstr "Edit"
 
 #: gui/api.py:175
-msgid ""
-"Entrée valide la ligne et passe à la suivante à traiter ; Maj + Entrée "
-"ajoute un saut de ligne."
-msgstr ""
-"Enter validates the row and moves to the next one to handle; Shift + Enter "
-"adds a line break."
+msgid "Entrée valide la ligne et passe à la suivante à traiter ; Maj + Entrée ajoute un saut de ligne ; Échap referme."
+msgstr "Enter validates the row and moves to the next one to handle; Shift + Enter adds a line break; Escape closes."
 
 #: gui/api.py:176
 msgid "Des modifications ne sont pas enregistrées. Quitter quand même ?"
@@ -6936,3 +6916,12 @@ msgstr "Unreadable Lua file: {error}"
 #: gui/sources.py
 msgid "Fichier trop volumineux pour être affiché"
 msgstr "File too large to be displayed"
+
+#: gui/api.py
+msgid "origine inconnue"
+msgstr "unknown origin"
+
+#: gui/api.py
+#, python-brace-format
+msgid "+{n}"
+msgstr "+{n}"

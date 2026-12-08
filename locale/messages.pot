@@ -1318,20 +1318,12 @@ msgstr ""
 msgid "Tout"
 msgstr ""
 
-#: gui/api.py:146 gui/api.py:165
-msgid "Clé"
-msgstr ""
-
 #: gui/api.py:147 gui/api.py:166
 msgid "Référence"
 msgstr ""
 
 #: gui/api.py:148 gui/api.py:167
 msgid "Traduction"
-msgstr ""
-
-#: gui/api.py:149
-msgid "État"
 msgstr ""
 
 #: gui/api.py:152
@@ -1382,10 +1374,6 @@ msgstr ""
 msgid "Éléments à conserver manquants dans {n} lignes"
 msgstr ""
 
-#: gui/api.py:164
-msgid "Entrée"
-msgstr ""
-
 #: gui/api.py:168
 msgid "Éléments à conserver"
 msgstr ""
@@ -1402,10 +1390,6 @@ msgstr ""
 msgid "Suivante à traiter"
 msgstr ""
 
-#: gui/api.py:172
-msgid "Fermer le volet"
-msgstr ""
-
 #: gui/api.py:173
 msgid "Aucune ligne"
 msgstr ""
@@ -1415,9 +1399,7 @@ msgid "Modifier"
 msgstr ""
 
 #: gui/api.py:175
-msgid ""
-"Entrée valide la ligne et passe à la suivante à traiter ; Maj + Entrée "
-"ajoute un saut de ligne."
+msgid "Entrée valide la ligne et passe à la suivante à traiter ; Maj + Entrée ajoute un saut de ligne ; Échap referme."
 msgstr ""
 
 #: gui/api.py:176
@@ -6549,4 +6531,13 @@ msgstr ""
 
 #: gui/sources.py
 msgid "Fichier trop volumineux pour être affiché"
+msgstr ""
+
+#: gui/api.py
+msgid "origine inconnue"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "+{n}"
 msgstr ""

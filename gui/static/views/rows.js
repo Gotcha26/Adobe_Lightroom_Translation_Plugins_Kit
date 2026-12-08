@@ -3,8 +3,8 @@
 // Description :
 // Règles pures de l'éditeur de traduction, sans DOM : état affiché d'une ligne (modifiée,
 // validée, à relire, à faire, OK), valeur validable, cibles de la validation en masse,
-// contenu envoyé à l'enregistrement, validations conservées au rechargement et filtre par
-// défaut. `edits` est un objet {clé: valeur saisie}, `validated` une Map {clé: valeur
+// contenu envoyé à l'enregistrement, validations conservées au rechargement, filtre par
+// défaut, ligne affichée par la vue et voisine à traiter. `edits` est un objet {clé: valeur saisie}, `validated` une Map {clé: valeur
 // approuvée sans modification} : la valeur est retenue pour qu'une validation ne puisse
 // jamais approuver un texte arrivé ensuite (réimport, rechargement).
 //
@@ -65,4 +65,33 @@ export function defaultFilter(rows) {
   if (rows.some((row) => row.state === "review")) return "review";
   if (rows.some((row) => row.state === "todo")) return "todo";
   return "all";
+}
+
+// Ligne affichée selon la vue {filter, query (en minuscules), selected}. L'entrée ouverte
+// (`selected`) ignore le filtre d'état : une frappe la fait passer « Modifiée », elle ne doit
+// pas disparaître de « À faire » avant Entrée. La recherche, elle, s'applique toujours.
+export function isShown(row, view, edits, validated) {
+  if (row.key !== view.selected) {
+    const status = statusOf(row, edits, validated);
+    if (view.filter === "todo" && status !== "todo") return false;
+    if (view.filter === "review" && status !== "review") return false;
+    if (view.filter === "changed" && !(row.key in edits || validated.has(row.key))) return false;
+  }
+  if (!view.query) return true;
+  const value = row.key in edits ? edits[row.key] : row.value;
+  return [row.key, row.reference, value].some((text) => text.toLowerCase().includes(view.query));
+}
+
+// Clé de la prochaine ligne à traiter de `visible` dans le sens `step` (1 ou -1), en
+// bouclant et sans jamais rendre `fromKey` ; absente de la liste, on part du début (step 1)
+// ou de la fin (step -1). null s'il n'y en a aucune.
+export function pendingNeighbour(visible, fromKey, step, edits, validated) {
+  const n = visible.length;
+  const found = visible.findIndex((row) => row.key === fromKey);
+  const start = found >= 0 ? found : (step > 0 ? -1 : n);
+  for (let i = 1; i <= n; i++) {
+    const row = visible[(((start + step * i) % n) + n) % n];
+    if (row.key !== fromKey && needsAction(row, edits, validated)) return row.key;
+  }
+  return null;
 }

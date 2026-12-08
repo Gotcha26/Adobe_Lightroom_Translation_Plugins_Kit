@@ -1,11 +1,14 @@
 // Nom du fichier : translate.js
 //
 // Description :
-// Éditeur de traduction d'une langue : tableau (clé, référence, traduction, état) avec
-// recherche et filtres (À faire, À relire, Modifiées, Tout), volet d'édition d'une entrée
-// (jetons requis, Précédente / Suivante à traiter, Valider ou Entrée : approuve la valeur
-// même inchangée), enregistrement versionné (conflit 409, jetons manquants avec
-// « Enregistrer quand même »), annulation via la sauvegarde et garde-fou avant fermeture.
+// Éditeur de traduction d'une langue : liste d'entrées pleine largeur (clé, origines, état ;
+// référence | traduction) avec recherche et filtres (À faire, À relire, Modifiées, Tout).
+// Une entrée s'édite sur place : clic ou bouton de sa traduction, textarea, jetons requis,
+// Valider ou Entrée (approuve la valeur même inchangée et ouvre la suivante à traiter),
+// Précédente / Suivante à traiter parmi les lignes affichées, Fermer ou Échap. L'entrée
+// ouverte reste affichée même sortie du filtre d'état. Enregistrement versionné (conflit
+// 409, jetons manquants avec « Enregistrer quand même »), annulation via la sauvegarde et
+// garde-fou avant fermeture.
 //
 // Date : 2026-12-08
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -15,7 +18,8 @@ import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 import {
-  buildChanges, bulkTargets, defaultFilter, isValidatable, keepValidated, needsAction, statusOf,
+  buildChanges, bulkTargets, defaultFilter, isShown, isValidatable, keepValidated, pendingNeighbour,
+  statusOf,
 } from "./rows.js";
 
 // Nombre de modifications non enregistrées de la vue affichée (garde-fou beforeunload)
@@ -42,9 +46,9 @@ export function renderTranslate(ctx, params) {
   const root = h("main", { class: "page translate" });
   const toolbar = h("div", { class: "tr-toolbar" });
   const messageBox = h("div", { class: "tr-message", role: "status" });
-  const tableBox = h("div", { class: "tr-table-wrap" });
+  // tabindex -1 : focus de repli quand l'élément à focaliser n'est plus affiché
+  const tableBox = h("div", { class: "tr-table-wrap", tabindex: "-1" });
   const bulkBox = h("span", { class: "tr-bulk" });
-  const panel = h("aside", { class: "tr-panel", "aria-label": t("tr.panel.title"), hidden: true });
   // Panneaux de l'aller-retour avec une IA, dépliés par les boutons de la barre d'outils
   const aiBox = h("div", { class: "tr-ai", hidden: true });
   const search = h("input", {
@@ -60,7 +64,6 @@ export function renderTranslate(ctx, params) {
   const isTodo = (row) => status(row) === "todo";
   const isReview = (row) => status(row) === "review";
   const isChanged = (row) => row.key in st.edits || st.validated.has(row.key);
-  const pending = (row) => needsAction(row, st.edits, st.validated);
   const missingOf = (row) => {
     const value = escapeNewlines(valueOf(row));
     return row.tokens.filter((token) => !value.includes(token));
@@ -82,14 +85,9 @@ export function renderTranslate(ctx, params) {
     ctx.goHome();
   }
 
+  // st porte la vue {filter, query, selected} : l'entrée ouverte reste affichée hors filtre d'état
   function visibleRows() {
-    return st.rows.filter((row) => {
-      if (st.filter === "todo" && !isTodo(row)) return false;
-      if (st.filter === "review" && !isReview(row)) return false;
-      if (st.filter === "changed" && !isChanged(row)) return false;
-      if (!st.query) return true;
-      return [row.key, row.reference, valueOf(row)].some((text) => text.toLowerCase().includes(st.query));
-    });
+    return st.rows.filter((r) => isShown(r, st, st.edits, st.validated));
   }
 
   function stateOf(row) {
@@ -179,46 +177,33 @@ export function renderTranslate(ctx, params) {
     notify(text || "", kind === "error" ? "error" : "ok");
   }
 
-  function drawTable() {
-    refreshAi();
-    drawBulk();
-    const rows = visibleRows();
-    if (!rows.length) {
-      tableBox.replaceChildren(h("p", { class: "placeholder" }, t("tr.empty")));
-      return;
-    }
-    const body = h("tbody", {}, ...rows.map((row) => {
-      const [stateClass, stateLabel] = stateOf(row);
-      return h("tr", {
-        class: "tr-row" + (row.key === st.selected ? " selected" : "") + (row.key in st.errors ? " has-error" : ""),
-        "data-key": row.key,
-        onclick: () => select(row.key, true),
-      },
-        h("th", { scope: "row", class: "tr-key" },
-          h("button", {
-            type: "button", class: "link", "aria-label": `${t("tr.open")} ${row.key}`,
-            onclick: (event) => {
-              event.stopPropagation();
-              select(row.key, true);
-            },
-          }, row.key)),
-        h("td", { class: "tr-ref" }, row.reference),
-        h("td", { class: "tr-val" }, valueOf(row)),
-        h("td", {}, h("span", { class: "state " + stateClass }, stateLabel)));
-    }));
-    tableBox.replaceChildren(h("table", { class: "tr-table" },
-      h("thead", {}, h("tr", {},
-        h("th", { scope: "col" }, t("tr.col.key")), h("th", { scope: "col" }, t("tr.col.ref")),
-        h("th", { scope: "col" }, t("tr.col.value")), h("th", { scope: "col" }, t("tr.col.state")))),
-      body));
+  // -- liste d'entrées, édition dans l'entrée ------------------------------
+
+  // Éléments de l'entrée ouverte que la frappe met à jour sans redessiner la liste
+  let opened = null;
+
+  const entryOf = (key) => tableBox.querySelector(`li.tr-entry[data-key="${CSS.escape(key)}"]`);
+
+  // Origines de la clé en texte simple (la tâche suivante les rend cliquables) : nom de base
+  // et ligne de la première, « +N » pour les autres, chemins et rôles en infobulle
+  function drawOrigins(row) {
+    const origins = row.origins || [];
+    if (!origins.length) return h("span", { class: "tr-origins muted" }, t("tr.origin.unknown"));
+    const first = origins[0];
+    const title = origins
+      .map((o) => `${o.path}:${o.line}` + (o.role_label ? ` — ${o.role_label}` : ""))
+      .join("\n");
+    const more = origins.length > 1 ? ` ${fmt(t("tr.origin.more"), { n: origins.length - 1 })}` : "";
+    return h("span", { class: "tr-origins muted", title }, `${first.path.split("/").pop()}:${first.line}${more}`);
   }
 
-  // -- volet d'édition --------------------------------------------------
+  function setBadge(badge, row) {
+    const [stateClass, stateLabel] = stateOf(row);
+    badge.className = "state " + stateClass;
+    badge.textContent = stateLabel;
+  }
 
-  let textarea = null;
-  let tokenBox = null;
-
-  function drawTokens(row) {
+  function drawTokens(row, tokenBox) {
     const missing = new Set(missingOf(row));
     tokenBox.replaceChildren(...row.tokens.map((token) => h("li", {
       class: "token" + (missing.has(token) ? " missing" : ""),
@@ -226,87 +211,71 @@ export function renderTranslate(ctx, params) {
     tokenBox.hidden = row.tokens.length === 0;
   }
 
-  function nextTodo(from) {
-    const index = st.rows.findIndex((row) => row.key === from);
-    for (let step = 1; step <= st.rows.length; step++) {
-      const row = st.rows[(index + step + st.rows.length) % st.rows.length];
-      if (pending(row) && row.key !== from) return row;
-    }
-    return null;
-  }
-
-  function prevTodo(from) {
-    const index = st.rows.findIndex((row) => row.key === from);
-    for (let step = 1; step <= st.rows.length; step++) {
-      const row = st.rows[(index - step + st.rows.length * 2) % st.rows.length];
-      if (pending(row) && row.key !== from) return row;
-    }
-    return null;
-  }
-
-  function onEdit(row, value) {
-    if (value === row.value) delete st.edits[row.key];
-    else st.edits[row.key] = value;
-    delete st.errors[row.key];
-    setUnsaved();
-    drawTokens(row);
-    drawToolbar();
-    drawTable();
-  }
-
-  // Approuve la valeur affichée, même identique à celle du fichier : l'enregistrement
-  // renverra la clé telle quelle et le serveur retirera son marqueur. Une valeur vide ou
-  // « [XX] → » est refusée : elle resterait « à faire » au rechargement.
-  function validateRow(row, refusal) {
-    if (!isValidatable(valueOf(row))) {
-      refusal.hidden = false;
+  function drawTable() {
+    refreshAi();
+    drawBulk();
+    // Seule la recherche peut exclure l'entrée ouverte : elle se referme alors
+    const current = st.rows.find((r) => r.key === st.selected);
+    if (!current || !isShown(current, st, st.edits, st.validated)) st.selected = null;
+    // Un redessin asynchrone (fin d'enregistrement) ne doit pas faire perdre la saisie en cours
+    const active = document.activeElement;
+    const typing = active && active.id === "tr-value" && tableBox.contains(active)
+      ? { key: active.closest("li").dataset.key, start: active.selectionStart, end: active.selectionEnd }
+      : null;
+    opened = null;
+    const rows = visibleRows();
+    if (!rows.length) {
+      tableBox.replaceChildren(h("p", { class: "placeholder" }, t("tr.empty")));
       return;
     }
-    if (!(row.key in st.edits) && row.state !== "ok") st.validated.set(row.key, row.value);
-    setUnsaved();
-    drawToolbar();
-    const next = nextTodo(row.key);
-    if (next) {
-      select(next.key, true);
+    tableBox.replaceChildren(h("ul", { class: "tr-list" }, ...rows.map(drawEntry)));
+    if (typing && opened && opened.row.key === typing.key) {
+      opened.textarea.focus({ preventScroll: true });
+      opened.textarea.setSelectionRange(typing.start, typing.end);
+    }
+  }
+
+  function drawEntry(row) {
+    const isOpen = row.key === st.selected;
+    const badge = h("span", {});
+    setBadge(badge, row);
+    const val = h("div", { class: "tr-val", role: "group", "aria-label": t("tr.col.value") });
+    const entry = h("li", {
+      class: "tr-entry" + (isOpen ? " open" : "") + (row.key in st.errors ? " has-error" : ""),
+      "data-key": row.key,
+      // Un clic dans l'entrée déjà ouverte ne fait rien : le redessin perdrait curseur et sélection
+      onclick: (event) => {
+        if (row.key === st.selected) return;
+        if (event.target.closest("a, button, textarea, summary, details")) return;
+        open(row.key);
+      },
+      onkeydown: isOpen ? (event) => {
+        if (event.key === "Escape" && !event.isComposing) {
+          event.preventDefault();
+          close(row.key);
+        }
+      } : null,
+    },
+      h("div", { class: "tr-entry-head" }, h("code", { class: "tr-key" }, row.key), drawOrigins(row), badge),
+      h("div", { class: "tr-entry-body" },
+        h("div", { class: "tr-ref", role: "group", "aria-label": t("tr.col.ref") }, row.reference),
+        val));
+    if (isOpen) {
+      drawEditor(row, entry, badge, val);
     } else {
-      drawPanel(true);
-      drawTable();
+      val.append(h("button", {
+        type: "button", class: "tr-val-show", "aria-label": `${t("tr.open")} ${row.key}`,
+        onclick: () => open(row.key),
+      }, valueOf(row)));
     }
+    return entry;
   }
 
-  // Validation en masse des lignes « à relire » affichées : la confirmation dit franchement
-  // qu'elles ne seront pas relues, la relecture humaine étant la garantie de l'import IA
-  function validateMany(keys) {
-    if (!window.confirm(fmt(t("tr.bulk.confirm"), { n: keys.length }))) return;
-    const byKey = new Map(st.rows.map((row) => [row.key, row]));
-    for (const key of keys) st.validated.set(key, byKey.get(key).value);
-    setUnsaved();
-    drawToolbar();
-    drawTable();
-    drawPanel();
-  }
-
-  function unvalidateRow(row) {
-    st.validated.delete(row.key);
-    delete st.errors[row.key];
-    setUnsaved();
-    drawToolbar();
-    drawPanel(true);
-    drawTable();
-  }
-
-  function drawPanel(focus) {
-    const row = st.rows.find((r) => r.key === st.selected);
-    root.classList.toggle("panel-open", Boolean(row));
-    if (!row) {
-      panel.hidden = true;
-      panel.replaceChildren();
-      return;
-    }
-    panel.hidden = false;
+  function drawEditor(row, entry, badge, val) {
     const refusal = h("p", { class: "warning", role: "alert", hidden: true }, t("tr.validate.refused"));
-    textarea = h("textarea", {
-      id: "tr-value", class: "input", rows: "5", spellcheck: "true", lang,
+    const textarea = h("textarea", {
+      id: "tr-value", class: "input", rows: "3", spellcheck: "true", lang,
+      "aria-label": `${t("tr.col.value")} ${row.key}`,
       oninput: (event) => {
         refusal.hidden = true;
         onEdit(row, event.target.value);
@@ -318,55 +287,111 @@ export function renderTranslate(ctx, params) {
         }
       },
     });
-    const validated = st.validated.has(row.key);
-    const validateButton = h("button", {
-      type: "button", class: "btn primary",
-      onclick: () => (validated ? unvalidateRow(row) : validateRow(row, refusal)),
-    }, validated ? t("tr.unvalidate") : t("tr.validate"));
     textarea.value = valueOf(row);
-    tokenBox = h("ul", { class: "tokens", "aria-label": t("tr.tokens") });
-    drawTokens(row);
-    const prev = prevTodo(row.key);
-    const next = nextTodo(row.key);
-    panel.replaceChildren(...[
-      h("div", { class: "tr-panel-head" },
-        h("h2", {}, t("tr.panel.title")),
-        h("button", {
-          type: "button", class: "btn small",
-          onclick: () => {
-            st.selected = null;
-            drawPanel();
-            drawTable();
-          },
-        }, t("tr.close"))),
-      h("p", { class: "muted" }, t("tr.panel.key")),
-      h("p", { class: "tr-panel-key" }, h("code", {}, row.key)),
-      h("p", { class: "muted" }, t("tr.panel.ref")),
-      h("p", { class: "tr-panel-ref" }, row.reference),
-      h("label", { for: "tr-value", class: "muted" }, t("tr.panel.value")),
+    const tokenBox = h("ul", { class: "tokens", "aria-label": t("tr.tokens") });
+    drawTokens(row, tokenBox);
+    const validated = st.validated.has(row.key);
+    // Les autres lignes ne changent pas d'état pendant la frappe : voisines calculées une fois
+    const visible = visibleRows();
+    const prev = pendingNeighbour(visible, row.key, -1, st.edits, st.validated);
+    const next = pendingNeighbour(visible, row.key, 1, st.edits, st.validated);
+    val.append(
       textarea,
       refusal,
-      h("p", { class: "muted small-note" }, t("tr.enter.hint")),
-      row.tokens.length ? h("p", { class: "muted" }, t("tr.tokens")) : null,
       tokenBox,
+      h("p", { class: "muted small-note" }, t("tr.enter.hint")),
       h("div", { class: "actions" },
-        validateButton,
         h("button", {
-          type: "button", class: "btn", disabled: !prev, onclick: () => prev && select(prev.key, true),
+          type: "button", class: "btn primary",
+          onclick: () => (validated ? unvalidateRow(row) : validateRow(row, refusal)),
+        }, validated ? t("tr.unvalidate") : t("tr.validate")),
+        h("button", {
+          type: "button", class: "btn", disabled: !prev, onclick: () => moveFrom(row.key, -1, visibleRows()),
         }, t("tr.prev")),
         h("button", {
-          type: "button", class: "btn", disabled: !next, onclick: () => next && select(next.key, true),
-        }, t("tr.next"))),
-    ].filter(Boolean));
-    if (focus) textarea.focus();
+          type: "button", class: "btn", disabled: !next, onclick: () => moveFrom(row.key, 1, visibleRows()),
+        }, t("tr.next")),
+        h("button", { type: "button", class: "btn", onclick: () => close(row.key) }, t("tr.close"))));
+    opened = { row, entry, badge, textarea, tokenBox };
   }
 
-  function select(key, focus) {
+  function open(key) {
     st.selected = key;
-    drawPanel(focus);
     drawTable();
-    const line = tableBox.querySelector(`tr[data-key="${CSS.escape(key)}"]`);
-    if (line) line.scrollIntoView({ block: "nearest" });
+    if (!opened) {
+      tableBox.focus();
+      return;
+    }
+    opened.textarea.focus({ preventScroll: true });
+    opened.entry.scrollIntoView({ block: "nearest" });
+  }
+
+  // Referme l'entrée ; le focus va sur sa traduction si elle est encore affichée (elle a pu
+  // quitter le filtre en devenant « Modifiée »), sinon sur la liste
+  function close(key) {
+    st.selected = null;
+    drawTable();
+    const entry = entryOf(key);
+    const button = entry && entry.querySelector("button.tr-val-show");
+    (button || tableBox).focus();
+  }
+
+  // Ouvre la voisine à traiter de `key` dans `visible`, liste prise avant que la ligne courante
+  // ne change d'état (une ligne validée quitte « À relire ») ; sans voisine, referme
+  function moveFrom(key, step, visible) {
+    const target = pendingNeighbour(visible, key, step, st.edits, st.validated);
+    if (target) open(target);
+    else close(key);
+  }
+
+  // La frappe ne redessine que l'entrée ouverte (badge, jetons, erreur) : jamais la liste,
+  // qui ferait perdre curseur et sélection
+  function onEdit(row, value) {
+    if (value === row.value) delete st.edits[row.key];
+    else st.edits[row.key] = value;
+    delete st.errors[row.key];
+    setUnsaved();
+    drawToolbar();
+    if (opened && opened.row === row) {
+      setBadge(opened.badge, row);
+      drawTokens(row, opened.tokenBox);
+      opened.entry.classList.toggle("has-error", row.key in st.errors);
+    }
+  }
+
+  // Approuve la valeur affichée, même identique à celle du fichier : l'enregistrement
+  // renverra la clé telle quelle et le serveur retirera son marqueur. Une valeur vide ou
+  // « [XX] → » est refusée : elle resterait « à faire » au rechargement.
+  function validateRow(row, refusal) {
+    if (!isValidatable(valueOf(row))) {
+      refusal.hidden = false;
+      return;
+    }
+    const visible = visibleRows();
+    if (!(row.key in st.edits) && row.state !== "ok") st.validated.set(row.key, row.value);
+    setUnsaved();
+    drawToolbar();
+    moveFrom(row.key, 1, visible);
+  }
+
+  // Validation en masse des lignes « à relire » affichées : la confirmation dit franchement
+  // qu'elles ne seront pas relues, la relecture humaine étant la garantie de l'import IA
+  function validateMany(keys) {
+    if (!window.confirm(fmt(t("tr.bulk.confirm"), { n: keys.length }))) return;
+    const byKey = new Map(st.rows.map((row) => [row.key, row]));
+    for (const key of keys) st.validated.set(key, byKey.get(key).value);
+    setUnsaved();
+    drawToolbar();
+    drawTable();
+  }
+
+  function unvalidateRow(row) {
+    st.validated.delete(row.key);
+    delete st.errors[row.key];
+    setUnsaved();
+    drawToolbar();
+    drawTable();
+    (opened ? opened.textarea : tableBox).focus();
   }
 
   // -- chargement, enregistrement, annulation -----------------------------
@@ -407,7 +432,6 @@ export function renderTranslate(ctx, params) {
     setUnsaved();
     drawToolbar();
     drawTable();
-    drawPanel();
     return lost;
   }
 
@@ -445,8 +469,8 @@ export function renderTranslate(ctx, params) {
       }
       st.errors = errors;
       setUnsaved();
-      // Le volet ouvert affiche la valeur enregistrée (\n au lieu du saut de ligne saisi)
-      if (st.selected && st.selected in changes && !(st.selected in st.edits)) drawPanel();
+      // L'entrée ouverte affiche la valeur enregistrée (\n au lieu du saut de ligne saisi) :
+      // le drawTable() du finally la redessine
       const failed = Object.keys(errors).length;
       if (failed) {
         setMessage(fmt(t("tr.errors"), { n: failed }), "error");
@@ -629,7 +653,7 @@ export function renderTranslate(ctx, params) {
       h("button", { type: "button", class: "btn small", onclick: back }, t("dashboard.back")),
       h("h1", {}, fmt(t("tr.title"), { lang }))),
     toolbar, aiBox, messageBox,
-    h("div", { class: "tr-layout" }, tableBox, panel));
+    tableBox);
   drawToolbar();
   reload();
   return root;

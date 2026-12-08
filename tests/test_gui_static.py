@@ -87,6 +87,19 @@ def test_translate_view_bulk_validates_visible_review_rows():
     assert "window.confirm(" in source
 
 
+def test_translate_view_has_no_side_panel():
+    source = _read(os.path.join(STATIC, "views", "translate.js"))
+    assert "tr-panel" not in source and "drawPanel" not in source
+    assert ".tr-panel" not in _read(os.path.join(STATIC, "app.css"))
+
+
+def test_translate_view_edits_in_the_entry():
+    source = _read(os.path.join(STATIC, "views", "translate.js"))
+    for needle in ("pendingNeighbour", "isShown", "tr-entry", 't("tr.origin.unknown")', '"Escape"'):
+        assert needle in source, needle
+    assert source.count("isComposing") >= 2
+
+
 def test_no_conditional_null_is_passed_to_replace_children():
     """replaceChildren est la méthode DOM : un null y devient le texte « null »,
     contrairement à l'aide h() qui l'ignore."""

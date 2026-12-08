@@ -3,7 +3,8 @@
 // Description :
 // Tests des règles pures de l'éditeur de traduction (gui/static/views/rows.js) : ligne
 // validable, cibles de la validation en masse, contenu envoyé à l'enregistrement,
-// validations conservées au rechargement, filtre par défaut. Lancé par
+// validations conservées au rechargement, filtre par défaut, voisine à traiter et ligne
+// affichée (entrée ouverte collante au filtre d'état). Lancé par
 // tests/test_gui_rows_js.py ; sort en erreur à la première assertion fausse.
 //
 // Date : 2026-12-08
@@ -17,7 +18,8 @@ import { readFileSync } from "node:fs";
 // CommonJS. Le charger par une URL data: le traite en module ES quelle que soit la version.
 const source = readFileSync(new URL("../../gui/static/views/rows.js", import.meta.url), "utf-8");
 const {
-  bulkTargets, buildChanges, defaultFilter, isValidatable, keepValidated, needsAction, statusOf,
+  bulkTargets, buildChanges, defaultFilter, isShown, isValidatable, keepValidated, needsAction,
+  pendingNeighbour, statusOf,
 } = await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
 const rows = [
@@ -72,5 +74,27 @@ assert.deepEqual(buildChanges([{ key: "review", state: "review", value: "Autre" 
 assert.equal(defaultFilter(rows), "review");
 assert.equal(defaultFilter(rows.filter((r) => r.state !== "review")), "todo");
 assert.equal(defaultFilter([rows[0]]), "all");
+
+// pendingNeighbour : prochaine ligne à traiter dans la liste affichée, en bouclant
+const v = [{ key: "a", state: "todo" }, { key: "b", state: "ok" }, { key: "c", state: "review" }];
+assert.equal(pendingNeighbour(v, "a", 1, {}, new Map()), "c");
+assert.equal(pendingNeighbour(v, "c", 1, {}, new Map()), "a");          // boucle
+assert.equal(pendingNeighbour(v, "a", -1, {}, new Map()), "c");
+assert.equal(pendingNeighbour(v, "zz", 1, {}, new Map()), "a");         // hors liste : depuis le début
+assert.equal(pendingNeighbour(v, "zz", -1, {}, new Map()), "c");        // hors liste : depuis la fin
+assert.equal(pendingNeighbour(v, "a", 1, {}, new Map([["c", "x"]])), null); // c validée, a exclue
+assert.equal(pendingNeighbour([], "a", 1, {}, new Map()), null);
+
+// isShown : entrée collante au filtre d'état, jamais à la recherche
+const r = { key: "$$$/K", reference: "Align all", value: "Align all", state: "todo" };
+const edited = { "$$$/K": "Tout aligner" };
+assert.equal(isShown(r, { filter: "todo", query: "", selected: null }, {}, new Map()), true);
+assert.equal(isShown(r, { filter: "todo", query: "", selected: null }, edited, new Map()), false); // Modifiée
+assert.equal(isShown(r, { filter: "todo", query: "", selected: "$$$/K" }, edited, new Map()), true); // collante
+assert.equal(isShown(r, { filter: "todo", query: "tout", selected: "$$$/K" }, edited, new Map()), true); // valeur saisie
+assert.equal(isShown(r, { filter: "todo", query: "zzz", selected: "$$$/K" }, edited, new Map()), false); // recherche
+assert.equal(isShown(r, { filter: "review", query: "", selected: null }, {}, new Map()), false);
+assert.equal(isShown(r, { filter: "changed", query: "", selected: null }, edited, new Map()), true);
+assert.equal(isShown(r, { filter: "all", query: "align", selected: null }, {}, new Map()), true);
 
 console.log("rows.js : OK");
