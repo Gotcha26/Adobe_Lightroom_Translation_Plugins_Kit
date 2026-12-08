@@ -233,7 +233,7 @@ def _runner_autosync(plugin_path: str, params: Optional[Dict]) -> Callable[[JobC
     return run
 
 
-_SESSION_RE = re.compile(r"^\d{8}_\d{6}$")
+_SESSION_RE = re.compile(r"^(\d{8}_\d{6})((?: \(\d+\))?)$")
 
 
 def _norm(path: str) -> str:
@@ -250,7 +250,8 @@ def _session_label(label: str) -> str:
     """Date lisible d'une session (YYYYMMDD_HHMMSS), sinon le libellé tel quel."""
     from tools.toolbox.restore_backup import format_timestamp
 
-    return format_timestamp(label) if _SESSION_RE.match(label) else label
+    match = _SESSION_RE.match(label)
+    return format_timestamp(match.group(1)) + match.group(2) if match else label
 
 
 def _translator_backup_sources(plugin_path: str) -> List[Tuple[str, str]]:
@@ -276,7 +277,8 @@ def _translator_backup_sources(plugin_path: str) -> List[Tuple[str, str]]:
             if not any(name.endswith(".bak") for name in os.listdir(path)):
                 continue
             number = int(match.group(1)) if match.group(1) else 1
-            found.append((number, stamp if number == 1 else "{} ({})".format(stamp, number), path))
+            suffix = "" if match.group(1) is None else " ({})".format(number)
+            found.append((number, stamp + suffix, path))
         for _number, label, path in sorted(found, reverse=True):
             sources.append((label, path))
     return sources

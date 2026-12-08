@@ -76,6 +76,23 @@ def test_list_backup_sources_includes_translator_saves(plugin_dir, isolated_conf
     found = [s for s in actions.list_backup_sources(plugin_dir) if s["path"] == result.backup_dir]
     assert len(found) == 1 and found[0]["files"] == 1
 
+def test_translator_backup_suffix_labels(plugin_dir, isolated_config):
+    import shutil
+    result, _before = _translator_save(plugin_dir)
+    session = os.path.dirname(result.backup_dir)
+    bak = os.path.join(result.backup_dir, "TranslatedStrings_fr.txt.bak")
+    for leaf in ("backups_1", "backups_2"):
+        os.makedirs(os.path.join(session, leaf))
+        shutil.copy(bak, os.path.join(session, leaf, "TranslatedStrings_fr.txt.bak"))
+    by_leaf = {os.path.basename(s["path"]): s for s in actions.list_backup_sources(plugin_dir)
+               if os.path.dirname(s["path"]) == session}
+    assert set(by_leaf) == {"backups", "backups_1", "backups_2"}
+    assert by_leaf["backups_1"]["label"] != by_leaf["backups"]["label"]
+    assert by_leaf["backups_1"]["label"].endswith(" (1)")
+    assert by_leaf["backups_2"]["label"].endswith(" (2)")
+    assert by_leaf["backups_2"]["date"][:4].isdigit() and by_leaf["backups_2"]["date"][4] == "-"
+    assert by_leaf["backups_2"]["date"].endswith(" (2)")
+
 def test_restore_translator_save_round_trip(plugin_dir, isolated_config):
     result, before = _translator_save(plugin_dir)
     path = os.path.join(plugin_dir, "TranslatedStrings_fr.txt")
