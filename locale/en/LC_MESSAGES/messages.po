@@ -1453,6 +1453,14 @@ msgstr "Unknown action"
 msgid "Aucun plugin valide sélectionné"
 msgstr "No valid plugin selected"
 
+#: gui/api.py:412
+msgid "Dossier introuvable"
+msgstr "Folder not found"
+
+#: gui/api.py:421
+msgid "Ouverture impossible : {error}"
+msgstr "Cannot open: {error}"
+
 #: gui/api.py:345 gui/api.py:411 gui/api.py:431 gui/jobs.py:43
 msgid "Une action est déjà en cours d'exécution."
 msgstr "An action is already running."

@@ -382,7 +382,8 @@ export function renderAction(ctx, params) {
         onclick: () => ctx.navigate("translate", { lang: nextLang }),
       }, fmt(t("result.translate_now"), { lang: nextLang })));
     }
-    const reportBox = h("div", { class: "report", hidden: true });
+    // Le chemin reste visible : le bouton « Ouvrir le rapport » ouvre le dossier, il ne le dévoile pas
+    const reportBox = h("div", { class: "report", hidden: !summary.report_dir });
     if (summary.report_dir) {
       const input = h("input", {
         type: "text", id: "report-path", class: "input", readonly: true, value: summary.report_dir,
@@ -401,11 +402,19 @@ export function renderAction(ctx, params) {
         },
       }, t("copy")));
       buttons.append(h("button", {
-        type: "button", class: "btn", "aria-expanded": "false",
-        onclick: (event) => {
-          reportBox.hidden = !reportBox.hidden;
-          event.currentTarget.setAttribute("aria-expanded", String(!reportBox.hidden));
-          if (!reportBox.hidden) reportBox.querySelector("input").select();
+        type: "button", class: "btn",
+        onclick: async (event) => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try {
+            await post("/api/open", { path: summary.report_dir });
+          } catch (e) {
+            // Échec de l'ouverture : le chemin affiché reste la porte de sortie
+            notify(e.message, "error");
+            input.select();
+          } finally {
+            button.disabled = false;
+          }
         },
       }, t("result.report")));
     }

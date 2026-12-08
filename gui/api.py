@@ -5,8 +5,8 @@ Dépendances : core, core.i18n, core.paths, gui.actions, gui.explorer, gui.jobs,
 
 Description :
 Routes JSON de l'interface web : état, chaînes d'interface, langue, explorateur de dossiers,
-plugin courant, configuration (valeurs validées), arrêt, actions (analyse / lancement), jobs,
-sauvegardes et traductions. Les opérations qui touchent le plugin ou la configuration (analyse,
+plugin courant, configuration (valeurs validées), arrêt, ouverture d'un dossier de sortie dans
+l'explorateur du système, actions (analyse / lancement), jobs, sauvegardes et traductions. Les opérations qui touchent le plugin ou la configuration (analyse,
 enregistrement, restauration, écriture de la configuration, arrêt) prennent le verrou des
 actions (`JobManager.exclusive`) : 409 si une action tourne. `Api.dispatch` s'appuie sur une table de routes exactes (méthode, chemin) puis
 sur une liste de routes paramétrées (méthode, expression régulière) ; les erreurs sont
@@ -24,6 +24,8 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 import os
 import re
 import shutil
+import subprocess
+import sys
 import threading
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -244,6 +246,16 @@ def _error(status: int, message: str) -> Response:
     return status, {"error": message}
 
 
+def open_in_file_manager(path: str) -> None:
+    """Ouvre `path` dans l'explorateur de fichiers du système (appel non bloquant)."""
+    if sys.platform == "win32":
+        os.startfile(path)  # type: ignore[attr-defined]  # appel API, pas de shell
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", path])
+    else:
+        subprocess.Popen(["xdg-open", path])
+
+
 class Api:
     """Routeur des requêtes `/api/*` (indépendant de la couche HTTP)."""
 
@@ -262,6 +274,7 @@ class Api:
             ("GET", "/api/config"): self._get_config,
             ("POST", "/api/config"): self._set_config,
             ("POST", "/api/quit"): self._quit,
+            ("POST", "/api/open"): self._open,
             ("GET", "/api/backups"): self._backups,
         }
         # Routes paramétrées, essayées dans l'ordre après la table exacte
@@ -388,6 +401,29 @@ class Api:
                     timer.start()
         except Busy:
             return _error(409, _("Une action est en cours, attendez la fin"))
+        return 200, {"ok": True}
+
+    def _open(self, query, body) -> Response:
+        """Ouvre un dossier de sortie du plugin dans l'explorateur de fichiers du système."""
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        raw = (body or {}).get("path")
+        if not isinstance(raw, str) or not raw:
+            return _error(400, _("Requête invalide"))
+        # Confinement : seul le dossier temporaire du plugin est ouvrable
+        root = os.path.realpath(get_i18n_kit_path(plugin))
+        real = os.path.realpath(raw)
+        try:
+            inside = os.path.commonpath([root, real]) == root
+        except ValueError:  # lecteurs différents (Windows)
+            inside = False
+        if not inside or not os.path.isdir(real):
+            return _error(400, _("Dossier introuvable"))
+        try:
+            open_in_file_manager(real)
+        except OSError as exc:
+            return _error(500, _("Ouverture impossible : {error}").format(error=exc))
         return 200, {"ok": True}
 
     # -- actions et jobs ------------------------------------------------

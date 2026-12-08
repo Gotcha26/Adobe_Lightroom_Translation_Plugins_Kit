@@ -5,7 +5,8 @@ Description :
 Garde-fous de la GUI web issus de la revue finale : sauts de ligne de l'éditeur, dossier de
 sauvegarde propre à chaque écriture, copie de sûreté de Restaurer, annulation de Préparer,
 verrou des actions (analyse, configuration, arrêt), validation de la configuration, en-tête
-Host, analyse à blanc sans effet et rechargement de la configuration du menu après la GUI.
+Host, analyse à blanc sans effet, confinement de l'ouverture d'un dossier dans l'explorateur
+du système et rechargement de la configuration du menu après la GUI.
 
 Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -342,6 +343,53 @@ def test_foreign_host_header_is_403(server, host):
         assert conn.getresponse().status == 403
     finally:
         conn.close()
+
+
+def _no_real_opening(monkeypatch):
+    """Remplace l'ouverture système par un enregistrement des chemins demandés."""
+    from gui import api as gui_api
+
+    opened = []
+    monkeypatch.setattr(gui_api, "open_in_file_manager", opened.append)
+    return opened
+
+
+def test_open_accepts_a_folder_of_the_plugin_temp_dir(server, plugin_dir, monkeypatch):
+    from core.paths import get_i18n_kit_path
+
+    opened = _no_real_opening(monkeypatch)
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    target = os.path.join(get_i18n_kit_path(plugin_dir), "2_Applicator", "20260101_000000")
+    os.makedirs(target)
+    status, body, _h = _call(server, "POST", "/api/open", {"path": target})
+    assert status == 200 and body == {"ok": True}
+    assert opened == [os.path.realpath(target)]
+
+
+@pytest.mark.parametrize("outside", ["plugin", "parent", "traversal", "missing"])
+def test_open_refuses_anything_outside_the_plugin_temp_dir(server, plugin_dir, monkeypatch, outside):
+    from core.paths import get_i18n_kit_path
+
+    opened = _no_real_opening(monkeypatch)
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    kit = get_i18n_kit_path(plugin_dir)
+    os.makedirs(kit, exist_ok=True)
+    path = {
+        "plugin": plugin_dir,
+        "parent": os.path.dirname(plugin_dir),
+        "traversal": os.path.join(kit, "..", ".."),
+        "missing": os.path.join(kit, "jamais_cree"),
+    }[outside]
+    status, body, _h = _call(server, "POST", "/api/open", {"path": path})
+    assert status == 400 and body["error"] == "Dossier introuvable"
+    assert opened == []
+
+
+def test_open_without_a_path_is_refused(server, plugin_dir, monkeypatch):
+    opened = _no_real_opening(monkeypatch)
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    assert _call(server, "POST", "/api/open", {})[0] == 400
+    assert opened == []
 
 
 def test_localhost_host_header_is_accepted(server):

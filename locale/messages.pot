@@ -1446,6 +1446,14 @@ msgstr ""
 msgid "Aucun plugin valide sélectionné"
 msgstr ""
 
+#: gui/api.py:412
+msgid "Dossier introuvable"
+msgstr ""
+
+#: gui/api.py:421
+msgid "Ouverture impossible : {error}"
+msgstr ""
+
 #: gui/api.py:345 gui/api.py:411 gui/api.py:431 gui/jobs.py:43
 msgid "Une action est déjà en cours d'exécution."
 msgstr ""
