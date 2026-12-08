@@ -123,7 +123,7 @@ Pour chaque fichier de langue (fr, de, es...) :
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v7.0                                        │
+│  TRANSLATION MANAGER v1.1.0                                      │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │  2. AUTO-SYNC ⭐ (maintenance)                                   │  ◄── Sélectionner

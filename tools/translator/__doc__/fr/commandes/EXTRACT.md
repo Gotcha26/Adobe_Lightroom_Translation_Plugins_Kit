@@ -87,10 +87,10 @@ Pour chaque clé :
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v7.0                                        │
+│  TRANSLATION MANAGER v1.1.0                                      │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│  4. EXTRACT (optionnel)                                          │  ◄── Sélectionner
+│  7. Options avancées → 3. EXTRACT (optionnel)                    │  ◄── Sélectionner
 │     Génère mini fichiers TRANSLATE_xx.txt pour traduction        │
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘

@@ -122,18 +122,18 @@ Un menu "Ready to go" s'affiche avec la configuration actuelle :
 
 Configuration:
 
-  1. Plugin ciblé       : D:\plugins\monPlugin.lrplugin [OK]
-  2. Sortie             : <plugin>/__i18n_tmp__/1_Extractor/<timestamp>/ (auto)
-  3. Préfixe LOC        : $$$/MonPlugin
-  4. Langue extraite    : en
-  5. Exclusions         : (aucun)
-  6. Long. min chaînes  : 3
-  7. Ignorer logs       : Oui
+  1. Plugin ciblé          : .../monPlugin.lrplugin [OK]
+  2. Dossier temporaire    : <plugin>/__i18n_tmp__/1_Extractor/<timestamp>/ (auto)
+  3. Préfixe LOC           : $$$/MonPlugin
+  4. Langue du plugin      : en
+  5. Fichiers à exclure    : (aucun)
+  6. Long. min chaînes     : 3
+  7. Inclure msg. logs     : Non
 
-──────────────────────────────────────────────────────────────
-  ENTRÉE  Lancer l'extraction
-  1-7     Modifier une option
-  0       Quitter
+────────────────────────────────────────────────────────────
+  ENTRÉE. Lancer l'extraction
+  1-7. Modifier une option
+  0. Quitter
 ```
 
 Appuyez sur **Entrée** pour lancer l'extraction, ou tapez un chiffre pour modifier une option.
@@ -152,11 +152,12 @@ python -m tools.extractor.main --plugin-path /chemin/vers/plugin.lrplugin [OPTIO
 |--------|-------------|--------|---------|
 | `--plugin-path` | Chemin du plugin **(obligatoire)** | — | `./monPlugin.lrplugin` |
 | `--output-dir` | Répertoire de sortie personnalisé | `<plugin>/__i18n_tmp__/1_Extractor/` | `./output` |
-| `--prefix` | Préfixe des clés LOC | `$$$/Piwigo` | `$$$/MonApp` |
-| `--lang` | Code langue de base | `en` | `fr`, `de`, `es` |
+| `--prefix` | Préfixe des clés LOC | préfixe configuré (`$$$/Plugin` sans configuration locale) | `$$$/MonApp` |
+| `--lang` | Code langue de base | langue de référence configurée (`en`) | `fr`, `de`, `es` |
 | `--exclude` | Fichiers à exclure (répétable) | — | `--exclude test.lua` |
 | `--min-length` | Longueur minimale des chaînes | `3` | `5` |
 | `--no-ignore-log` | Inclure les lignes de log | `false` | — |
+| `--yes` | Aucune question (l'Extractor n'en pose pas en mode CLI) | `false` | — |
 
 #### Exemples
 
@@ -244,15 +245,20 @@ Instructions détaillées pour ***Applicator*** :
       "replacements": [
         {
           "line_num": 42,
+          "pattern": "title",
+          "is_concatenated": false,
           "original_line": "title = \"Submit\",",
           "replaced_line": "title = LOC \"$$$/Piwigo/Dialog/Submit=Submit\",",
           "members": [
             {
               "original_text": "Submit",
+              "base_text": "Submit",
               "loc_key": "$$$/Piwigo/Dialog/Submit",
               "leading_spaces": 0,
               "trailing_spaces": 0,
-              "suffix": ""
+              "suffix": "",
+              "replacement": "LOC \"$$$/Piwigo/Dialog/Submit=Submit\"",
+              "column": 8
             }
           ]
         }
@@ -261,6 +267,8 @@ Instructions détaillées pour ***Applicator*** :
   }
 }
 ```
+
+`original_line` est la ligne source réelle (sans son indentation) ; `column` est la position du littéral dans cette ligne. ***Applicator*** s'en sert pour remplacer le bon littéral quand le même texte apparaît plusieurs fois sur la ligne (par exemple dans un appel de log).
 
 ### `extraction_report.txt`
 
@@ -278,6 +286,7 @@ Préfixe: $$$/Piwigo
 LÉGENDE:
   ⬅️   = Espace(s) en DÉBUT de chaîne
   ➡️   = Espace(s) en FIN de chaîne
+  ⬅️➡️ = Espaces des DEUX côtés
   🔚  = Suffixe détecté (" - ", " -", "...")
   🔗  = Membre d'une chaîne concaténée
 
@@ -463,7 +472,14 @@ callStatus.statusMsg = "Téléchargement..."   -- ✓ Extrait
 ```lua
 -- Logs (ignorés par défaut)
 log:info("Debug info")           -- ✗ Ignoré
+logger:warn("Attention")         -- ✗ Ignoré
 logError("Erreur technique")     -- ✗ Ignoré
+logInfo{ title = "Debug" }       -- ✗ Ignoré (appel avec une table)
+logInfo "Debug info"             -- ✗ Ignoré (appel avec une chaîne)
+log:info(                        -- ✗ Ignoré jusqu'à la parenthèse fermante
+    "Message sur",
+    "plusieurs lignes")
+log:info("x"); title = "Export"  -- ✓ "Export" extrait, seul l'argument du log est ignoré
 
 -- Valeurs techniques
 method = "POST"                  -- ✗ Ignoré (méthode HTTP)
@@ -479,6 +495,8 @@ x = "OK"                         -- ✗ Ignoré si min_length > 2
 -- Identifiants techniques
 color = "red"                    -- ✗ Ignoré (snake_case, minuscules)
 ```
+
+Les appels de log reconnus (voir `LOG_LINE_REGEX` dans `config.py`) sont `log:` / `logger:` suivis d'une méthode (`log:info`, `logger:trace`…), `log`, `logInfo`, `logWarn`, `logError`, `logTrace`, `logDebug`, ainsi que `info:`, `warn:`, `error:`… ; l'argument peut être entre parenthèses, une table `{ … }` ou une chaîne seule. Seuls les arguments de l'appel sont ignorés, jusqu'à la parenthèse ou l'accolade fermante même sur plusieurs lignes : le code qui suit est analysé. Un identifiant voisin (`catalog:`, `dialog(`) ou le mot « log » dans une chaîne (`title = "See log(s)"`) n'est pas pris pour un log.
 
 ### Liste complète des contextes détectés
 
@@ -826,6 +844,8 @@ Ajoutez `__i18n_tmp__/` à votre `.gitignore`.
 
 | Version | Date | Modifications |
 |---------|------|---------------|
+| Kit (non publiée) | 2026-12 | Logs ignorés aussi sous les formes `logger:info(...)`, `log:info{...}`, `logInfo "..."` et sur plusieurs lignes, seuls leurs arguments étant ignorés ; `column` des membres ; `original_line` = ligne source réelle ; échappements `\ddd` décodés ; commentaires bloc en milieu de ligne — voir [CHANGELOG.md](../../../../CHANGELOG.md) |
+| Kit 1.1.0 | 2026-11-08 | Version unique du kit (`core.__version__`) ; guillemets échappés `\"` et commentaires `--[[ ]]` ; suffixe `Colon` des clés (`replacements.json` antérieurs à régénérer) |
 | 5.2 | 2026-02-02 | Nettoyage |
 | 5.1 | 2026-01-30 | Menu interactif "Ready to go", centralisation des outputs dans `__i18n_tmp__/` |
 | 5.0 | 2026-01-29 | Refactoring complet en modules séparés, support multi-ligne |

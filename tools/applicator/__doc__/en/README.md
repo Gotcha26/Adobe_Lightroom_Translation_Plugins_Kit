@@ -117,21 +117,21 @@ A "Ready to go" menu displays with the current configuration:
 
 ```
 ══════════════════════════════════════════════════════════════
-        APPLICATOR - Application of Localizations
+              APPLICATOR - Apply localizations
 ══════════════════════════════════════════════════════════════
 
 Configuration:
 
-  1. Plugin             : D:\plugins\myPlugin.lrplugin [OK]
-  2. Extraction         : <plugin>/__i18n_tmp__/1_Extractor/20260130_150000 [OK]
-  3. Simulation mode    : No (real modifications)
-  4. .bak Backups       : Yes (recommended)
-     Output             : <plugin>/__i18n_tmp__/2_Applicator/<timestamp>/
+  1. Plugin                : .../myPlugin.lrplugin [OK]
+  2. Extraction            : <plugin>/__i18n_tmp__/1_Extractor/20260130_150000 [OK]
+  3. Simulation mode       : No (real modifications)
+  4. .bak backups          : Yes (recommended)
+     Output                : <plugin>/__i18n_tmp__/2_Applicator/<timestamp>/
 
-──────────────────────────────────────────────────────────────
-  ENTER   Start application
-  1-4     Modify an option
-  0       Quit
+────────────────────────────────────────────────────────────
+  ENTER. Run application
+  1-4. Modify an option
+  0. Quit
 ```
 
 ### CLI Mode
@@ -209,15 +209,15 @@ LOCALIZATION REPORT - PiwigoPublish Plugin
 
 GLOBAL STATISTICS
 --------------------------------------------------------------------------------
-Files processed          : 12
-Files modified           : 8
-Lines modified           : 156
-Strings replaced         : 142
-Strings ignored          : 14
-Errors                   : 0
+Files processed         : 12
+Files modified          : 8
+Lines modified          : 156
+Strings replaced        : 142
+Strings ignored         : 14
+Errors                  : 0
 
 ================================================================================
-MODIFICATIONS MADE
+MODIFICATIONS APPLIED
 ================================================================================
 
 --------------------------------------------------------------------------------
@@ -225,8 +225,8 @@ File: MyDialog.lua
 --------------------------------------------------------------------------------
 
   Line 42:
-  BEFORE : title = "Submit",
-  AFTER  : title = LOC "$$$/Piwigo/Dialog/Submit=Submit",
+  BEFORE: title = "Submit",
+  AFTER : title = LOC "$$$/Piwigo/Dialog/Submit=Submit",
     - "Submit" -> $$$/Piwigo/Dialog/Submit
 
 ...
@@ -238,7 +238,7 @@ POST-PROCESSING RECOMMENDATIONS
 1. Verify modifications with Git diff
 2. RESTART Lightroom Classic (reload is not enough)
 3. Verify that TranslatedStrings_fr.txt exists at the root
-4. Test the text in the interface
+4. Test the texts in the interface
 ```
 
 ### Backup Restoration
@@ -378,7 +378,7 @@ flowchart TD
     end
 
     subgraph Member["For each member"]
-        D --> E["Search string<br/>(double quotes)"]
+        D --> E["Search string<br/>(double quotes,<br/>outside comments)"]
         E --> F{"Already in<br/>a LOC ?"}
         F -->|Yes| G["Ignore<br/>(already localized)"]
         F -->|No| H["Build LOC call"]
@@ -497,7 +497,19 @@ text = "OK" .. separator .. "OK"
 text = LOC "$$$/App/OK=OK" .. separator .. LOC "$$$/App/OK2=OK"
 ```
 
-***Applicator*** avoids duplicates by tracking already-used positions.
+***Applicator*** avoids duplicates by tracking already-used positions. When `replacements.json` provides the literal's `column`, that occurrence is the one replaced (for instance the UI label rather than the same text inside a log call on the same line).
+
+### Lua Comments Ignored
+
+To locate the literal to replace, ***Applicator*** ignores Lua comments (`-- …` and `--[[ … ]]` block comments, including multi-line ones):
+
+```lua
+--[[ the old "Submit" is no longer used ]]
+title = "Submit", -- the apostrophe ('s) or the "Submit" of this comment do no harm
+```
+
+- a quote or an apostrophe inside a comment no longer shifts literal detection;
+- a literal inside a comment is **never** replaced: only `title = "Submit"` becomes `title = LOC "…=Submit"`.
 
 ---
 
@@ -618,7 +630,7 @@ python -m tools.extractor.main --plugin-path ./plugin.lrplugin
 
 **Solutions**:
 1. Run ***Extractor*** again to update `replacements.json`
-2. Check the report "IGNORED STRINGS" section
+2. Check the report "STRINGS IGNORED" section
 
 ### Lightroom Doesn't Display Translations
 
@@ -670,6 +682,8 @@ No, the `LOC "$$$/Key=Default"` format is imposed by the Lightroom SDK.
 
 | Version | Date | Modifications |
 |---------|------|---------------|
+| Kit (unreleased) | 2026-12 | Lua comments ignored when locating the literal; member `column` honoured; fallback `.bak` in `<plugin>/__i18n_tmp__/backups/` — see [CHANGELOG.md](../../../../CHANGELOG.md) |
+| Kit 1.1.0 | 2026-11-08 | Single kit version (`core.__version__`); `.bak` files stored following the plugin tree; `--yes` option; non-UTF-8 `.lua` files reported without aborting the run |
 | 7.2 | 2026-02 | Translation management: 3 cases + sub-menu + AUTOSYNC |
 | 7.0 | 2026-01 | `__i18n_tmp__/` structure with auto-detection Extractor |
 | 6.x | 2025-12 | Removed single quotes support (double quotes only) |

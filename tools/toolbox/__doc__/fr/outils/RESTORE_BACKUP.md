@@ -6,7 +6,15 @@
 
 ## 🎯 Objectif
 
-***Restore_backup*** restaure les fichiers `.lua` du plugin depuis leurs sauvegardes `.bak` générées par ***Applicator***. Cet outil permet de revenir à l'état précédent après une application incorrecte des localisations.
+***Restore_backup*** restaure les fichiers du plugin depuis leurs sauvegardes `.bak`, en priorité celles générées par ***Applicator***. Cet outil permet de revenir à l'état précédent après une application incorrecte des localisations.
+
+Sources proposées, dans cet ordre :
+
+1. les sessions ***Applicator*** : `__i18n_tmp__/2_Applicator/<timestamp>/backups/` (de la plus récente à la plus ancienne) ;
+2. le dossier de **repli** : `<plugin>/__i18n_tmp__/backups/` (sauvegardes faites hors session) ;
+3. l'**ancien format** : `<plugin>/backups/` (laissé par des versions antérieures, qui n'y écrivent plus).
+
+Seuls les dossiers contenant au moins un `.bak` sont proposés. Dans tous les cas, les `.bak` suivent l'arborescence relative au plugin et sont restaurés à leur place d'origine.
 
 ---
 
@@ -43,7 +51,9 @@ flowchart LR
 | Type | Description |
 |------|-------------|
 | **Entrée** | Fichiers `.bak` dans `__i18n_tmp__/2_Applicator/<timestamp>/backups/` |
-| **Sortie** | Fichiers `.lua` restaurés dans le plugin |
+| **Entrée (repli)** | Fichiers `.bak` dans `__i18n_tmp__/backups/` |
+| **Entrée (ancien format)** | Fichiers `.bak` dans `<plugin>/backups/` |
+| **Sortie** | Fichiers restaurés dans le plugin |
 
 ---
 
@@ -54,14 +64,14 @@ flowchart LR
 ```mermaid
 flowchart TD
     A["Lancer Restore_backup"] --> B["Saisir chemin plugin"]
-    B --> C["Rechercher sessions Applicator"]
-    C --> D{"Sessions trouvées ?"}
+    B --> C["Rechercher sessions Applicator<br/>puis dossiers repli / ancien format"]
+    C --> D{"Sources trouvées ?"}
 
-    D -->|Oui| E["Afficher liste sessions"]
+    D -->|Oui| E["Afficher la liste des sauvegardes"]
     D -->|Non| F["Chercher backups legacy"]
 
-    E --> G["Présélectionner la plus récente"]
-    G --> H["Sélectionner session"]
+    E --> G["Présélectionner la première<br/>(session la plus récente)"]
+    G --> H["Sélectionner une source"]
     H --> I["Charger fichiers .bak"]
 
     F --> I
@@ -97,14 +107,14 @@ python -m tools.toolbox.restore_backup
 
 Le menu interactif guide l'utilisateur à travers :
 1. Sélection du plugin
-2. Choix de la session de backup
+2. Choix de la sauvegarde (session Applicator, repli ou ancien format)
 3. Confirmation de restauration
 4. Suppression optionnelle des `.bak`
 
 ### Mode CLI direct
 
 ```bash
-# Restauration de la dernière session
+# Restauration de la dernière session (à défaut : repli, puis ancien format)
 python -m tools.toolbox.restore_backup /path/to/plugin.lrplugin
 
 # Avec plugin pré-configuré (via LocalisationToolKit)
@@ -134,17 +144,24 @@ python -m tools.toolbox.restore_backup --default-plugin /path/to/plugin.lrplugin
      Chemin: D:\Lightroom\piwigoPublish.lrplugin
 
 [INFO] 3 session(s) Applicator trouvée(s) dans __i18n_tmp__/
+[INFO] 2 autre(s) dossier(s) de sauvegarde trouvé(s)
 
-Sessions Applicator avec backups disponibles
-────────────────────────────────────────────────────────────────────
+Sauvegardes disponibles
+────────────────────────────────────────────────────────────
 
   1. [DERNIÈRE] 2026-02-01 15:30:45 (14 fichier(s))
   2.            2026-01-28 10:15:22 (12 fichier(s))
   3.            2026-01-25 09:00:00 (10 fichier(s))
+  4.            repli (<plugin>/__i18n_tmp__/backups) (2 fichier(s))
+  5.            ancien format (<plugin>/backups) (6 fichier(s))
   0. Annuler
 
-Choisir une session [1 par défaut]:
+Choisir une session [1 par défaut]: 1
+
+[OK] Sauvegarde sélectionnée : 2026-02-01 15:30:45
 ```
+
+Les sources hors session (repli, ancien format) viennent toujours après les sessions et ne portent jamais la marque `[DERNIÈRE]`.
 
 ### Liste des fichiers
 
@@ -203,9 +220,9 @@ Fichiers restaurés: 14
 
 ```mermaid
 flowchart TD
-    A["find_applicator_sessions(plugin_path)"] --> B["Construire chemin __i18n_tmp__"]
-    B --> C["Lister sous-dossiers"]
-    C --> D["Filtrer *Applicator*"]
+    A["find_restore_sources(plugin_path)"] --> A1["find_applicator_sessions(plugin_path)"]
+    A1 --> B["Construire chemin __i18n_tmp__"]
+    B --> D["Dossier outil au nom exact<br/>2_Applicator ou Applicator"]
     D --> E["Pour chaque session (timestamp)"]
     E --> F{"Format YYYYMMDD_HHMMSS ?"}
     F -->|Oui| G{"Dossier backups/ existe ?"}
@@ -215,16 +232,19 @@ flowchart TD
     I -->|Oui| J["Ajouter à la liste"]
     I -->|Non| H
     J --> K["Trier par timestamp décroissant"]
-    K --> L["Retourner liste"]
+    K --> M["Ajouter find_backup_sources(plugin_path) :<br/>repli __i18n_tmp__/backups, puis ancien backups/<br/>(s'ils contiennent un .bak)"]
+    M --> L["Retourner liste"]
 ```
+
+Les sessions sont reconnues par leur nom exact (`core.paths.find_session_dirs`) : un dossier dont le nom contient seulement « applicator » n'est jamais pris pour une session.
 
 ### Création des paires de fichiers
 
 ```mermaid
 flowchart TD
-    A["find_backup_pairs_in_dir(backup_dir, plugin_path)"] --> B["Lister fichiers dans backup_dir"]
+    A["find_backup_pairs_in_dir(backup_dir, plugin_path)"] --> B["Parcourir backup_dir<br/>(sous-dossiers compris)"]
     B --> C["Pour chaque fichier .bak"]
-    C --> D["Extraire nom sans .bak"]
+    C --> D["Chemin relatif à backup_dir, sans .bak"]
     D --> E["Construire chemin cible dans plugin"]
     E --> F["Créer paire (lua_path, bak_path)"]
     F --> G["Trier par nom"]
@@ -254,7 +274,7 @@ flowchart TD
 
 ### Mode legacy
 
-Si aucune session Applicator n'est trouvée dans `__i18n_tmp__/`, l'outil recherche les backups "legacy" :
+Si aucune source n'est trouvée (ni session Applicator, ni dossier de repli, ni ancien `backups/`), l'outil recherche les backups "legacy" :
 
 ```
 [ATTENTION] Aucune session Applicator trouvée dans __i18n_tmp__/
@@ -272,9 +292,13 @@ Ce mode cherche les fichiers `.lua.bak` placés directement à côté des fichie
 
 ### Présélection automatique
 
-La session la plus récente est **présélectionnée par défaut** :
-- Marquée `[DERNIÈRE]` dans la liste
+La première source de la liste est **présélectionnée par défaut** :
+- c'est la session la plus récente, marquée `[DERNIÈRE]` ; sans session Applicator, c'est le dossier de repli (ou, à défaut, l'ancien format), sans marque
 - Entrée vide = sélection automatique
+
+### Contenu d'un `.bak` de repli
+
+Un `.bak` déjà présent dans le dossier de repli n'est jamais écrasé : le premier écrivain gagne, comme dans une session. Après plusieurs INJECT ou SYNC hors session, le `.bak` conserve donc l'état du fichier **avant la première** de ces opérations.
 
 ```
 Choisir une session [1 par défaut]: ↵
@@ -300,9 +324,12 @@ flowchart LR
         E["Fichiers .lua"]
     end
 
+    F["Sauvegardes hors session<br/>__i18n_tmp__/backups (repli)<br/>backups/ (ancien format)"]
+
     A -->|"Modifie"| E
     A -->|"Sauvegarde dans"| B
     B -->|"Source pour"| C
+    F -->|"Source pour"| C
     C -->|"Restaure"| E
     D -->|"Peut supprimer"| B
 
@@ -318,12 +345,13 @@ flowchart LR
 | Module source | `restore_backup.py` |
 | Fonction principale | `main()` |
 | Recherche sessions | `find_applicator_sessions()` |
+| Toutes les sources | `find_restore_sources()` (sessions + `core.paths.find_backup_sources()`) |
 | Paires fichiers | `find_backup_pairs_in_dir()` |
 | Paires legacy | `find_backup_pairs_legacy()` |
 | Restauration | `restore_files()` |
 | Suppression .bak | `delete_backups()` |
 | Menu interactif | `interactive_menu()` |
-| Sélection session | `select_backup_session()` |
+| Sélection de la source | `select_backup_session()` |
 
 ---
 

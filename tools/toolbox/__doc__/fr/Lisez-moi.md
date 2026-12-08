@@ -121,10 +121,13 @@ plugin.lrplugin/
     │       └── backups/        ← Fichiers .bak
     │           ├── Dialog.lua.bak
     │           └── Settings.lua.bak
-    └── 3_Translator/           ← Sorties Translator
-        └── <timestamp>/
-            └── TranslatedStrings_*.txt
+    ├── 3_Translator/           ← Sorties Translator
+    │   └── <timestamp>/
+    │       └── TranslatedStrings_*.txt
+    └── backups/                ← Sauvegardes de repli (hors session)
 ```
+
+Sans session (ni chemin de plugin connu), INJECT, SYNC ou Applicator sauvegardent dans le dossier de repli `__i18n_tmp__/backups/`. Un `.bak` déjà présent n'y est jamais écrasé : il conserve l'état d'origine du fichier. Un ancien dossier `<plugin>/backups/` laissé par des versions antérieures n'est plus alimenté, mais reste proposé à la restauration.
 
 ---
 
@@ -165,7 +168,7 @@ flowchart LR
 
 📄 **Documentation complète** : [outils/RESTORE_BACKUP.md](outils/RESTORE_BACKUP.md)
 
-Restaure les fichiers `.lua` depuis leurs sauvegardes `.bak`.
+Restaure les fichiers du plugin depuis leurs sauvegardes `.bak` : sessions Applicator d'abord, puis dossier de repli `__i18n_tmp__/backups/` et ancien format `<plugin>/backups/`.
 
 ```mermaid
 flowchart LR
@@ -188,9 +191,9 @@ flowchart LR
 ```
 
 **Fonctionnalités** :
-- Sélection de session (plusieurs backups horodatés)
+- Sélection de la source (sessions horodatées, puis repli et ancien format)
 - Présélection automatique de la session la plus récente
-- Mode dry-run (simulation)
+- Liste des fichiers (`[REMPLACER]` / `[NOUVEAU]`) et confirmation avant toute copie
 - Suppression optionnelle des `.bak` après restauration
 
 ---
@@ -226,7 +229,7 @@ flowchart TD
 | Application incorrecte | **Restore_backup** | Session récente |
 | Libérer de l'espace | **Delete_temp_dir** | Backups uniquement |
 | Avant commit Git | **Delete_temp_dir** | Tout supprimer |
-| Tests itératifs | **Restore_backup** | Mode dry-run |
+| Tests itératifs | **Restore_backup** | Session récente, `.bak` conservés |
 | Changer de plugin | **Delete_temp_dir** | Backups uniquement |
 
 ---
@@ -256,8 +259,11 @@ flowchart TD
 ### Aucun backup disponible
 
 ```
-[ATTENTION] Aucune session Applicator trouvée
+[ATTENTION] Aucune session Applicator trouvée dans __i18n_tmp__/
+Recherche des backups legacy (.lua.bak à côté des fichiers)...
 ```
+
+Ce message n'apparaît que si aucune autre source n'existe non plus (dossier de repli `__i18n_tmp__/backups/`, ancien `<plugin>/backups/`).
 
 **Causes** :
 - Applicator jamais exécuté
@@ -275,6 +281,8 @@ git checkout HEAD -- plugin.lrplugin/*.lua
 
 | Version | Date | Modifications |
 |---------|------|---------------|
+| Kit (non publiée) | 2026-12 | Restore_backup : propose aussi le dossier de repli `__i18n_tmp__/backups/` et l'ancien `<plugin>/backups/` après les sessions ; un `.bak` de repli n'est plus écrasé |
+| Kit 1.1.0 | 2026-11-08 | Version unique du kit (`core.__version__`) affichée par les bannières ; sessions reconnues par leur nom exact ; `.bak` rangés selon l'arborescence du plugin — voir [CHANGELOG.md](../../../../CHANGELOG.md) |
 | 3.0 | 2026-02-01 | Restore_backup : présélection session récente, intégration menu_generator |
 | 2.0 | 2026-02-01 | Delete_temp_dir : suppression sélective (backups/tout) |
 | 1.0 | 2026-01-30 | Version initiale des deux outils |

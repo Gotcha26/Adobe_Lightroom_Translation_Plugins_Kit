@@ -117,23 +117,23 @@ A "Ready to go" menu displays with the current configuration:
 
 ```
 ══════════════════════════════════════════════════════════════
-        EXTRACTOR - Extraction of Localizable Strings
+          EXTRACTOR - Extract localizable strings
 ══════════════════════════════════════════════════════════════
 
 Configuration:
 
-  1. Target plugin      : D:\plugins\myPlugin.lrplugin [OK]
-  2. Output             : <plugin>/__i18n_tmp__/1_Extractor/<timestamp>/ (auto)
-  3. LOC prefix         : $$$/MyPlugin
-  4. Extracted language : en
-  5. Exclusions         : (none)
-  6. Minimum string length : 3
-  7. Ignore logs        : Yes
+  1. Target plugin         : .../myPlugin.lrplugin [OK]
+  2. Temporary folder      : <plugin>/__i18n_tmp__/1_Extractor/<timestamp>/ (auto)
+  3. LOC prefix            : $$$/MyPlugin
+  4. Plugin language       : en
+  5. Files to exclude      : (none)
+  6. Min string length     : 3
+  7. Add logs msg.         : No
 
-──────────────────────────────────────────────────────────────
-  ENTER   Start extraction
-  1-7     Modify an option
-  0       Quit
+────────────────────────────────────────────────────────────
+  ENTER. Run extraction
+  1-7. Modify an option
+  0. Quit
 ```
 
 Press **Enter** to start extraction, or type a number to modify an option.
@@ -152,11 +152,12 @@ python -m tools.extractor.main --plugin-path /path/to/plugin.lrplugin [OPTIONS]
 |--------|-------------|---------|---------|
 | `--plugin-path` | Plugin path **(required)** | — | `./myPlugin.lrplugin` |
 | `--output-dir` | Custom output directory | `<plugin>/__i18n_tmp__/1_Extractor/` | `./output` |
-| `--prefix` | LOC key prefix | `$$$/Piwigo` | `$$$/MyApp` |
-| `--lang` | Base language code | `en` | `fr`, `de`, `es` |
+| `--prefix` | LOC key prefix | configured prefix (`$$$/Plugin` without local configuration) | `$$$/MyApp` |
+| `--lang` | Base language code | configured reference language (`en`) | `fr`, `de`, `es` |
 | `--exclude` | Files to exclude (repeatable) | — | `--exclude test.lua` |
 | `--min-length` | Minimum string length | `3` | `5` |
 | `--no-ignore-log` | Include log lines | `false` | — |
+| `--yes` | No question (the Extractor asks none in CLI mode) | `false` | — |
 
 #### Examples
 
@@ -244,15 +245,20 @@ Detailed instructions for ***Applicator***:
       "replacements": [
         {
           "line_num": 42,
+          "pattern": "title",
+          "is_concatenated": false,
           "original_line": "title = \"Submit\",",
           "replaced_line": "title = LOC \"$$$/Piwigo/Dialog/Submit=Submit\",",
           "members": [
             {
               "original_text": "Submit",
+              "base_text": "Submit",
               "loc_key": "$$$/Piwigo/Dialog/Submit",
               "leading_spaces": 0,
               "trailing_spaces": 0,
-              "suffix": ""
+              "suffix": "",
+              "replacement": "LOC \"$$$/Piwigo/Dialog/Submit=Submit\"",
+              "column": 8
             }
           ]
         }
@@ -261,6 +267,8 @@ Detailed instructions for ***Applicator***:
   }
 }
 ```
+
+`original_line` is the real source line (without its indentation); `column` is the position of the literal in that line. ***Applicator*** uses it to replace the right literal when the same text appears several times on the line (for instance in a log call).
 
 ### `extraction_report.txt`
 
@@ -276,10 +284,11 @@ Plugin: ./piwigoPublish.lrplugin
 Prefix: $$$/Piwigo
 
 LEGEND:
-  ⬅️   = Space(s) at START of string
-  ➡️   = Space(s) at END of string
+  ⬅️   = Space(s) at the BEGINNING of string
+  ➡️   = Space(s) at the END of string
+  ⬅️➡️ = Spaces on BOTH sides
   🔚  = Suffix detected (" - ", " -", "...")
-  🔗  = Member of concatenated string
+  🔗  = Member of a concatenated string
 
 STATISTICS
 --------------------------------------------------------------------------------
@@ -288,7 +297,7 @@ Files with strings         : 14
 Total strings found        : 381
 Unique keys                : 272
 Log lines ignored          : 45
-Technical strings ignored  : 23
+Technical strings ignored   : 23
 ...
 ```
 
@@ -463,7 +472,14 @@ callStatus.statusMsg = "Downloading..."   -- ✓ Extracted
 ```lua
 -- Logs (ignored by default)
 log:info("Debug info")           -- ✗ Ignored
+logger:warn("Warning")           -- ✗ Ignored
 logError("Technical error")      -- ✗ Ignored
+logInfo{ title = "Debug" }       -- ✗ Ignored (call with a table)
+logInfo "Debug info"             -- ✗ Ignored (call with a string)
+log:info(                        -- ✗ Ignored up to the closing parenthesis
+    "Message over",
+    "several lines")
+log:info("x"); title = "Export"  -- ✓ "Export" extracted, only the log argument is ignored
 
 -- Technical values
 method = "POST"                  -- ✗ Ignored (HTTP method)
@@ -479,6 +495,8 @@ x = "OK"                         -- ✗ Ignored if min_length > 2
 -- Technical identifiers
 color = "red"                    -- ✗ Ignored (snake_case, lowercase)
 ```
+
+Recognised log calls (see `LOG_LINE_REGEX` in `config.py`) are `log:` / `logger:` followed by a method (`log:info`, `logger:trace`…), `log`, `logInfo`, `logWarn`, `logError`, `logTrace`, `logDebug`, as well as `info:`, `warn:`, `error:`…; the argument may be in parentheses, a `{ … }` table or a lone string. Only the arguments of the call are ignored, up to the closing parenthesis or brace even across several lines: the code that follows is analysed. A neighbouring identifier (`catalog:`, `dialog(`) or the word "log" inside a string (`title = "See log(s)"`) is not taken for a log.
 
 ### Complete List of Detected Contexts
 
@@ -826,6 +844,8 @@ Add `__i18n_tmp__/` to your `.gitignore`.
 
 | Version | Date | Modifications |
 |---------|------|---------------|
+| Kit (unreleased) | 2026-12 | Logs also ignored as `logger:info(...)`, `log:info{...}`, `logInfo "..."` and over several lines, only their arguments being ignored; members carry their `column`; `original_line` = real source line; `\ddd` escapes decoded; mid-line block comments — see [CHANGELOG.md](../../../../CHANGELOG.md) |
+| Kit 1.1.0 | 2026-11-08 | Single kit version (`core.__version__`); escaped quotes `\"` and `--[[ ]]` comments; `Colon` key suffix (older `replacements.json` must be regenerated) |
 | 5.2 | 2026-02-02 | Cleanup |
 | 5.1 | 2026-01-30 | "Ready to go" interactive menu, output centralization in `__i18n_tmp__/` |
 | 5.0 | 2026-01-29 | Complete refactoring into separate modules, multi-line support |
