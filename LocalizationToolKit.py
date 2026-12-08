@@ -54,6 +54,7 @@ import os
 import sys
 import json
 import subprocess
+import time
 from typing import Dict, Optional, List, Tuple
 
 # Ajouter le répertoire courant au path pour importer common
@@ -646,12 +647,46 @@ class ToolLauncher:
 
         print(_("Interface ouverte : {url}").format(url=server.url))
         print(_("Ctrl+C pour arrêter"))
+        # Une action redirige stdout vers son journal : le terminal est mémorisé avant
+        console = sys.stdout
         try:
             server.serve_forever()
         except KeyboardInterrupt:
-            server.shutdown()
-            print("\n" + _("Interface fermée"))
+            print(file=console)
+            self._stop_gui(server, console)
+            print(_("Interface fermée"))
+        else:
+            self._stop_gui(server, console)
         return True
+
+    @staticmethod
+    def _stop_gui(server, console=None) -> None:
+        """Arrête le serveur de la GUI sans couper une action en cours : attend d'abord sa fin.
+
+        Le verrou des actions est tenu pendant l'arrêt, pour qu'aucune action ne démarre entre la
+        fin de l'attente et l'arrêt du serveur. Le message d'attente va sur `console` (le
+        terminal), car stdout est redirigé vers le journal de l'action en cours.
+        """
+        from gui.jobs import Busy  # import paresseux (comme GuiServer)
+
+        console = console or sys.stdout
+        announced = False
+        while True:
+            try:
+                with server.jobs.exclusive():
+                    server.shutdown()
+                return
+            except Busy:
+                job = server.jobs.current()
+                if job is None:
+                    # Opération courte (analyse, enregistrement) : on retente aussitôt après
+                    time.sleep(0.05)
+                    continue
+                if not announced:
+                    print(_("Action en cours, attente de la fin…"), file=console, flush=True)
+                    announced = True
+                # Attente par tranches : reste interruptible sous Windows
+                server.jobs.wait(job.id, 0.5)
 
     def run_autosync(self, assume_yes: bool = False) -> bool:
         """Lance la commande AUTOSYNC du Translator.
@@ -1041,6 +1076,9 @@ class MainMenu:
                 self.configure_paths()
             elif choice == '8':
                 self.launcher.run_gui()
+                # La GUI a pu modifier config.local.json : le menu repart de la configuration enregistrée
+                self.config = ConfigManager(self.base_dir)
+                self.launcher = ToolLauncher(self.base_dir, self.config)
                 input(f"\n{c.DIM}" + _("Appuyez sur ENTRÉE pour continuer...") + f"{c.RESET}")
             else:
                 print(c.error(_("Choix invalide")))
