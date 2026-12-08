@@ -129,7 +129,7 @@ Automatically used by ***LocalizationToolKit.py*** to pass the plugin path.
 
 ```
 ══════════════════════════════════════════════════════════════════════
-  TEMPORARY FOLDER CLEANUP (v1.1.0)
+  TEMPORARY FOLDER CLEANUP (v1.2.0)
 ══════════════════════════════════════════════════════════════════════
 
 [OK] Plugin: piwigoPublish.lrplugin

@@ -145,7 +145,7 @@ python -m tools.translator.main compare-langs --lang1 it --lang2 en --locales ./
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v1.1.0                                      │
+│  TRANSLATION MANAGER v1.2.0                                      │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │  7. Advanced options → 2. COMPARE-LANGS                          │  ◄── Select

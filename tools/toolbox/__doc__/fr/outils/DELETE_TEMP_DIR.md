@@ -129,7 +129,7 @@ Utilisé automatiquement par ***LocalizationToolKit.py*** pour passer le chemin 
 
 ```
 ══════════════════════════════════════════════════════════════════════
-  NETTOYAGE DU DOSSIER TEMPORAIRE (v1.1.0)
+  NETTOYAGE DU DOSSIER TEMPORAIRE (v1.2.0)
 ══════════════════════════════════════════════════════════════════════
 
 [OK] Plugin: piwigoPublish.lrplugin

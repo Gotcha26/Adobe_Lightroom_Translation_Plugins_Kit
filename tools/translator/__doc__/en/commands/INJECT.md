@@ -89,7 +89,7 @@ flowchart TD
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v1.1.0                                      │
+│  TRANSLATION MANAGER v1.2.0                                      │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │  7. Advanced options → 4. INJECT (optional)                      │  ◄── Select
