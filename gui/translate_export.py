@@ -29,13 +29,15 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
 import json
 import os
+import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
 from core.i18n import _
 from core.paths import find_session_dirs, get_i18n_kit_path, get_tool_output_path
-from tools.translator.common import TRANSLATE_KEY, translate_ref_marker, translate_target_marker
+from tools.translator.common import (TRANSLATE_ARROW, TRANSLATE_KEY, translate_ref_marker,
+                                     translate_target_marker)
 from tools.translator.config_loader import get_reference_lang
 
 
@@ -296,3 +298,43 @@ def write_export(plugin_path: str, lang: str, keys: List[str], chunk: int = 150,
         files.append(path)
 
     return {"dir": out_dir, "files": files, "rows": len(wanted), "degraded": degraded}
+
+
+# -- relecture du fichier revenu --------------------------------------------
+
+# Ligne de cible « [XX] → ... », quel que soit le code de langue écrit par l'IA
+_TARGET_RE = re.compile(r"^\[[^\]]+\] ?" + re.escape(TRANSLATE_ARROW))
+
+
+def read_export(text: str) -> Dict[str, str]:
+    """
+    Traductions d'un fichier TRANSLATE revenu : clé → valeur telle qu'écrite.
+
+    Une cible vide est **absente** du résultat, à la différence de
+    `tools.translator.inject.parse_translate_file` qui lui substitue la valeur de référence :
+    cette substitution rend indistinguables « l'IA n'a pas répondu » et « la traduction est
+    légitimement identique à l'anglais » (OK, Email, Piwigo), et ferait perdre la seconde.
+    """
+    found: Dict[str, str] = {}
+    key: Optional[str] = None
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if line.startswith(TRANSLATE_KEY):
+            key = line[len(TRANSLATE_KEY):].strip() or None
+            continue
+        match = _TARGET_RE.match(line)
+        if match and key:
+            value = line[match.end():].strip()
+            if value:
+                found[key] = value
+            else:
+                found.pop(key, None)
+            key = None
+    return found
+
+
+def count_entries(text: str) -> int:
+    """Nombre de blocs `[KEY]` d'un fichier revenu, cibles vides comprises."""
+    return sum(1 for line in text.splitlines() if line.startswith(TRANSLATE_KEY))

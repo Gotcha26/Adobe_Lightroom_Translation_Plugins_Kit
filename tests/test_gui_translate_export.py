@@ -116,3 +116,41 @@ def test_export_splits_into_parts(plugin_dir, isolated_config):
     result = translate_export.write_export(p, lang, keys, chunk=1)
     assert len(result["files"]) > 1
     assert all("[KEY] " in _read(f) for f in result["files"])
+
+
+def test_read_export_omits_an_empty_target_but_keeps_one_equal_to_the_reference():
+    """« OK » traduit par « OK » est une traduction légitime : elle ne doit pas être perdue."""
+    text = (
+        "# commentaire\n"
+        "[KEY] $$$/T/A\n[EN]  OK\n[FR] → OK\n\n"
+        "[KEY] $$$/T/B\n[EN]  Cancel\n[FR] → \n\n"
+        "[KEY] $$$/T/C\n[EN]  Close\n[FR] → Fermer\n"
+    )
+    assert translate_export.read_export(text) == {"$$$/T/A": "OK", "$$$/T/C": "Fermer"}
+
+
+def test_save_language_can_mark_what_it_writes(plugin_dir, isolated_config):
+    from tools.translator.common import MARKER_NEEDS_REVIEW
+
+    lang = translations.installed_languages(plugin_dir)[0]
+    table = translations.load_language(plugin_dir, lang)
+    key = table.rows[0].key
+    translations.save_language(plugin_dir, lang, {key: "Valeur IA"}, table.version,
+                               mark=MARKER_NEEDS_REVIEW)
+    after = {row.key: row for row in translations.load_language(plugin_dir, lang).rows}
+    assert after[key].value == "Valeur IA"
+    assert after[key].state == "todo"
+
+
+def test_save_language_without_mark_clears_a_marker_left_by_an_import(plugin_dir, isolated_config):
+    """Une valeur importée est à relire ; la valider dans l'éditeur retire le marqueur."""
+    from tools.translator.common import MARKER_NEEDS_REVIEW
+
+    lang = translations.installed_languages(plugin_dir)[0]
+    table = translations.load_language(plugin_dir, lang)
+    key = table.rows[0].key
+    result = translations.save_language(plugin_dir, lang, {key: "Valeur IA"}, table.version,
+                                        mark=MARKER_NEEDS_REVIEW)
+    translations.save_language(plugin_dir, lang, {key: "Validée"}, result.version)
+    after = {row.key: row for row in translations.load_language(plugin_dir, lang).rows}
+    assert after[key].value == "Validée" and after[key].state == "ok"

@@ -9,7 +9,9 @@ Chaque clé devient une ligne avec un état (ok / todo) et les jetons à conserv
 (%1, %s, \\n...). L'écriture vérifie la version du fichier, convertit les sauts de ligne
 saisis en séquence \\n (tout autre caractère de contrôle est refusé), contrôle les jetons,
 sauvegarde le fichier d'origine dans un dossier propre à cet enregistrement, puis met à
-jour uniquement les clés modifiées.
+jour uniquement les clés modifiées. L'écriture peut poser un marqueur sur les clés écrites
+(paramètre `mark`) au lieu de retirer le leur : c'est ainsi qu'une traduction importée d'une
+IA reste « à faire » jusqu'à sa relecture.
 
 Usage CLI :
     Non pourvu
@@ -195,9 +197,13 @@ def _remove_markers_before(path: str, keys: Iterable[str]) -> None:
 
 
 def save_language(plugin_path: str, lang: str, changes: Dict[str, str], version: str,
-                  force: Iterable[str] = ()) -> SaveResult:
+                  force: Iterable[str] = (), mark: Optional[str] = None) -> SaveResult:
     """
     Enregistre des modifications de valeurs dans la langue.
+
+    `mark` : marqueur à poser au-dessus de chaque clé écrite, au lieu de retirer celui
+    qu'elle portait. Sert à l'import d'une traduction faite par une IA, dont les valeurs
+    restent « à faire » jusqu'à relecture dans l'éditeur.
 
     Lève StaleVersion si le fichier a changé depuis `version`, UnknownKey si une clé
     n'existe pas, InvalidValue si une valeur contient un caractère de contrôle autre
@@ -237,6 +243,10 @@ def save_language(plugin_path: str, lang: str, changes: Dict[str, str], version:
 
     backup_dir = fresh_backup_dir(plugin_path)
     backup_once(path, plugin_path, backup_dir)
-    update_translation_file_surgical(path, None, {k: escape_translation_value(v) for k, v in valid.items()})
-    _remove_markers_before(path, valid)
+    markers = {key: mark for key in valid} if mark else None
+    update_translation_file_surgical(path, None,
+                                     {k: escape_translation_value(v) for k, v in valid.items()},
+                                     markers=markers)
+    if not mark:
+        _remove_markers_before(path, valid)
     return SaveResult(saved=len(valid), backup_dir=backup_dir, errors=errors, version=_version_of(path))
