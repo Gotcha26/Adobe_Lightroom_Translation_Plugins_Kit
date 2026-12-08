@@ -115,25 +115,43 @@ class MultiLineContext:
         """Retourne le contenu combiné de toutes les lignes."""
         return ' '.join(line.strip() for _, line in self.lines_with_numbers)
 
-    def find_line_for_string(self, search_text: str) -> int:
+    def find_literal_occurrence(self, search_text: str, occurrence: int = 0
+                                ) -> Tuple[int, Optional[int]]:
         """
-        Trouve le numéro de ligne réel où se trouve une chaîne.
+        Trouve la n-ième occurrence d'un littéral dans le bloc.
+
+        Les occurrences sont comptées dans l'ordre du bloc (ligne par ligne, de
+        gauche à droite) : la n-ième fois qu'un même littéral est rencontré
+        dans le contenu combiné correspond à la n-ième occurrence ici.
 
         Args:
             search_text: La chaîne à rechercher, sous sa forme source (échappée,
                          telle que capturée par extract_all_string_literals)
+            occurrence: Rang de l'occurrence cherchée (0 : la première)
 
         Returns:
-            Le numéro de ligne où la chaîne a été trouvée, ou start_line par défaut
+            (numéro de ligne, position du guillemet ouvrant dans la ligne de
+            code), ou (start_line, None) si l'occurrence est introuvable
         """
         # Littéral entier uniquement (recherche ancrée) : un littéral Lua entre
         # guillemets ne s'étend jamais sur deux lignes
+        remaining = occurrence
         for line_num, line_content in self.lines_with_numbers:
-            if find_literal_positions(line_content, search_text):
-                return line_num
+            positions = find_literal_positions(line_content, search_text)
+            if remaining < len(positions):
+                return line_num, positions[remaining]
+            remaining -= len(positions)
 
-        # Par défaut, retourner la première ligne
-        return self.start_line
+        # Par défaut, la première ligne
+        return self.start_line, None
+
+    def find_line_for_string(self, search_text: str, occurrence: int = 0) -> int:
+        """
+        Trouve le numéro de ligne réel de la n-ième occurrence d'une chaîne.
+
+        Voir find_literal_occurrence ; start_line par défaut.
+        """
+        return self.find_literal_occurrence(search_text, occurrence)[0]
 
 
 class LocalizableStringExtractor:
@@ -377,7 +395,14 @@ class LocalizableStringExtractor:
         if not non_localized:
             return extracted_any
 
+        # Occurrences déjà rencontrées de chaque littéral : la n-ième occurrence
+        # dans le contenu combiné est la n-ième dans les lignes du bloc
+        occurrences: Dict[str, int] = {}
+
         for original_text, start_pos, end_pos in non_localized:
+            occurrence = occurrences.get(original_text, 0)
+            occurrences[original_text] = occurrence + 1
+
             if len(original_text.strip()) < self.min_length:
                 continue
 
@@ -385,8 +410,8 @@ class LocalizableStringExtractor:
                 self.stats.technical_ignored += 1
                 continue
 
-            # Trouver le numéro de ligne réel pour cette chaîne
-            actual_line_num = ctx.find_line_for_string(original_text)
+            # Ligne réelle et position de cette occurrence du littéral
+            actual_line_num, position = ctx.find_literal_occurrence(original_text, occurrence)
 
             # line_content : la ligne source (sans indentation), pas la ligne de
             # code aux zones effacées. La colonne est celle du littéral dans la
@@ -394,14 +419,11 @@ class LocalizableStringExtractor:
             # plus tôt sur la ligne n'est pas le bon), relative à line_content.
             actual_line_content = combined  # Par défaut
             column = None
-            for ln, lc in ctx.lines_with_numbers:
-                if ln == actual_line_num:
-                    source = ctx.source_lines[ln]
-                    actual_line_content = source.strip()
-                    positions = find_literal_positions(lc, original_text)
-                    if positions:
-                        column = positions[0] - (len(source) - len(source.lstrip()))
-                    break
+            if actual_line_num in ctx.source_lines:
+                source = ctx.source_lines[actual_line_num]
+                actual_line_content = source.strip()
+                if position is not None:
+                    column = position - (len(source) - len(source.lstrip()))
 
             entry = self._create_entry(
                 original_text, actual_line_content, rel_path, file_name,

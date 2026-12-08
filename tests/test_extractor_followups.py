@@ -187,6 +187,55 @@ def test_multiline_find_line_for_string_is_anchored():
     assert ctx.find_line_for_string('Export\\"') == 11
 
 
+def test_multiline_find_line_for_string_nth_occurrence():
+    ctx = MultiLineContext()
+    ctx.start("LrDialogs.message", 10, 'LrDialogs.message(')
+    ctx.add_line(11, '  "Cancel upload", "Cancel upload",')
+    ctx.add_line(12, '  "Cancel upload")')
+    assert ctx.find_line_for_string('Cancel upload') == 11
+    assert ctx.find_literal_occurrence('Cancel upload', 1) == (11, 19)
+    assert ctx.find_literal_occurrence('Cancel upload', 2) == (12, 2)
+    assert ctx.find_line_for_string('Cancel upload', 2) == 12
+    # Occurrence introuvable : première ligne du bloc, colonne inconnue
+    assert ctx.find_literal_occurrence('Cancel upload', 3) == (10, None)
+
+
+_SAME_LITERAL_TWICE = (
+    'LrDialogs.message(\n'
+    '    "Cancel upload",\n'
+    '    "Cancel upload",\n'
+    '    "info")\n'
+)
+
+
+def test_same_literal_on_two_lines_of_a_block(tmp_path):
+    plugin = _plugin_with(tmp_path, _SAME_LITERAL_TWICE)
+    entries = _extract(plugin).extracted
+    assert [(e.base_text, e.line_num, e.column) for e in entries] == [
+        ("Cancel upload", 2, 0), ("Cancel upload", 3, 0)]
+
+
+def test_same_literal_twice_on_one_line_of_a_block(tmp_path):
+    plugin = _plugin_with(tmp_path, (
+        'LrDialogs.message(\n'
+        '    "Cancel upload", "Cancel upload",\n'
+        '    "info")\n'
+    ))
+    entries = _extract(plugin).extracted
+    assert [(e.line_num, e.column) for e in entries] == [(2, 0), (2, 17)]
+
+
+def test_same_literal_on_two_lines_of_a_block_end_to_end(tmp_path, isolated_config):
+    lua = _run_pipeline(_plugin_with(tmp_path, _SAME_LITERAL_TWICE))
+    loc = 'LOC "$$$/Test/PWExport/CancelUpload=Cancel upload"'
+    assert lua == (
+        'LrDialogs.message(\n'
+        f'    {loc},\n'
+        f'    {loc},\n'
+        '    "info")\n'
+    )
+
+
 def test_anchored_search_end_to_end(tmp_path, isolated_config):
     plugin = _plugin_with(tmp_path, _TAIL_LINE + "\n")
     lua = _run_pipeline(plugin)
