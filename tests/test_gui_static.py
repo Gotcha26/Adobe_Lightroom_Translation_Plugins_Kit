@@ -51,6 +51,12 @@ def test_failed_action_offers_undo_from_any_known_backup():
     assert "summary.backup_dir || summary.safety_backup_dir" in source
 
 
+def test_translate_view_offers_the_ai_round_trip():
+    source = _read(os.path.join(STATIC, "views", "translate.js"))
+    assert 't("tr.export")' in source and 't("tr.import")' in source
+    assert "/export" in source and "/import" in source
+
+
 def test_i18n_keys_used_in_js_exist_in_api():
     from gui.api import UI_STRINGS
     used = set()

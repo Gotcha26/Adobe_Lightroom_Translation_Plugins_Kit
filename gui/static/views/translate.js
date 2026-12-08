@@ -40,6 +40,8 @@ export function renderTranslate(ctx, params) {
   const messageBox = h("div", { class: "tr-message", role: "status" });
   const tableBox = h("div", { class: "tr-table-wrap" });
   const panel = h("aside", { class: "tr-panel", "aria-label": t("tr.panel.title"), hidden: true });
+  // Panneaux de l'aller-retour avec une IA, dépliés par les boutons de la barre d'outils
+  const aiBox = h("div", { class: "tr-ai", hidden: true });
   const search = h("input", {
     type: "search", class: "input", id: "tr-search", autocomplete: "off", placeholder: t("tr.search"),
     oninput: (event) => {
@@ -119,7 +121,16 @@ export function renderTranslate(ctx, params) {
         h("button", {
           type: "button", class: "btn primary", disabled: ctx.state.busy || saving || c.changed === 0,
           onclick: () => save([]),
-        }, fmt(t("tr.save"), { n: c.changed }))));
+        }, fmt(t("tr.save"), { n: c.changed }))),
+      h("div", { class: "tr-ai-buttons" },
+        h("button", {
+          type: "button", class: "btn", disabled: ctx.state.busy || saving,
+          onclick: () => toggleAi("export"),
+        }, t("tr.export")),
+        h("button", {
+          type: "button", class: "btn", disabled: ctx.state.busy || saving,
+          onclick: () => toggleAi("import"),
+        }, t("tr.import"))));
   }
 
   function drawMessage() {
@@ -295,6 +306,7 @@ export function renderTranslate(ctx, params) {
     const selected = st.selected;
     st.rows = data.rows;
     st.version = data.version;
+    st.corpora = data.corpora || [];
     st.edits = {};
     st.errors = {};
     let lost = 0;
@@ -390,11 +402,126 @@ export function renderTranslate(ctx, params) {
     }
   }
 
+
+  // -- aller-retour avec une IA ---------------------------------------------
+
+  // Le serveur ne connaît ni le filtre actif ni la recherche en cours : la page envoie donc
+  // la liste des clés affichées, jamais un nom de filtre.
+  function exportPanel() {
+    const rows = visibleRows();
+    const chunk = h("input", {
+      type: "number", id: "tr-chunk", class: "input", min: "0", max: "5000", step: "10", value: "150",
+    });
+    const corpora = h("input", { type: "checkbox", id: "tr-corpora" });
+    const hasCorpora = Boolean(st.corpora && st.corpora.length);
+    if (!hasCorpora) corpora.disabled = true;
+    const result = h("div", { class: "tr-ai-result" });
+    const send = h("button", {
+      type: "button", class: "btn primary", disabled: rows.length === 0,
+      onclick: async () => {
+        send.disabled = true;
+        try {
+          const data = await post(`/api/translations/${encodeURIComponent(lang)}/export`, {
+            keys: rows.map((row) => row.key),
+            chunk: Number(chunk.value) || 0,
+            with_corpora: corpora.checked,
+          });
+          const path = h("input", { type: "text", class: "input", readonly: true, value: data.dir });
+          result.replaceChildren(
+            h("p", {}, fmt(t("tr.export.done"), { n: data.files.length })),
+            path,
+            h("div", { class: "actions" },
+              h("button", {
+                type: "button", class: "btn small",
+                onclick: async () => {
+                  path.select();
+                  try {
+                    await navigator.clipboard.writeText(data.dir);
+                  } catch (e) {
+                    document.execCommand("copy");
+                  }
+                  notify(t("copied"), "ok");
+                },
+              }, t("copy")),
+              h("button", {
+                type: "button", class: "btn small",
+                onclick: async () => {
+                  try {
+                    await post("/api/open", { path: data.dir });
+                  } catch (e) {
+                    notify(e.message, "error");
+                  }
+                },
+              }, t("tr.import.open"))),
+            data.degraded ? h("p", { class: "warning" }, t("tr.export.degraded")) : null);
+        } catch (e) {
+          result.replaceChildren(h("p", { class: "warning", role: "alert" }, e.message));
+        } finally {
+          send.disabled = false;
+        }
+      },
+    }, t("tr.export.send"));
+    return h("div", {},
+      h("p", { class: "muted" }, fmt(t("tr.export.rows"), { n: rows.length })),
+      h("div", { class: "field" }, h("label", { for: "tr-chunk" }, t("tr.export.chunk")), chunk),
+      h("div", { class: "field check" }, corpora,
+        h("label", { for: "tr-corpora" },
+          hasCorpora ? t("tr.export.corpora") : t("tr.export.corpora_none"))),
+      h("div", { class: "actions" }, send),
+      result);
+  }
+
+  function importPanel() {
+    const area = h("textarea", {
+      id: "tr-paste", class: "input tr-paste", rows: "10", placeholder: t("tr.import.content"),
+    });
+    const result = h("div", { class: "tr-ai-result" });
+    const send = h("button", {
+      type: "button", class: "btn primary",
+      onclick: async () => {
+        if (!area.value.trim()) return;
+        send.disabled = true;
+        try {
+          const data = await post(`/api/translations/${encodeURIComponent(lang)}/import`, {
+            content: area.value, version: st.version,
+          });
+          result.replaceChildren(h("p", {}, fmt(t("tr.import.done"), {
+            applied: data.applied, unchanged: data.unchanged,
+            empty: data.empty, rejected: data.rejected.length,
+          })));
+          // Les valeurs importées sont marquées à relire : il faut les voir dans la table
+          await reload();
+        } catch (e) {
+          if (e.status === 409) {
+            result.replaceChildren(h("span", {}, t("tr.stale")),
+              h("button", { type: "button", class: "btn small", onclick: reload }, t("tr.reload")));
+          } else {
+            result.replaceChildren(h("p", { class: "warning", role: "alert" }, e.message));
+          }
+        } finally {
+          send.disabled = false;
+        }
+      },
+    }, t("tr.import.send"));
+    return h("div", {},
+      h("label", { for: "tr-paste", class: "sr-only" }, t("tr.import.content")),
+      area,
+      h("div", { class: "actions" }, send),
+      result);
+  }
+
+  function toggleAi(build) {
+    const already = aiBox.dataset.kind === build;
+    aiBox.dataset.kind = already ? "" : build;
+    aiBox.hidden = already;
+    aiBox.replaceChildren(already ? "" : (build === "export" ? exportPanel() : importPanel()));
+  }
+
   root.append(
     h("header", { class: "topbar" },
       h("button", { type: "button", class: "btn small", onclick: back }, t("dashboard.back")),
       h("h1", {}, fmt(t("tr.title"), { lang }))),
-    toolbar, messageBox,
+    toolbar, aiBox, messageBox,
     h("div", { class: "tr-layout" }, tableBox, panel));
   drawToolbar();
   reload();

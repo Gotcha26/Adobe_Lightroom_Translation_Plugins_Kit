@@ -248,6 +248,19 @@ UI_STRINGS = {
     "tr.open": N_("Modifier"),
     "tr.enter.hint": N_("Entrée valide et passe à la suivante à faire ; Maj + Entrée ajoute un saut de ligne."),
     "tr.leave": N_("Des modifications ne sont pas enregistrées. Quitter quand même ?"),
+    "tr.export": N_("Exporter pour une IA"),
+    "tr.export.rows": N_("{n} lignes affichées seront exportées"),
+    "tr.export.chunk": N_("Entrées par fichier (0 = tout)"),
+    "tr.export.corpora": N_("Mon agent a accès à mes fichiers"),
+    "tr.export.corpora_none": N_("Aucun corpus de référence trouvé sur ce poste"),
+    "tr.export.degraded": N_("Aucune extraction exploitable : export sans rôle ni ligne de code"),
+    "tr.export.done": N_("{n} fichier(s) écrits dans :"),
+    "tr.export.send": N_("Écrire le fichier"),
+    "tr.import": N_("Importer une traduction"),
+    "tr.import.content": N_("Collez ici le fichier revenu de l'IA"),
+    "tr.import.send": N_("Appliquer"),
+    "tr.import.done": N_("{applied} appliquées, {unchanged} inchangées, {empty} vides, {rejected} refusées"),
+    "tr.import.open": N_("Ouvrir le dossier"),
 }
 
 
@@ -527,6 +540,9 @@ class Api:
             "total": table.total,
             "rows": [{"key": r.key, "reference": r.reference, "value": r.value,
                       "state": r.state, "tokens": r.tokens} for r in table.rows],
+            # Références terminologiques proposables à une IA : elles dépendent de la langue
+            # cible, /api/state ne peut donc pas les annoncer
+            "corpora": translate_export.corpora_paths(lang, self.config.get("corpora_dirs", [])),
         }
 
     def _translation_save(self, lang: str, query, body) -> Response:

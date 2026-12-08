@@ -6434,3 +6434,54 @@ msgstr ""
 #, python-brace-format
 msgid "Éléments à conserver manquants : {tokens}"
 msgstr ""
+
+#: gui/api.py
+msgid "Aucun corpus de référence trouvé sur ce poste"
+msgstr ""
+
+#: gui/api.py
+msgid "Aucune extraction exploitable : export sans rôle ni ligne de code"
+msgstr ""
+
+#: gui/api.py
+msgid "Collez ici le fichier revenu de l'IA"
+msgstr ""
+
+#: gui/api.py
+msgid "Entrées par fichier (0 = tout)"
+msgstr ""
+
+#: gui/api.py
+msgid "Exporter pour une IA"
+msgstr ""
+
+#: gui/api.py
+msgid "Importer une traduction"
+msgstr ""
+
+#: gui/api.py
+msgid "Mon agent a accès à mes fichiers"
+msgstr ""
+
+#: gui/api.py
+msgid "Ouvrir le dossier"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "{applied} appliquées, {unchanged} inchangées, {empty} vides, {rejected} refusées"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "{n} fichier(s) écrits dans :"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "{n} lignes affichées seront exportées"
+msgstr ""
+
+#: gui/api.py
+msgid "Écrire le fichier"
+msgstr ""

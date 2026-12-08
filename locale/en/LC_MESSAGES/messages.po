@@ -6820,3 +6820,54 @@ msgstr "File not found: {path}"
 #, python-brace-format
 msgid "Éléments à conserver manquants : {tokens}"
 msgstr "Missing items to keep: {tokens}"
+
+#: gui/api.py
+msgid "Aucun corpus de référence trouvé sur ce poste"
+msgstr "No reference corpus found on this machine"
+
+#: gui/api.py
+msgid "Aucune extraction exploitable : export sans rôle ni ligne de code"
+msgstr "No usable extraction: export without role or source line"
+
+#: gui/api.py
+msgid "Collez ici le fichier revenu de l'IA"
+msgstr "Paste the file returned by the AI here"
+
+#: gui/api.py
+msgid "Entrées par fichier (0 = tout)"
+msgstr "Entries per file (0 = all)"
+
+#: gui/api.py
+msgid "Exporter pour une IA"
+msgstr "Export for an AI"
+
+#: gui/api.py
+msgid "Importer une traduction"
+msgstr "Import a translation"
+
+#: gui/api.py
+msgid "Mon agent a accès à mes fichiers"
+msgstr "My agent can read my files"
+
+#: gui/api.py
+msgid "Ouvrir le dossier"
+msgstr "Open the folder"
+
+#: gui/api.py
+#, python-brace-format
+msgid "{applied} appliquées, {unchanged} inchangées, {empty} vides, {rejected} refusées"
+msgstr "{applied} applied, {unchanged} unchanged, {empty} empty, {rejected} refused"
+
+#: gui/api.py
+#, python-brace-format
+msgid "{n} fichier(s) écrits dans :"
+msgstr "{n} file(s) written in:"
+
+#: gui/api.py
+#, python-brace-format
+msgid "{n} lignes affichées seront exportées"
+msgstr "{n} displayed lines will be exported"
+
+#: gui/api.py
+msgid "Écrire le fichier"
+msgstr "Write the file"
