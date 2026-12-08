@@ -1400,12 +1400,12 @@ msgid "manquant"
 msgstr "missing"
 
 #: gui/api.py:170
-msgid "Précédent à faire"
-msgstr "Previous to do"
+msgid "Précédente à traiter"
+msgstr "Previous to handle"
 
 #: gui/api.py:171
-msgid "Suivant à faire"
-msgstr "Next to do"
+msgid "Suivante à traiter"
+msgstr "Next to handle"
 
 #: gui/api.py:172
 msgid "Fermer le volet"
@@ -1421,11 +1421,11 @@ msgstr "Edit"
 
 #: gui/api.py:175
 msgid ""
-"Entrée valide et passe à la suivante à faire ; Maj + Entrée ajoute un saut "
-"de ligne."
+"Entrée valide la ligne et passe à la suivante à traiter ; Maj + Entrée "
+"ajoute un saut de ligne."
 msgstr ""
-"Enter confirms and moves to the next row to do; Shift + Enter adds a line "
-"break."
+"Enter validates the row and moves to the next one to handle; Shift + Enter "
+"adds a line break."
 
 #: gui/api.py:176
 msgid "Des modifications ne sont pas enregistrées. Quitter quand même ?"
@@ -6892,3 +6892,15 @@ msgstr "Validated"
 #, python-brace-format
 msgid "{n} à relire"
 msgstr "{n} to review"
+
+#: gui/api.py
+msgid "Valider"
+msgstr "Validate"
+
+#: gui/api.py
+msgid "Retirer la validation"
+msgstr "Remove validation"
+
+#: gui/api.py
+msgid "Valeur vide ou non traduite : rien à valider."
+msgstr "Empty or untranslated value: nothing to validate."

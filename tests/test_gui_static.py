@@ -66,6 +66,13 @@ def test_translate_view_has_review_filter():
     assert ".state.review" in css and ".state.validated" in css
 
 
+def test_translate_view_can_validate_a_row():
+    source = _read(os.path.join(STATIC, "views", "translate.js"))
+    for key in ("tr.validate", "tr.unvalidate", "tr.validate.refused"):
+        assert f't("{key}")' in source, key
+    assert "buildChanges(" in source and "keepValidated(" in source
+
+
 def test_no_conditional_null_is_passed_to_replace_children():
     """replaceChildren est la méthode DOM : un null y devient le texte « null »,
     contrairement à l'aide h() qui l'ignore."""

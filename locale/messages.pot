@@ -1395,11 +1395,11 @@ msgid "manquant"
 msgstr ""
 
 #: gui/api.py:170
-msgid "Précédent à faire"
+msgid "Précédente à traiter"
 msgstr ""
 
 #: gui/api.py:171
-msgid "Suivant à faire"
+msgid "Suivante à traiter"
 msgstr ""
 
 #: gui/api.py:172
@@ -1416,8 +1416,8 @@ msgstr ""
 
 #: gui/api.py:175
 msgid ""
-"Entrée valide et passe à la suivante à faire ; Maj + Entrée ajoute un saut "
-"de ligne."
+"Entrée valide la ligne et passe à la suivante à traiter ; Maj + Entrée "
+"ajoute un saut de ligne."
 msgstr ""
 
 #: gui/api.py:176
@@ -6505,4 +6505,16 @@ msgstr ""
 #: gui/api.py
 #, python-brace-format
 msgid "{n} à relire"
+msgstr ""
+
+#: gui/api.py
+msgid "Valider"
+msgstr ""
+
+#: gui/api.py
+msgid "Retirer la validation"
+msgstr ""
+
+#: gui/api.py
+msgid "Valeur vide ou non traduite : rien à valider."
 msgstr ""

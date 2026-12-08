@@ -2,8 +2,9 @@
 //
 // Description :
 // Éditeur de traduction d'une langue : tableau (clé, référence, traduction, état) avec
-// recherche et filtres (À faire, À relire, Modifiées, Tout), volet d'édition d'une entrée (jetons requis, Précédent / Suivant à
-// faire, Entrée valide), enregistrement versionné (conflit 409, jetons manquants avec
+// recherche et filtres (À faire, À relire, Modifiées, Tout), volet d'édition d'une entrée
+// (jetons requis, Précédente / Suivante à traiter, Valider ou Entrée : approuve la valeur
+// même inchangée), enregistrement versionné (conflit 409, jetons manquants avec
 // « Enregistrer quand même »), annulation via la sauvegarde et garde-fou avant fermeture.
 //
 // Date : 2026-12-08
@@ -13,7 +14,9 @@
 import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
-import { defaultFilter, needsAction, statusOf } from "./rows.js";
+import {
+  buildChanges, defaultFilter, isValidatable, keepValidated, needsAction, statusOf,
+} from "./rows.js";
 
 // Nombre de modifications non enregistrées de la vue affichée (garde-fou beforeunload)
 let unsaved = 0;
@@ -69,7 +72,7 @@ export function renderTranslate(ctx, params) {
   });
 
   function setUnsaved() {
-    unsaved = Object.keys(st.edits).length;
+    unsaved = st.rows.filter(isChanged).length;
   }
 
   function back() {
@@ -237,6 +240,34 @@ export function renderTranslate(ctx, params) {
     drawTable();
   }
 
+  // Approuve la valeur affichée, même identique à celle du fichier : l'enregistrement
+  // renverra la clé telle quelle et le serveur retirera son marqueur. Une valeur vide ou
+  // « [XX] → » est refusée : elle resterait « à faire » au rechargement.
+  function validateRow(row, refusal) {
+    if (!isValidatable(valueOf(row))) {
+      refusal.hidden = false;
+      return;
+    }
+    if (!(row.key in st.edits) && row.state !== "ok") st.validated.add(row.key);
+    setUnsaved();
+    drawToolbar();
+    const next = nextTodo(row.key);
+    if (next) {
+      select(next.key, true);
+    } else {
+      drawPanel(true);
+      drawTable();
+    }
+  }
+
+  function unvalidateRow(row) {
+    st.validated.delete(row.key);
+    setUnsaved();
+    drawToolbar();
+    drawPanel(true);
+    drawTable();
+  }
+
   function drawPanel(focus) {
     const row = st.rows.find((r) => r.key === st.selected);
     root.classList.toggle("panel-open", Boolean(row));
@@ -246,17 +277,25 @@ export function renderTranslate(ctx, params) {
       return;
     }
     panel.hidden = false;
+    const refusal = h("p", { class: "warning", role: "alert", hidden: true }, t("tr.validate.refused"));
     textarea = h("textarea", {
       id: "tr-value", class: "input", rows: "5", spellcheck: "true", lang,
-      oninput: (event) => onEdit(row, event.target.value),
+      oninput: (event) => {
+        refusal.hidden = true;
+        onEdit(row, event.target.value);
+      },
       onkeydown: (event) => {
         if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
           event.preventDefault();
-          const next = nextTodo(row.key);
-          if (next) select(next.key, true);
+          validateRow(row, refusal);
         }
       },
     });
+    const validated = st.validated.has(row.key);
+    const validateButton = h("button", {
+      type: "button", class: "btn primary",
+      onclick: () => (validated ? unvalidateRow(row) : validateRow(row, refusal)),
+    }, validated ? t("tr.unvalidate") : t("tr.validate"));
     textarea.value = valueOf(row);
     tokenBox = h("ul", { class: "tokens", "aria-label": t("tr.tokens") });
     drawTokens(row);
@@ -279,10 +318,12 @@ export function renderTranslate(ctx, params) {
       h("p", { class: "tr-panel-ref" }, row.reference),
       h("label", { for: "tr-value", class: "muted" }, t("tr.panel.value")),
       textarea,
+      refusal,
       h("p", { class: "muted small-note" }, t("tr.enter.hint")),
       row.tokens.length ? h("p", { class: "muted" }, t("tr.tokens")) : null,
       tokenBox,
       h("div", { class: "actions" },
+        validateButton,
         h("button", {
           type: "button", class: "btn", disabled: !prev, onclick: () => prev && select(prev.key, true),
         }, t("tr.prev")),
@@ -315,6 +356,7 @@ export function renderTranslate(ctx, params) {
   async function load() {
     const data = await get("/api/translations/" + encodeURIComponent(lang));
     const previous = st.edits;
+    const previousValidated = st.validated;
     const selected = st.selected;
     st.rows = data.rows;
     st.version = data.version;
@@ -327,6 +369,8 @@ export function renderTranslate(ctx, params) {
       if (!row) lost += 1;
       else if (value !== row.value) st.edits[key] = value;
     }
+    // Une validation n'a plus d'objet si la clé a disparu ou est déjà OK dans le fichier
+    st.validated = keepValidated(st.rows, previousValidated);
     st.selected = st.rows.some((r) => r.key === selected) ? selected : null;
     // Premier chargement, ou filtre « à faire » / « à relire » devenu vide : le plus utile
     const emptied = (st.filter === "todo" && !st.rows.some(isTodo))
@@ -355,8 +399,9 @@ export function renderTranslate(ctx, params) {
     if (saving) return;
     setSaving(true);
     const sent = { ...st.edits };
-    // Valeurs telles qu'écrites dans le fichier : les sauts de ligne deviennent \n
-    const changes = Object.fromEntries(Object.entries(sent).map(([key, value]) => [key, escapeNewlines(value)]));
+    // Modifications, plus les lignes validées telles quelles ; valeurs telles qu'écrites
+    // dans le fichier : les sauts de ligne deviennent \n
+    const changes = buildChanges(st.rows, sent, new Set(st.validated), escapeNewlines);
     try {
       const result = await post("/api/translations/" + encodeURIComponent(lang),
         { version: st.version, changes, force });
@@ -368,6 +413,7 @@ export function renderTranslate(ctx, params) {
           row.state = "ok";
           // Une frappe faite pendant l'envoi reste une modification en attente
           if (st.edits[row.key] === sent[row.key]) delete st.edits[row.key];
+          st.validated.delete(row.key);
         }
       }
       st.errors = errors;
