@@ -57,6 +57,15 @@ def test_translate_view_offers_the_ai_round_trip():
     assert "/export" in source and "/import" in source
 
 
+def test_translate_view_has_review_filter():
+    source = _read(os.path.join(STATIC, "views", "translate.js"))
+    for key in ("tr.filter.review", "tr.state.review", "tr.state.validated"):
+        assert f't("{key}")' in source, key
+    assert 'from "./rows.js"' in source
+    css = _read(os.path.join(STATIC, "app.css"))
+    assert ".state.review" in css and ".state.validated" in css
+
+
 def test_no_conditional_null_is_passed_to_replace_children():
     """replaceChildren est la méthode DOM : un null y devient le texte « null »,
     contrairement à l'aide h() qui l'ignore."""

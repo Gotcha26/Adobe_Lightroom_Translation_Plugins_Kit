@@ -22,6 +22,7 @@ Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
   --success: #22c55e;
   --warning: #f59e0b;
   --danger: #ef4444;
+  --review: #a78bfa;
   --radius: 12px;
   color-scheme: dark;
 }
@@ -38,6 +39,7 @@ Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
     --success: #16a34a;
     --warning: #b45309;
     --danger: #dc2626;
+    --review: #7c3aed;
     color-scheme: light;
   }
 }
@@ -192,7 +194,8 @@ code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 .state { font-size: 0.8rem; border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; white-space: nowrap; }
 .state.ok { color: var(--success); border-color: var(--success); }
 .state.todo { color: var(--warning); border-color: var(--warning); }
-.state.changed { color: var(--accent); border-color: var(--accent); }
+.state.review { color: var(--review); border-color: var(--review); }
+.state.changed, .state.validated { color: var(--accent); border-color: var(--accent); }
 .state.error { color: var(--danger); border-color: var(--danger); }
 .tr-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; align-content: start; }
 .tr-panel[hidden] { display: none; }

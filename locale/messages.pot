@@ -6493,3 +6493,16 @@ msgstr ""
 #: gui/api.py
 msgid "Collez ici le fichier revenu de l'IA, ou un chemin de fichier par ligne"
 msgstr ""
+
+#: gui/api.py
+msgid "À relire"
+msgstr ""
+
+#: gui/api.py
+msgid "Validée"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "{n} à relire"
+msgstr ""

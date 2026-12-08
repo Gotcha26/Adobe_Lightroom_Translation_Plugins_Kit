@@ -2,7 +2,7 @@
 //
 // Description :
 // Éditeur de traduction d'une langue : tableau (clé, référence, traduction, état) avec
-// recherche et filtres, volet d'édition d'une entrée (jetons requis, Précédent / Suivant à
+// recherche et filtres (À faire, À relire, Modifiées, Tout), volet d'édition d'une entrée (jetons requis, Précédent / Suivant à
 // faire, Entrée valide), enregistrement versionné (conflit 409, jetons manquants avec
 // « Enregistrer quand même »), annulation via la sauvegarde et garde-fou avant fermeture.
 //
@@ -13,6 +13,7 @@
 import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
+import { defaultFilter, needsAction, statusOf } from "./rows.js";
 
 // Nombre de modifications non enregistrées de la vue affichée (garde-fou beforeunload)
 let unsaved = 0;
@@ -31,7 +32,7 @@ window.addEventListener("beforeunload", (event) => {
 export function renderTranslate(ctx, params) {
   const lang = params.lang;
   const st = {
-    rows: [], version: "", edits: {}, errors: {}, selected: null,
+    rows: [], version: "", edits: {}, validated: new Set(), errors: {}, selected: null,
     filter: "todo", query: "", message: null, loaded: false,
   };
   let saving = false;
@@ -51,15 +52,19 @@ export function renderTranslate(ctx, params) {
   });
 
   const valueOf = (row) => (row.key in st.edits ? st.edits[row.key] : row.value);
-  const isTodo = (row) => row.state === "todo" && !(row.key in st.edits);
-  const isChanged = (row) => row.key in st.edits;
+  const status = (row) => statusOf(row, st.edits, st.validated);
+  const isTodo = (row) => status(row) === "todo";
+  const isReview = (row) => status(row) === "review";
+  const isChanged = (row) => row.key in st.edits || st.validated.has(row.key);
+  const pending = (row) => needsAction(row, st.edits, st.validated);
   const missingOf = (row) => {
     const value = escapeNewlines(valueOf(row));
     return row.tokens.filter((token) => !value.includes(token));
   };
   const counts = () => ({
     todo: st.rows.filter(isTodo).length,
-    changed: Object.keys(st.edits).length,
+    review: st.rows.filter(isReview).length,
+    changed: st.rows.filter(isChanged).length,
     all: st.rows.length,
   });
 
@@ -76,6 +81,7 @@ export function renderTranslate(ctx, params) {
   function visibleRows() {
     return st.rows.filter((row) => {
       if (st.filter === "todo" && !isTodo(row)) return false;
+      if (st.filter === "review" && !isReview(row)) return false;
       if (st.filter === "changed" && !isChanged(row)) return false;
       if (!st.query) return true;
       return [row.key, row.reference, valueOf(row)].some((text) => text.toLowerCase().includes(st.query));
@@ -84,14 +90,17 @@ export function renderTranslate(ctx, params) {
 
   function stateOf(row) {
     if (row.key in st.errors) return ["error", t("tr.state.error")];
-    if (isChanged(row)) return ["changed", t("tr.state.changed")];
-    if (isTodo(row)) return ["todo", t("tr.state.todo")];
-    return ["ok", t("tr.state.ok")];
+    const labels = {
+      changed: t("tr.state.changed"), validated: t("tr.state.validated"),
+      review: t("tr.state.review"), todo: t("tr.state.todo"), ok: t("tr.state.ok"),
+    };
+    const current = status(row);
+    return [current, labels[current]];
   }
 
   function drawToolbar() {
     const c = counts();
-    const done = c.all - c.todo;
+    const done = c.all - c.todo - c.review;
     const percent = c.all ? Math.round((100 * done) / c.all) : 0;
     const filter = (id, label, n) => h("button", {
       type: "button", class: "btn small" + (st.filter === id ? " primary" : ""),
@@ -106,13 +115,15 @@ export function renderTranslate(ctx, params) {
     toolbar.replaceChildren(
       h("div", { class: "tr-filters" },
         filter("todo", t("tr.filter.todo"), c.todo),
+        filter("review", t("tr.filter.review"), c.review),
         filter("changed", t("tr.filter.changed"), c.changed),
         filter("all", t("tr.filter.all"), c.all)),
       h("label", { for: "tr-search", class: "sr-only" }, t("tr.search")),
       search,
       h("div", { class: "tr-progress" },
         h("progress", { max: Math.max(c.all, 1), value: done, "aria-label": t("tr.progress.label") }),
-        h("span", { class: "muted" }, fmt(t("tr.progress"), { ok: done, total: c.all, percent }))),
+        h("span", { class: "muted" }, fmt(t("tr.progress"), { ok: done, total: c.all, percent })
+          + (c.review ? ` · ${fmt(t("tr.progress.review"), { n: c.review })}` : ""))),
       h("div", { class: "tr-save" },
         forceKeys.length ? h("button", {
           type: "button", class: "btn", disabled: ctx.state.busy || saving,
@@ -202,7 +213,7 @@ export function renderTranslate(ctx, params) {
     const index = st.rows.findIndex((row) => row.key === from);
     for (let step = 1; step <= st.rows.length; step++) {
       const row = st.rows[(index + step + st.rows.length) % st.rows.length];
-      if (isTodo(row) && row.key !== from) return row;
+      if (pending(row) && row.key !== from) return row;
     }
     return null;
   }
@@ -211,7 +222,7 @@ export function renderTranslate(ctx, params) {
     const index = st.rows.findIndex((row) => row.key === from);
     for (let step = 1; step <= st.rows.length; step++) {
       const row = st.rows[(index - step + st.rows.length * 2) % st.rows.length];
-      if (isTodo(row) && row.key !== from) return row;
+      if (pending(row) && row.key !== from) return row;
     }
     return null;
   }
@@ -317,9 +328,12 @@ export function renderTranslate(ctx, params) {
       else if (value !== row.value) st.edits[key] = value;
     }
     st.selected = st.rows.some((r) => r.key === selected) ? selected : null;
+    // Premier chargement, ou filtre « à faire » / « à relire » devenu vide : le plus utile
+    const emptied = (st.filter === "todo" && !st.rows.some(isTodo))
+      || (st.filter === "review" && !st.rows.some(isReview));
+    if (!st.loaded || emptied) st.filter = defaultFilter(st.rows);
     st.loaded = true;
     setUnsaved();
-    if (!st.rows.some(isTodo)) st.filter = "all";
     drawToolbar();
     drawTable();
     drawPanel();
@@ -351,7 +365,7 @@ export function renderTranslate(ctx, params) {
       for (const row of st.rows) {
         if (row.key in changes && !(row.key in errors)) {
           row.value = changes[row.key];
-          if (row.state === "todo") row.state = "ok";
+          row.state = "ok";
           // Une frappe faite pendant l'envoi reste une modification en attente
           if (st.edits[row.key] === sent[row.key]) delete st.edits[row.key];
         }
@@ -500,7 +514,8 @@ export function renderTranslate(ctx, params) {
             applied: data.applied, unchanged: data.unchanged,
             empty: data.empty, rejected: data.rejected.length,
           })));
-          // Les valeurs importées sont marquées à relire : il faut les voir dans la table
+          // Les valeurs importées sont marquées à relire : la table montre ces lignes-là
+          st.filter = "review";
           await reload();
         } catch (e) {
           if (e.status === 409) {
