@@ -121,7 +121,7 @@ flowchart TD
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v6.1                                        │
+│  TRANSLATION MANAGER v1.2.0                                      │
 │  Gestionnaire de traductions multilingues                        │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │

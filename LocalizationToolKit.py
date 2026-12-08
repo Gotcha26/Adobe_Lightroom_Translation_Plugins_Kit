@@ -163,10 +163,16 @@ class ConfigManager:
     def save(self) -> bool:
         """Sauvegarde uniquement config.local.json (jamais config.json).
 
+        Un config.local.json présent mais illisible n'est jamais écrasé.
+
         Returns:
             True si le fichier a été écrit
         """
         data, path = self._target()
+        if not self.local_readable:
+            print(c.error(_("{file} est illisible : la modification n'est pas enregistrée. "
+                            "Corrigez ou supprimez ce fichier.").format(file=os.path.basename(path))))
+            return False
         try:
             with open(path, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
@@ -190,11 +196,7 @@ class ConfigManager:
         data, path = self._target()
         data[key] = value
         self.config[key] = value
-        if not self.local_readable:
-            # Fichier présent mais illisible : on ne l'écrase pas (valeur gardée en mémoire)
-            print(c.error(_("{file} est illisible : la modification n'est pas enregistrée. "
-                            "Corrigez ou supprimez ce fichier.").format(file=os.path.basename(path))))
-            return False
+        # save() refuse d'écraser un fichier illisible : la valeur reste en mémoire
         if not self.save():
             return False
         print(_("Configuration mise à jour dans {file}").format(file=os.path.basename(path)))

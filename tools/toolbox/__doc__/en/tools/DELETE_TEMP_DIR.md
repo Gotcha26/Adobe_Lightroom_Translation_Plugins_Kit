@@ -92,6 +92,8 @@ flowchart TD
 | **Recoverable** | No | No |
 | **Preserves** | Extractions, translations | Nothing |
 
+> Mode 1 only targets the `backups/` folders of the `2_Applicator/<timestamp>/` sessions. The fallback folder `__i18n_tmp__/backups/` (backups made outside a session, e.g. by INJECT or SYNC) is only deleted by mode 2; the legacy `<plugin>/backups/` folder lies outside `__i18n_tmp__` and is never touched.
+
 ---
 
 ## 💻 Usage
@@ -127,7 +129,7 @@ Automatically used by ***LocalizationToolKit.py*** to pass the plugin path.
 
 ```
 ══════════════════════════════════════════════════════════════════════
-  TEMPORARY FOLDER CLEANUP (v2.0)
+  TEMPORARY FOLDER CLEANUP (v1.2.0)
 ══════════════════════════════════════════════════════════════════════
 
 [OK] Plugin: piwigoPublish.lrplugin
@@ -163,7 +165,7 @@ What do you want to delete?
 
   0. Cancel
 
-Your choice (0-2):
+Your choice: (0-2):
 ```
 
 ### Triple Confirmation (Mode 2)

@@ -28,7 +28,7 @@ Usage CLI :
     python autosync.py                    # Menu interactif
     python autosync.py /path/to/plugin    # Chemin direct du plugin
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -37,7 +37,7 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 import os
 import sys
 import shutil
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 # Ajouter la racine du projet au path pour importer core
 # (remonter de 2 niveaux: tools/xxx/ -> tools/ -> racine)
@@ -209,23 +209,61 @@ def _snapshot_sessions(plugin_path: str) -> Dict[str, set]:
     return {tool: set(find_session_dirs(i18n_kit, tool)) for tool in _SESSION_TOOLS}
 
 
-def _remove_new_sessions(plugin_path: str, sessions_before: Dict[str, set]) -> List[str]:
+def _rename_path(src: str, dst: str) -> None:
+    """Renomme un dossier (point d'accroche des tests)."""
+    os.rename(src, dst)
+
+
+def _set_aside_incomplete(session: str) -> Optional[str]:
+    """
+    Renomme une session à moitié supprimée en `<horodatage>_incomplete`.
+
+    Le nouveau nom ne correspond plus au motif des sessions (TIMESTAMP_DIR_RE) :
+    le dossier n'est plus pris pour la dernière session par la détection
+    automatique. Si le nom est pris, un suffixe numéroté est ajouté.
+
+    Returns:
+        Nouveau chemin, ou None si le renommage a échoué aussi
+    """
+    target = session + "_incomplete"
+    counter = 2
+    while os.path.exists(target):
+        target = "{session}_incomplete_{n}".format(session=session, n=counter)
+        counter += 1
+    try:
+        _rename_path(session, target)
+    except OSError:
+        return None
+    return target
+
+
+def _remove_new_sessions(plugin_path: str, sessions_before: Dict[str, set]
+                         ) -> Tuple[List[str], List[Tuple[str, str, Optional[str]]]]:
     """
     Supprime les sessions créées depuis `sessions_before` (celles de CET appel).
 
-    Une session déjà présente avant l'AUTO-SYNC n'est jamais touchée.
+    Une session déjà présente avant l'AUTO-SYNC n'est jamais touchée. Une session
+    impossible à supprimer (fichier verrouillé sous Windows) n'arrête pas le
+    nettoyage des autres. Peut-être vidée à moitié, elle est renommée (voir
+    `_set_aside_incomplete`) pour ne pas devenir la « dernière session ».
 
     Returns:
-        Chemins supprimés
+        (chemins supprimés, [(chemin, message d'erreur, nouveau chemin ou None si
+        le renommage a échoué)] des suppressions échouées)
     """
     i18n_kit = get_i18n_kit_path(plugin_path)
     removed = []
+    failed = []
     for tool in _SESSION_TOOLS:
         for session in find_session_dirs(i18n_kit, tool):
             if session not in sessions_before[tool]:
-                shutil.rmtree(session)
-                removed.append(session)
-    return removed
+                try:
+                    shutil.rmtree(session)
+                except OSError as e:
+                    failed.append((session, str(e), _set_aside_incomplete(session)))
+                else:
+                    removed.append(session)
+    return removed, failed
 
 
 def run_autosync(plugin_path: str, *, assume_yes: bool = False) -> Dict:
@@ -367,9 +405,21 @@ def run_autosync(plugin_path: str, *, assume_yes: bool = False) -> Dict:
                 print(c.warning(_("Annulé par l'utilisateur")))
                 results['errors'].append(_("Annulé par l'utilisateur"))
                 # Ne laisser aucune session à moitié faite : retirer ce que CET appel a créé
-                for removed in _remove_new_sessions(plugin_path, sessions_before):
+                removed_sessions, failed_sessions = _remove_new_sessions(plugin_path, sessions_before)
+                for removed in removed_sessions:
                     print(_("{var0}  Session temporaire supprimée : {var1}{path}{var2}").format(
                         var0=c.DIM, var1=c.VALUE, path=display_relative(removed, plugin_path), var2=c.RESET))
+                for failed, error, renamed in failed_sessions:
+                    if renamed:
+                        message = _("Impossible de supprimer la session temporaire {path} : {error} ; "
+                                    "dossier renommé en {renamed}.").format(
+                            path=display_relative(failed, plugin_path), error=error,
+                            renamed=display_relative(renamed, plugin_path))
+                    else:
+                        message = _("Impossible de supprimer la session temporaire {path} : {error} ; "
+                                    "supprimez ce dossier à la main.").format(
+                            path=display_relative(failed, plugin_path), error=error)
+                    print(c.warning(message))
                 return results
 
         # Exécution réelle, dans la même session Applicator

@@ -92,6 +92,8 @@ flowchart TD
 | **Récupérable** | Non | Non |
 | **Conserve** | Extractions, traductions | Rien |
 
+> Le mode 1 ne vise que les dossiers `backups/` des sessions `2_Applicator/<timestamp>/`. Le dossier de repli `__i18n_tmp__/backups/` (sauvegardes faites hors session, par exemple par INJECT ou SYNC) n'est supprimé que par le mode 2 ; l'ancien dossier `<plugin>/backups/` est hors de `__i18n_tmp__` et n'est jamais touché.
+
 ---
 
 ## 💻 Utilisation
@@ -127,7 +129,7 @@ Utilisé automatiquement par ***LocalizationToolKit.py*** pour passer le chemin 
 
 ```
 ══════════════════════════════════════════════════════════════════════
-  NETTOYAGE DU DOSSIER TEMPORAIRE (v2.0)
+  NETTOYAGE DU DOSSIER TEMPORAIRE (v1.2.0)
 ══════════════════════════════════════════════════════════════════════
 
 [OK] Plugin: piwigoPublish.lrplugin
@@ -163,7 +165,7 @@ Que voulez-vous supprimer?
 
   0. Annuler
 
-Votre choix (0-2):
+Votre choix: (0-2):
 ```
 
 ### Triple confirmation (mode 2)

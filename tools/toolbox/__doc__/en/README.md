@@ -121,10 +121,13 @@ plugin.lrplugin/
     │       └── backups/        ← .bak files
     │           ├── Dialog.lua.bak
     │           └── Settings.lua.bak
-    └── 3_Translator/           ← Translator outputs
-        └── <timestamp>/
-            └── TranslatedStrings_*.txt
+    ├── 3_Translator/           ← Translator outputs
+    │   └── <timestamp>/
+    │       └── TranslatedStrings_*.txt
+    └── backups/                ← Fallback backups (outside a session)
 ```
+
+Without a session (nor a known plugin path), INJECT, SYNC or Applicator back up into the fallback folder `__i18n_tmp__/backups/`. This folder persists from one run to the next: every operation overwrites the `.bak` there, which therefore holds the state of the file just before the last operation (in a session, on the contrary, the first `.bak` written is never overwritten). A legacy `<plugin>/backups/` folder left by earlier versions is no longer written to, but is still offered for restoration.
 
 ---
 
@@ -165,7 +168,7 @@ flowchart LR
 
 📄 **Full Documentation**: [tools/RESTORE_BACKUP.md](tools/RESTORE_BACKUP.md)
 
-Restores `.lua` files from their `.bak` backups.
+Restores plugin files from their `.bak` backups: Applicator sessions first, then the fallback folder `__i18n_tmp__/backups/`, the legacy format `<plugin>/backups/` and, last, old `.lua.bak` files placed beside the files.
 
 ```mermaid
 flowchart LR
@@ -188,9 +191,9 @@ flowchart LR
 ```
 
 **Features**:
-- Session selection (multiple timestamped backups)
+- Source selection (timestamped sessions, then fallback, legacy format and `.lua.bak` beside the files); in CLI mode a single source is used directly, several are offered for choice
 - Automatic pre-selection of most recent session
-- Dry-run mode (simulation)
+- File list (`[REPLACE]` / `[NEW]`) and confirmation before any copy
 - Optional `.bak` deletion after restoration
 
 ---
@@ -226,7 +229,7 @@ flowchart TD
 | Incorrect application | **Restore_backup** | Recent session |
 | Free up space | **Delete_temp_dir** | Backups only |
 | Before Git commit | **Delete_temp_dir** | Delete everything |
-| Iterative testing | **Restore_backup** | Dry-run mode |
+| Iterative testing | **Restore_backup** | Recent session, `.bak` kept |
 | Switch plugin | **Delete_temp_dir** | Backups only |
 
 ---
@@ -256,8 +259,14 @@ flowchart TD
 ### No Backups Available
 
 ```
-[WARNING] No Applicator session found
+[WARNING] No Applicator session found in __i18n_tmp__/
+...
+[WARNING] No .bak file found
+
+[INFO] Nothing to restore
 ```
+
+This message only appears when no source exists at all (no session, no fallback folder `__i18n_tmp__/backups/`, no legacy `<plugin>/backups/`, no `.lua.bak` beside the files).
 
 **Causes**:
 - Applicator never run
@@ -275,6 +284,8 @@ git checkout HEAD -- plugin.lrplugin/*.lua
 
 | Version | Date | Modifications |
 |---------|------|---------------|
+| Kit 1.2.0 | 2026-12 | Restore_backup: also offers the fallback folder `__i18n_tmp__/backups/` and the legacy `<plugin>/backups/` after the sessions, then `.lua.bak` files beside the files; a fallback `.bak` holds the state before the last operation |
+| Kit 1.1.0 | 2026-11-08 | Single kit version (`core.__version__`) shown by the banners; sessions recognised by their exact name; `.bak` files stored following the plugin tree — see [CHANGELOG.md](../../../../CHANGELOG.md) |
 | 3.0 | 2026-02-01 | Restore_backup: recent session pre-selection, menu_generator integration |
 | 2.0 | 2026-02-01 | Delete_temp_dir: selective deletion (backups/everything) |
 | 1.0 | 2026-01-30 | Initial version of both tools |

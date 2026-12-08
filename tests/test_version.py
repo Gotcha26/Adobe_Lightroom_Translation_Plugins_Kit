@@ -29,7 +29,7 @@ def test_version_matches_pyproject():
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     section = re.search(r"^\[project\]\s*$(.*?)(?=^\[|\Z)", text, re.S | re.M).group(1)
     declared = re.search(r'^version\s*=\s*"([^"]+)"', section, re.M).group(1)
-    assert core.__version__ == declared == "1.1.0"
+    assert core.__version__ == declared == "1.2.0"
 
 
 def test_po_header_uses_same_version():

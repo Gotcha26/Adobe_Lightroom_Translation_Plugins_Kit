@@ -89,10 +89,10 @@ flowchart TD
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v7.0                                        │
+│  TRANSLATION MANAGER v1.2.0                                      │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│  5. INJECT (optionnel)                                           │  ◄── Sélectionner
+│  7. Options avancées → 4. INJECT (optionnel)                     │  ◄── Sélectionner
 │     Réinjecte les traductions (EN par défaut si vide)            │
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
@@ -139,7 +139,7 @@ python -m tools.translator.main inject --translate-dir ./translations --locales 
 INJECT: Réinjecter les traductions
 ══════════════════════════════════════════════════════
 
-⚠️ Les clés non traduites (→ vide) recevront la valeur EN
+[ATTENTION] Les clés non traduites (→ vide) recevront la valeur EN
 
 Mode:
   1. Injecter un fichier TRANSLATE_xx.txt spécifique
@@ -153,7 +153,7 @@ Fichier TRANSLATE_xx.txt:
 Fichier cible TranslatedStrings_xx.txt:
   > ./plugin.lrplugin/TranslatedStrings_fr.txt
 
-Dossier UPDATE (contenant UPDATE_<ref>.json):
+Dossier UPDATE (contenant UPDATE_xx.json):
   (Entrée = même dossier que TRANSLATE)
   >
 
@@ -167,8 +167,8 @@ Dossier UPDATE (contenant UPDATE_<ref>.json):
   Entrées ignorées       : 0
   Total clés dans fichier: 148
 
-✓ Fichier mis à jour: ./plugin.lrplugin/TranslatedStrings_fr.txt
-  (Backup .bak créé)
+[OK] Fichier mis à jour: ./plugin.lrplugin/TranslatedStrings_fr.txt
+  Sauvegardes .bak : 1 fichier(s) dans <plugin>/__i18n_tmp__/3_Translator/20260201_151500/backups
 ```
 
 ### Mode batch
@@ -185,15 +185,20 @@ Dossier contenant les fichiers TRANSLATE_*.txt:
 Répertoire des fichiers de langue (Locales):
   > ./plugin.lrplugin
 
+Dossier UPDATE (contenant UPDATE_xx.json):
+  (Entrée = même dossier que TRANSLATE)
+  >
+
 [INFO] Injection en cours...
 
 ══════════════════════════════════════════════════════
   RÉSULTAT
 ══════════════════════════════════════════════════════
-  [FR] [OK]: 12 traduites + 6 EN par défaut
-  [DE] [OK]: 8 traduites + 10 EN par défaut
+  [DE] [OK] 8 traduites + 10 EN par défaut
+  [FR] [OK] 12 traduites + 6 EN par défaut
 
-✓ Fichiers mis à jour (backups .bak créés)
+[OK] Fichiers mis à jour
+  Sauvegardes .bak : 2 fichier(s) dans <plugin>/__i18n_tmp__/3_Translator/20260201_151500/backups
 ```
 
 ---
@@ -213,11 +218,14 @@ Répertoire des fichiers de langue (Locales):
 
 ### Backup automatique
 
-Avant chaque modification, un fichier `.bak` est créé :
-```
-TranslatedStrings_fr.txt      ← Fichier mis à jour
-TranslatedStrings_fr.txt.bak  ← Sauvegarde automatique
-```
+Avant chaque modification, le fichier cible est sauvegardé en `.bak`, jamais à côté du fichier :
+
+| Situation | Dossier des `.bak` |
+|-----------|--------------------|
+| Plugin configuré (menu, ou CLI avec `--plugin-path`) | `<plugin>/__i18n_tmp__/3_Translator/<timestamp>/backups/` |
+| Sans plugin (repli) | `__i18n_tmp__/backups/` du dossier du fichier cible, soit `<plugin>/__i18n_tmp__/backups/` pour un `TranslatedStrings_xx.txt` à la racine |
+
+Dans un dossier de session, un `.bak` déjà présent n'est **jamais écrasé** (le premier écrivain gagne). Le dossier de repli, lui, persiste d'une exécution à l'autre : son `.bak` est **écrasé** à chaque INJECT et contient donc l'état du fichier juste avant la dernière opération. Le message affiché donne le nombre de `.bak` réellement écrits par l'opération et le ou les dossiers utilisés (ou « Aucune nouvelle sauvegarde .bak » si, en session, tout était déjà sauvegardé). Le dossier de repli est proposé par [Restore_backup](../../../../toolbox/__doc__/fr/outils/RESTORE_BACKUP.md).
 
 ### Fusion intelligente
 

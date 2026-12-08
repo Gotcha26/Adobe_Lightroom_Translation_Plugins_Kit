@@ -12,7 +12,7 @@ des outils (Extractor, Applicator, Translator, Tools).
 Usage CLI :
     Non pourvu
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -21,6 +21,7 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 import os
 import re
 import shutil
+import time
 from datetime import datetime
 from typing import Optional, List
 
@@ -95,7 +96,8 @@ def get_tool_output_path(plugin_path: str, tool_name: str, create: bool = True) 
     Retourne le chemin de sortie pour un outil avec timestamp.
 
     Crée un nouveau dossier horodaté à chaque exécution pour
-    conserver l'historique des opérations.
+    conserver l'historique des opérations. Un dossier existant n'est jamais
+    réutilisé : s'il existe déjà, on attend la seconde suivante.
 
     Le nom du dossier outil inclut automatiquement le préfixe numérique
     défini dans TOOL_FOLDER_NAMES (ex: 1_Extractor, 2_Applicator, 3_Translator).
@@ -112,21 +114,24 @@ def get_tool_output_path(plugin_path: str, tool_name: str, create: bool = True) 
         >>> get_tool_output_path("/path/to/plugin.lrplugin", "Extractor")
         '/path/to/plugin.lrplugin/__i18n_tmp__/1_Extractor/20260129_143022'
     """
-    timestamp = datetime.now().strftime(TIMESTAMP_FORMAT)
-
     # Mapping TOOL_FOLDER_NAMES, sinon le nom de l'outil tel quel
     prefixed_tool_name = TOOL_FOLDER_NAMES.get(tool_name, tool_name)
+    tool_dir = os.path.join(get_i18n_kit_path(plugin_path), prefixed_tool_name)
 
-    path = os.path.join(
-        get_i18n_kit_path(plugin_path),
-        prefixed_tool_name,
-        timestamp
-    )
+    while True:
+        now = datetime.now()
+        path = os.path.join(tool_dir, now.strftime(TIMESTAMP_FORMAT))
 
-    if create:
-        os.makedirs(path, exist_ok=True)
+        if not create:
+            return path
 
-    return path
+        # Création atomique : un dossier déjà présent (session lancée dans la même
+        # seconde) n'est jamais réutilisé, on attend la seconde suivante.
+        try:
+            os.makedirs(path)
+            return path
+        except FileExistsError:
+            time.sleep(1 - now.microsecond / 1_000_000)
 
 
 def find_session_dirs(i18n_kit: str, tool_name: str) -> List[str]:
@@ -292,39 +297,93 @@ class BackupReport:
     Sauvegardes réellement écrites par une opération (INJECT, SYNC, Applicator…).
 
     Passé en paramètre `backups=` aux fonctions qui sauvegardent : seuls les `.bak`
-    effectivement créés y sont enregistrés (un `.bak` déjà présent, conservé par
-    `backup_once`, n'est pas compté). `directory` est le dossier de sauvegarde réellement utilisé.
+    effectivement écrits y sont enregistrés (un `.bak` de session déjà présent, conservé par
+    `backup_once`, n'est pas compté ; `backup_to_fallback` écrase et compte toujours le sien).
+    `directories` liste les dossiers
+    de sauvegarde réellement utilisés, dans l'ordre d'apparition (une opération de repli peut
+    en utiliser plusieurs : un par dossier de fichier cible).
     """
 
     def __init__(self) -> None:
-        self.directory: Optional[str] = None
+        self.directories: List[str] = []
         self.files: List[str] = []
 
+    @property
+    def directory(self) -> Optional[str]:
+        """Premier dossier de sauvegarde utilisé, ou None (compatibilité)."""
+        return self.directories[0] if self.directories else None
+
     def record(self, backup_path: str, directory: str) -> None:
-        if self.directory is None:
-            self.directory = directory
+        if directory not in self.directories:
+            self.directories.append(directory)
         if backup_path not in self.files:
             self.files.append(backup_path)
 
 
-def backup_to_fallback(file_path: str, backups: Optional[BackupReport] = None) -> str:
-    """Copie `file_path` vers son `.bak` de repli (voir `fallback_backup_dir`) et l'enregistre dans `backups`."""
-    backup_path = local_backup_path(file_path)
+def backup_to_fallback(file_path: str, backups: Optional[BackupReport] = None,
+                       plugin_path: Optional[str] = None) -> str:
+    """
+    Sauvegarde `file_path` vers son `.bak` de repli (voir `fallback_backup_dir`), en l'écrasant.
+
+    Contrairement à `backup_once` (dossier de session, propre à une exécution), le dossier
+    de repli persiste d'une exécution à l'autre : y garder le premier `.bak` ramènerait,
+    à la restauration, à un état ancien en écrasant le travail fait entre-temps. Le `.bak`
+    de repli est donc toujours l'état du fichier juste avant la dernière opération, et il
+    est enregistré dans `backups` à chaque fois.
+
+    Args:
+        plugin_path: Si fourni, le repli est `fallback_backup_dir(plugin_path)` et le `.bak`
+            y garde l'arborescence relative au plugin (voir `backup_path_for`). Sinon, repli
+            du dossier du fichier (voir `local_backup_path`).
+
+    Returns:
+        Chemin du `.bak` écrit
+    """
+    if plugin_path:
+        backup_dir = fallback_backup_dir(plugin_path)
+        backup_path = backup_path_for(file_path, plugin_path, backup_dir)
+    else:
+        backup_path = local_backup_path(file_path)
+        backup_dir = os.path.dirname(backup_path)
     os.makedirs(os.path.dirname(backup_path), exist_ok=True)
     shutil.copy2(file_path, backup_path)
     if backups is not None:
-        backups.record(backup_path, os.path.dirname(backup_path))
+        backups.record(backup_path, backup_dir)
     return backup_path
 
 
 def format_backup_message(backups: BackupReport, plugin_path: str = "") -> str:
-    """Message de sauvegarde précis : fichiers réellement sauvegardés et dossier, relatif au plugin."""
+    """Message de sauvegarde précis : fichiers réellement sauvegardés et dossier(s), relatifs au plugin."""
     if not backups.files:
         return _("Aucune nouvelle sauvegarde .bak (déjà sauvegardés ou fichiers absents)")
+    if len(backups.directories) > 1:
+        return _("Sauvegardes .bak : {count} fichier(s) dans {n} dossiers : {folders}").format(
+            count=len(backups.files),
+            n=len(backups.directories),
+            folders=", ".join(display_relative(d, plugin_path) for d in backups.directories),
+        )
     return _("Sauvegardes .bak : {count} fichier(s) dans {folder}").format(
         count=len(backups.files),
         folder=display_relative(backups.directory, plugin_path),
     )
+
+
+def find_backup_sources(plugin_path: str) -> List[tuple[str, str]]:
+    """
+    Dossiers de sauvegarde hors sessions horodatées qui contiennent au moins un `.bak`.
+
+    Dans cet ordre : le repli `<plugin>/<temp_dir>/backups` (voir `fallback_backup_dir`),
+    puis l'ancien `<plugin>/backups`. Les `.bak` y suivent l'arborescence relative au plugin.
+
+    Returns:
+        Liste de tuples (libellé affichable, dossier)
+    """
+    candidates = [
+        (_("repli"), fallback_backup_dir(plugin_path)),
+        (_("ancien format"), os.path.join(plugin_path, "backups")),
+    ]
+    return [(label, folder) for label, folder in candidates
+            if os.path.isdir(folder) and count_bak_files(folder)]
 
 
 def is_valid_plugin_path(path: str) -> bool:

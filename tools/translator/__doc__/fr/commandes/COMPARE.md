@@ -97,12 +97,12 @@ flowchart TD
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v7.0                                        │
+│  TRANSLATION MANAGER v1.2.0                                      │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│  3. COMPARE                                                      │  ◄── Sélectionner
+│  7. Options avancées → 1. COMPARE                                │  ◄── Sélectionner
 │     Compare ancien EN vs nouveau EN                              │
-│     → Génère UPDATE_<ref>.json + CHANGELOG.txt                      │
+│     → Génère UPDATE_<ref>.json + CHANGELOG.txt                   │
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```

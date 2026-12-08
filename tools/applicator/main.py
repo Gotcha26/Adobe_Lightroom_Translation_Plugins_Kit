@@ -2,7 +2,7 @@
 """
 Nom du fichier : main.py
 
-Dépendances : core.paths, core.colors, core.i18n, .menu
+Dépendances : core.paths, core.colors, core.i18n, tools.extractor.utils, .menu
 
 Description :
 Script d'application des localisations aux plugins Lightroom. Remplace les chaînes
@@ -35,7 +35,7 @@ Usage CLI :
     traduction n'est proposée que sans --yes et si l'entrée standard est un terminal.
     Codes retour : 0 succès, 1 erreur (dont fichiers introuvables), 2 arguments invalides.
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -52,14 +52,16 @@ from typing import Dict, List, Tuple, Optional
 # Ajouter la racine du projet au path pour importer core
 # (remonter de 2 niveaux: tools/xxx/ -> tools/ -> racine)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from core.paths import get_tool_output_path, find_latest_tool_output, backup_once, display_relative, fallback_backup_dir
+from core.paths import get_tool_output_path, find_latest_tool_output, backup_once, backup_to_fallback, display_relative
 from core.colors import c, stdin_is_interactive
 from core.cli import add_default_plugin_arg, add_plugin_path_arg
 from core.i18n import _
 import glob
 import subprocess
 
-from tools.extractor.utils import build_loc_call as _build_loc_call, pick_literal_position
+from tools.extractor.utils import (
+    blank_spans, build_loc_call as _build_loc_call, non_code_spans, pick_literal_position
+)
 from tools.translator.common import HEADER_TITLE_PREFIX
 from .menu import show_interactive_menu
 
@@ -233,12 +235,24 @@ def build_loc_call(member: Dict) -> str:
     )
 
 
-def apply_replacements_to_line(line: str, members: List[Dict]) -> Tuple[str, List[Dict]]:
+def apply_replacements_to_line(line: str, members: List[Dict],
+                               code_line: Optional[str] = None) -> Tuple[str, List[Dict]]:
     """
     Applique les remplacements a une ligne.
 
+    Args:
+        line: Ligne source, dans laquelle les littéraux sont remplacés
+        members: Membres à remplacer (original_text, column éventuelle…)
+        code_line: La même ligne aux commentaires effacés (même longueur, voir
+            blank_spans). Le choix des littéraux et le test « déjà dans un LOC »
+            s'y font : un guillemet dans un commentaire ne décale plus les
+            littéraux, un littéral en commentaire n'est jamais remplacé.
+            None : la ligne elle-même.
+
     Retourne (nouvelle_ligne, membres_appliques)
     """
+    if code_line is None:
+        code_line = line
     result = line
     applied_members = []
 
@@ -258,7 +272,7 @@ def apply_replacements_to_line(line: str, members: List[Dict]) -> Tuple[str, Lis
         # de log sur la même ligne, par exemple), sinon le premier libre (#34)
         column = member.get('column')
         preferred = indent + column if column is not None else None
-        pos = pick_literal_position(result, original_text, used_positions, preferred)
+        pos = pick_literal_position(code_line, original_text, used_positions, preferred)
         if pos is not None:
             members_with_pos.append((pos, member, search_str))
 
@@ -267,8 +281,9 @@ def apply_replacements_to_line(line: str, members: List[Dict]) -> Tuple[str, Lis
 
     for pos, member, search_str in members_with_pos:
         # Verifier que cette chaine n'est pas deja dans un LOC
-        # Chercher "LOC" avant la position
-        before_context = result[max(0, pos-20):pos]
+        # Chercher "LOC" avant la position (dans le code : les remplacements
+        # se font de droite à gauche, la partie gauche de code_line est intacte)
+        before_context = code_line[max(0, pos-20):pos]
         if 'LOC ' in before_context or 'LOC("' in before_context or "LOC'" in before_context:
             continue  # Deja localisee
 
@@ -313,21 +328,29 @@ def process_file_with_replacements(file_path: str, file_replacements: Dict,
     modified = False
     new_lines = []
     total_applied = 0
+    # Commentaire bloc ou chaîne longue ouvert en fin de ligne précédente (comme
+    # l'Extractor) : ces blocs peuvent s'étendre sur plusieurs lignes
+    block_state = None
 
     for line_num, line in enumerate(lines, 1):
+        spans, block_state = non_code_spans(line, block_state)
         if line_num in replacements_by_line:
             replacement = replacements_by_line[line_num]
             members = replacement.get('members', [])
 
+            # Code seul, aux mêmes colonnes : commentaires et chaînes longues
+            # multi-lignes sont des espaces
+            code_line = blank_spans(line, spans)
+
             # Appliquer les remplacements
-            new_line, applied_members = apply_replacements_to_line(line, members)
+            new_line, applied_members = apply_replacements_to_line(line, members, code_line)
 
             if new_line != line and applied_members:
                 report.add_change(file_path, line_num, line, new_line, applied_members)
                 new_lines.append(new_line)
                 modified = True
                 total_applied += len(applied_members)
-            elif 'LOC "$$$/' in line:
+            elif 'LOC "$$$/' in code_line:
                 # Ligne deja localisee : rien a faire, pas un echec
                 new_lines.append(line)
             else:
@@ -349,9 +372,9 @@ def process_file_with_replacements(file_path: str, file_replacements: Dict,
             else:
                 # Repli : un seul <plugin>/<temp_dir>/backups (arborescence relative conservée),
                 # jamais un .bak ni un dossier de repli dans les sous-dossiers du plugin (#36).
-                # Dernier recours sans plugin_path : le dossier du fichier.
-                base_dir = plugin_path or os.path.dirname(file_path)
-                backup_once(file_path, base_dir, fallback_backup_dir(base_dir))
+                # Dernier recours sans plugin_path : le dossier du fichier. Le repli persiste
+                # d'une exécution à l'autre : son .bak est écrasé (état juste avant cette passe).
+                backup_to_fallback(file_path, plugin_path=plugin_path or os.path.dirname(file_path))
         with open(file_path, 'w', encoding='utf-8') as f:
             f.writelines(new_lines)
 

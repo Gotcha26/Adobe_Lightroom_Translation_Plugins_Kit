@@ -123,7 +123,7 @@ For each language file (fr, de, es...):
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v7.0                                        │
+│  TRANSLATION MANAGER v1.2.0                                      │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │  2. AUTO-SYNC ⭐ (maintenance)                                   │  ◄── Select
@@ -144,6 +144,8 @@ python -m tools.translator.main autosync --plugin-path ./plugin.lrplugin
 | Option | Description | Required |
 |--------|-------------|----------|
 | `--plugin-path` | Path to plugin | ✅ Yes |
+
+> **Cancellation**: if the "Apply these changes to the Lua code?" confirmation is declined, the temporary sessions created by this run are removed (sessions that existed before are never touched). A session that cannot be removed (e.g. a file locked on Windows) is renamed `<timestamp>_incomplete` so it is no longer picked as the latest session; if that rename fails too, a warning asks to delete the folder by hand.
 
 ---
 
