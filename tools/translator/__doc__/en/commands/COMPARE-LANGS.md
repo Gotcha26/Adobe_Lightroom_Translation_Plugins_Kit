@@ -145,10 +145,10 @@ python -m tools.translator.main compare-langs --lang1 it --lang2 en --locales ./
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v7.0                                        │
+│  TRANSLATION MANAGER v1.1.0                                      │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│  2. COMPARE-LANGS                                                │  ◄── Select
+│  7. Advanced options → 2. COMPARE-LANGS                          │  ◄── Select
 │     Compare 2 language files                                     │
 │     → FR vs DE, FR vs EN, old FR vs new FR...                    │
 │                                                                  │

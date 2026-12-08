@@ -89,10 +89,10 @@ flowchart TD
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v7.0                                        │
+│  TRANSLATION MANAGER v1.1.0                                      │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│  5. INJECT (optional)                                            │  ◄── Select
+│  7. Advanced options → 4. INJECT (optional)                      │  ◄── Select
 │     Reinject translations (EN by default if empty)               │
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
@@ -136,10 +136,10 @@ python -m tools.translator.main inject --translate-dir ./translations --locales 
 ### Single File Mode
 
 ```
-INJECT: Reinject translations
+INJECT: Re-inject translations
 ══════════════════════════════════════════════════════
 
-⚠️ Untranslated keys (→ empty) will receive the EN value
+[WARNING] Untranslated keys (→ empty) will receive the EN value
 
 Mode:
   1. Inject a specific TRANSLATE_xx.txt file
@@ -153,28 +153,28 @@ TRANSLATE_xx.txt file:
 Target TranslatedStrings_xx.txt file:
   > ./plugin.lrplugin/TranslatedStrings_fr.txt
 
-UPDATE folder (containing UPDATE_<ref>.json):
+UPDATE folder (containing UPDATE_xx.json):
   (Enter = same folder as TRANSLATE)
   >
 
-[INFO] Injection in progress...
+[INFO] Injecting...
 
 ══════════════════════════════════════════════════════
   RESULT
 ══════════════════════════════════════════════════════
-  Translations injected    : 12
-  EN default values        : 6
-  Ignored entries          : 0
-  Total keys in file       : 148
+  Translations injected   : 12
+  Default EN values       : 6
+  Entries ignored          : 0
+  Total keys in file      : 148
 
-✓ File updated: ./plugin.lrplugin/TranslatedStrings_fr.txt
-  (.bak backup created)
+[OK] File updated: ./plugin.lrplugin/TranslatedStrings_fr.txt
+  .bak backups: 1 file(s) in <plugin>/__i18n_tmp__/3_Translator/20260201_151500/backups
 ```
 
 ### Batch Mode
 
 ```
-INJECT: Reinject translations
+INJECT: Re-inject translations
 ══════════════════════════════════════════════════════
 
   Choice (1-2): 2
@@ -182,18 +182,23 @@ INJECT: Reinject translations
 Folder containing TRANSLATE_*.txt files:
   > ./20260201_151234
 
-Directory of language files (Locales):
+Language files directory (Locales):
   > ./plugin.lrplugin
 
-[INFO] Injection in progress...
+UPDATE folder (containing UPDATE_xx.json):
+  (Enter = same folder as TRANSLATE)
+  >
+
+[INFO] Injecting...
 
 ══════════════════════════════════════════════════════
   RESULT
 ══════════════════════════════════════════════════════
-  [FR] [OK]: 12 translated + 6 EN default
-  [DE] [OK]: 8 translated + 10 EN default
+  [DE] [OK] 8 translated + 10 EN default
+  [FR] [OK] 12 translated + 6 EN default
 
-✓ Files updated (.bak backups created)
+[OK] Files updated
+  .bak backups: 2 file(s) in <plugin>/__i18n_tmp__/3_Translator/20260201_151500/backups
 ```
 
 ---
@@ -203,8 +208,8 @@ Directory of language files (Locales):
 | Metric | Description |
 |--------|-------------|
 | **Translations injected** | Keys with translation provided |
-| **EN default values** | Keys without translation (fallback) |
-| **Ignored entries** | Keys not processed (errors) |
+| **Default EN values** | Keys without translation (fallback) |
+| **Entries ignored** | Keys not processed (errors) |
 | **Total keys** | Total number in final file |
 
 ---
@@ -213,11 +218,14 @@ Directory of language files (Locales):
 
 ### Automatic Backup
 
-Before each modification, a `.bak` file is created:
-```
-TranslatedStrings_fr.txt      ← Updated file
-TranslatedStrings_fr.txt.bak  ← Automatic backup
-```
+Before each modification, the target file is backed up as a `.bak`, never next to the file:
+
+| Situation | `.bak` folder |
+|-----------|---------------|
+| Plugin configured (menu, or CLI with `--plugin-path`) | `<plugin>/__i18n_tmp__/3_Translator/<timestamp>/backups/` |
+| No plugin (fallback) | `__i18n_tmp__/backups/` of the target file's folder, i.e. `<plugin>/__i18n_tmp__/backups/` for a `TranslatedStrings_xx.txt` at the plugin root |
+
+An existing `.bak` is **never overwritten** (the first writer wins): after several INJECT runs outside a session, the fallback `.bak` keeps the original state of the file. The message shown gives the number of `.bak` files actually created by the operation and the folder(s) used (or "No new .bak backup" when everything was already backed up). The fallback folder is offered by [Restore_backup](../../../../toolbox/__doc__/en/tools/RESTORE_BACKUP.md).
 
 ### Smart Merging
 

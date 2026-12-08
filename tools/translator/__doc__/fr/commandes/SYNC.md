@@ -71,9 +71,9 @@ flowchart TD
 
     I -->|Non| L
 
-    E & G & K & L --> M["Écrire fichier synchronisé"]
-    M --> N["Créer backup .bak"]
-    N --> O["✅ Synchronisation terminée"]
+    E & G & K & L --> N["Créer backup .bak<br/>(sauf s'il existe déjà)"]
+    N --> M["Écrire fichier synchronisé"]
+    M --> O["✅ Synchronisation terminée"]
 
     style O fill:#4CAF50,color:#fff
 ```
@@ -95,10 +95,10 @@ flowchart TD
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  TRANSLATION MANAGER v7.0                                        │
+│  TRANSLATION MANAGER v1.1.0                                      │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│  6. SYNC                                                         │  ◄── Sélectionner
+│  7. Options avancées → 5. SYNC                                   │  ◄── Sélectionner
 │     Met à jour les langues avec EN                               │
 │     → Ajoute [NEW], marque [NEEDS_REVIEW], supprime obsolètes    │
 │                                                                  │
@@ -158,40 +158,42 @@ Répertoire des fichiers de langues (Locales):
 RAPPORT DE SYNCHRONISATION
 ══════════════════════════════════════════════════════════════════════
 
-[FR]
+[DE]
   Clés conservées  : 130
-  Clés ajoutées    : 15  [NEW] à traduire
-  Clés à réviser   : 3   [NEEDS_REVIEW]
+  Clés ajoutées    : 7  [NEW] à traduire
+  Clés à réviser   : 1  [NEEDS_REVIEW]
   Clés supprimées  : 2
-  Total            : 145
+  Total            : 137
   Nouvelles clés:
-    + $$$/Plugin/NewFeature/Title
     + $$$/Plugin/NewFeature/Description
-    ... et 13 autres
+    + $$$/Plugin/NewFeature/Hint
+    + $$$/Plugin/NewFeature/Label
+    + $$$/Plugin/NewFeature/Title
+    + $$$/Plugin/NewFeature/Tooltip
+    ... et 2 autres
   Clés à réviser:
     ? $$$/Plugin/Settings/Help
 
-[DE]
-  Clés conservées  : 130
-  Clés ajoutées    : 15  [NEW] à traduire
-  Clés à réviser   : 3   [NEEDS_REVIEW]
-  Clés supprimées  : 2
-  Total            : 145
+[FR]
+  (même structure)
 
-──────────────────────────────────────────────────────────────────────
+────────────────────────────────────────────────────────────
 TOTAL
-──────────────────────────────────────────────────────────────────────
+────────────────────────────────────────────────────────────
   Langues traitées : 2
-  Clés ajoutées    : 30
-  Clés à réviser   : 6
+  Clés ajoutées    : 14
+  Clés à réviser   : 2
   Clés supprimées  : 4
 
-✓ Fichiers mis à jour (backups .bak créés)
+[OK] Fichiers mis à jour
+  Sauvegardes .bak : 2 fichier(s) dans <plugin>/__i18n_tmp__/3_Translator/20260201_160000/backups
 
 [INFO] PROCHAINE ÉTAPE:
   Recherchez [NEW] et [NEEDS_REVIEW] dans les fichiers
   pour compléter les traductions.
 ```
+
+> **Sauvegardes** : chaque fichier de langue existant est sauvegardé avant d'être réécrit, dans `<plugin>/__i18n_tmp__/3_Translator/<timestamp>/backups/` quand un plugin est configuré, sinon dans le dossier de repli `__i18n_tmp__/backups/` du dossier du fichier. Un `.bak` déjà présent n'est jamais écrasé (le premier écrivain gagne). Le message indique le nombre de `.bak` réellement créés et le ou les dossiers utilisés.
 
 ---
 
