@@ -32,7 +32,7 @@ from gui.translations import language_progress
 CONFIG_KEYS = ("prefix", "lang", "temp_dir", "auto_add_gitignore")
 
 # Chaînes sources (français) de la page, par clé stable ; traduites à chaque requête
-_UI_SOURCES = {
+UI_STRINGS = {
     "app.title": "Lightroom Translation Kit",
     "prepare.title": "Préparer mon plugin",
     "update.title": "Mettre à jour mes traductions",
@@ -46,7 +46,7 @@ _UI_SOURCES = {
 
 def ui_strings() -> Dict[str, str]:
     """Retourne les chaînes de la page dans la langue courante."""
-    return {key: _(text) for key, text in _UI_SOURCES.items()}
+    return {key: _(text) for key, text in UI_STRINGS.items()}
 
 
 Response = Tuple[int, Dict[str, Any]]

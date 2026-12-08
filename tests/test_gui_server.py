@@ -1,5 +1,6 @@
 """Tests du serveur HTTP local de la GUI web (jeton, statiques, routes d'état)."""
 
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -100,6 +101,70 @@ def test_config_roundtrip(server):
 
 def test_unknown_route_404(server):
     assert _call(server, "GET", "/api/nope")[0] == 404
+
+
+def _raw(server, method, path, headers=None, body=b""):
+    """Requête brute (http.client) pour les en-têtes que urllib refuse ou normalise."""
+    conn = http.client.HTTPConnection("127.0.0.1", server.port, timeout=5)
+    try:
+        conn.putrequest(method, path)
+        for name, value in (headers or {}).items():
+            conn.putheader(name, value)
+        conn.endheaders(body)
+        resp = conn.getresponse()
+        return resp.status, resp.read()
+    finally:
+        conn.close()
+
+
+def test_wrong_token_is_403_and_cookie_auth_works(server):
+    assert _raw(server, "GET", "/api/state", {"X-LRTK-Key": "faux"})[0] == 403
+    assert _raw(server, "GET", "/api/state", {"Cookie": f"lrtk_key={server.token}"})[0] == 200
+    assert _raw(server, "GET", "/api/state", {"Cookie": "lrtk_key=faux"})[0] == 403
+
+
+def test_quit_refuses_foreign_origin(server):
+    assert _call(server, "POST", "/api/quit", {}, origin="http://evil.test")[0] == 403
+
+
+def test_localhost_origin_is_accepted(server):
+    assert _call(server, "POST", "/api/lang", {"lang": "fr"}, origin=f"http://localhost:{server.port}")[0] == 200
+    assert _call(server, "POST", "/api/lang", {"lang": "fr"}, origin=f"http://127.0.0.1:{server.port}")[0] == 200
+
+
+@pytest.mark.parametrize("path", ["/%2e%2e/pyproject.toml", "/..%5cpyproject.toml", "/a\\..\\b.js",
+                                  "/C:/x/a.js", "/D:/x/a.js"])
+def test_static_traversal_variants_are_404(server, path):
+    assert _raw(server, "GET", path)[0] == 404
+
+
+@pytest.mark.parametrize("length", ["-1", "abc"])
+def test_bad_content_length_is_400(server, length):
+    status, _body = _raw(server, "POST", "/api/lang",
+                         {"X-LRTK-Key": server.token, "Content-Length": length})
+    assert status == 400
+
+
+def test_non_ascii_key_is_403(server):
+    assert _raw(server, "GET", "/api/state", {"X-LRTK-Key": "é"})[0] == 403
+    assert _raw(server, "GET", "/?key=%C3%A9")[0] == 403
+
+
+def test_i18n_in_english_then_back(server):
+    assert _call(server, "POST", "/api/lang", {"lang": "en"})[0] == 200
+    s, en, _ = _call(server, "GET", "/api/i18n")
+    assert s == 200 and en["prepare.title"]
+    assert _call(server, "POST", "/api/lang", {"lang": "fr"})[0] == 200
+    assert _call(server, "GET", "/api/i18n")[1]["prepare.title"] == "Préparer mon plugin"
+
+
+def test_handler_exception_is_generic_500(server):
+    def boom(query, body):
+        raise RuntimeError("secret interne")
+
+    server.api._routes[("GET", "/api/state")] = boom
+    s, body, _ = _call(server, "GET", "/api/state")
+    assert s == 500 and body["error"] and "secret" not in body["error"]
 
 
 def test_body_too_large_is_413(server):

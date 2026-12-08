@@ -44,6 +44,14 @@ CONTENT_TYPES = {
 }
 
 
+def _same_key(supplied: str, token: str) -> bool:
+    """Compare deux clés en temps constant, y compris si `supplied` n'est pas en ASCII."""
+    if not supplied:
+        return False
+    return secrets.compare_digest(supplied.encode("utf-8", "surrogateescape"),
+                                  token.encode("utf-8", "surrogateescape"))
+
+
 class Handler(BaseHTTPRequestHandler):
     """Gestionnaire de requêtes ; l'état (jeton, API) est porté par `self.server`."""
 
@@ -86,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
     def _token_ok(self) -> bool:
         token = self.server.token
         supplied = self.headers.get(KEY_HEADER) or self._cookie_key()
-        return bool(supplied) and secrets.compare_digest(supplied, token)
+        return _same_key(supplied, token)
 
     def _origin_ok(self) -> bool:
         origin = self.headers.get("Origin")
@@ -104,13 +112,22 @@ class Handler(BaseHTTPRequestHandler):
         self._handle("POST")
 
     def _handle(self, method: str) -> None:
-        parsed = urlparse(self.path)
-        if parsed.path.startswith("/api/"):
-            self._handle_api(method, parsed)
-        elif method == "GET":
-            self._handle_static(parsed)
-        else:
-            self._send_html_error(404, _("Introuvable"))
+        try:
+            parsed = urlparse(self.path)
+            if parsed.path.startswith("/api/"):
+                self._handle_api(method, parsed)
+            elif method == "GET":
+                self._handle_static(parsed)
+            else:
+                self._send_html_error(404, _("Introuvable"))
+        except Exception:  # aucune requête ne doit laisser la connexion sans réponse
+            try:
+                if urlparse(self.path).path.startswith("/api/"):
+                    self._send_json(500, {"error": _("Erreur interne")})
+                else:
+                    self._send_html_error(500, _("Erreur interne"))
+            except Exception:
+                pass
 
     def _handle_api(self, method: str, parsed) -> None:
         if not self._token_ok():
@@ -126,13 +143,16 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 self._send_json(400, {"error": _("Requête invalide")})
                 return
+            if length < 0:
+                self._send_json(400, {"error": _("Requête invalide")})
+                return
             if length > MAX_BODY:
                 self._drain(length)
                 self._send_json(413, {"error": _("Requête trop volumineuse")})
                 return
             if length:
                 try:
-                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    body = json.loads(self.rfile.read(min(length, MAX_BODY)).decode("utf-8"))
                 except ValueError:
                     self._send_json(400, {"error": _("JSON invalide")})
                     return
@@ -141,8 +161,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
         try:
             status, payload = self.server.api.dispatch(method, parsed.path, parse_qs(parsed.query), body)
-        except Exception as e:  # une route ne doit jamais faire tomber le serveur
-            status, payload = 500, {"error": str(e) or _("Erreur interne")}
+        except Exception:  # une route ne doit jamais faire tomber le serveur ni fuiter son erreur
+            status, payload = 500, {"error": _("Erreur interne")}
         self._send_json(status, payload)
 
     def _drain(self, length: int) -> None:
@@ -162,13 +182,14 @@ class Handler(BaseHTTPRequestHandler):
         rel = unquote(parsed.path)
         if rel in ("", "/"):
             supplied = (parse_qs(parsed.query).get("key") or [""])[0]
-            if supplied and secrets.compare_digest(supplied, self.server.token):
+            if _same_key(supplied, self.server.token):
                 set_cookie = {"Set-Cookie": f"{COOKIE_NAME}={self.server.token}; Path=/; SameSite=Strict; HttpOnly"}
             elif not self._token_ok():
                 self._send_html_error(403, _("Clé invalide : relancez la GUI"))
                 return
             rel = "/index.html"
-        if ".." in rel or "\\" in rel or "\x00" in rel:
+        if (".." in rel or "\\" in rel or "\x00" in rel or ":" in rel
+                or os.path.isabs(rel.lstrip("/")) or os.path.splitdrive(rel.lstrip("/"))[0]):
             self._send_html_error(404, _("Introuvable"))
             return
         full = os.path.realpath(os.path.join(STATIC_DIR, rel.lstrip("/")))
