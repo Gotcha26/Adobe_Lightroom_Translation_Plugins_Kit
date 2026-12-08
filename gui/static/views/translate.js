@@ -231,9 +231,12 @@ export function renderTranslate(ctx, params) {
     const current = st.rows.find((r) => r.key === st.selected);
     if (!current || !isShown(current, st, st.edits, st.validated)) st.selected = null;
     const rows = visibleRows();
-    const kept = keepOpen && opened && opened.row === current && opened.entry.isConnected ? opened : null;
+    // Gardée seulement si elle est encore ouverte ET affichée : sortie de la recherche, la
+    // liste est redessinée en entier (sinon index -1 dupliquerait les autres entrées)
+    const index = st.selected === null ? -1 : rows.indexOf(current);
+    const kept = keepOpen && index >= 0 && opened && opened.row === current && opened.entry.isConnected
+      ? opened : null;
     if (kept) {
-      const index = rows.indexOf(current);
       for (const other of [...kept.entry.parentElement.children]) {
         if (other !== kept.entry) other.remove();
       }

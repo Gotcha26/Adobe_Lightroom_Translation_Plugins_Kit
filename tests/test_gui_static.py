@@ -106,6 +106,11 @@ def test_translate_entry_survives_save_and_lets_text_be_selected():
     dans son nom accessible (pas d'aria-label qui le masque)."""
     source = _read(os.path.join(STATIC, "views", "translate.js"))
     assert "drawTable(!openWritten)" in source
+    # L'entrée gardée doit être encore affichée : sortie de la recherche (index -1), la liste
+    # entière est redessinée au lieu de dupliquer les autres entrées autour d'elle
+    kept = source.split("const kept = ", 1)[1].split(";", 1)[0]
+    assert "index >= 0" in kept
+    assert 'st.selected === null ? -1' in source
     assert "window.getSelection().isCollapsed" in source
     assert '"aria-label": `${t("tr.open")}' not in source
 
