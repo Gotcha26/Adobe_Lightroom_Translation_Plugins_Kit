@@ -52,7 +52,7 @@ from typing import Dict, List, Tuple, Optional
 # Ajouter la racine du projet au path pour importer core
 # (remonter de 2 niveaux: tools/xxx/ -> tools/ -> racine)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from core.paths import get_tool_output_path, find_latest_tool_output, backup_once, display_relative, fallback_backup_dir
+from core.paths import get_tool_output_path, find_latest_tool_output, backup_once, backup_to_fallback, display_relative
 from core.colors import c, stdin_is_interactive
 from core.cli import add_default_plugin_arg, add_plugin_path_arg
 from core.i18n import _
@@ -372,9 +372,9 @@ def process_file_with_replacements(file_path: str, file_replacements: Dict,
             else:
                 # Repli : un seul <plugin>/<temp_dir>/backups (arborescence relative conservée),
                 # jamais un .bak ni un dossier de repli dans les sous-dossiers du plugin (#36).
-                # Dernier recours sans plugin_path : le dossier du fichier.
-                base_dir = plugin_path or os.path.dirname(file_path)
-                backup_once(file_path, base_dir, fallback_backup_dir(base_dir))
+                # Dernier recours sans plugin_path : le dossier du fichier. Le repli persiste
+                # d'une exécution à l'autre : son .bak est écrasé (état juste avant cette passe).
+                backup_to_fallback(file_path, plugin_path=plugin_path or os.path.dirname(file_path))
         with open(file_path, 'w', encoding='utf-8') as f:
             f.writelines(new_lines)
 
