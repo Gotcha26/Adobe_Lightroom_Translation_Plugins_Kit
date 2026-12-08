@@ -1,10 +1,12 @@
 """
 Nom du fichier : actions.py
 
-Dépendances : gui.jobs, gui.translations, tools.extractor, tools.applicator, tools.translator, core.paths, core.i18n
+Dépendances : gui.jobs, gui.translations, tools.extractor, tools.applicator, tools.translator, tools.toolbox,
+core.paths, core.i18n
 
 Description :
-Actions Préparer et Mettre à jour (AUTOSYNC) de l'interface web. Chaque action fournit une
+Actions de l'interface web : Préparer, Mettre à jour (AUTOSYNC), Restaurer, Nettoyer le dossier
+temporaire, Comparer deux versions ou deux langues, Ajouter une langue. Chaque action fournit une
 analyse à blanc (contenu de la boîte de confirmation, sans rien laisser dans le plugin) et
 un runner qui exécute l'action avec des étapes lisibles. Aucune fonction métier
 interactive (input) n'est appelée.
@@ -21,10 +23,12 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 import glob
 import json
 import os
+import re
+import shutil
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.i18n import _
-from core.paths import TOOL_FOLDER_NAMES, find_latest_tool_output, get_i18n_kit_path
+from core.paths import TOOL_FOLDER_NAMES, find_latest_tool_output, get_i18n_kit_path, get_tool_output_path
 from gui.jobs import JobContext
 from gui.translations import installed_languages, language_progress
 
@@ -229,9 +233,256 @@ def _runner_autosync(plugin_path: str, params: Optional[Dict]) -> Callable[[JobC
     return run
 
 
+_SESSION_RE = re.compile(r"^\d{8}_\d{6}$")
+
+
+def _norm(path: str) -> str:
+    return os.path.normcase(os.path.normpath(path))
+
+
+def _refused(title: str, reason: str) -> Dict[str, Any]:
+    """Résultat d'analyse d'une action refusée."""
+    return {"title": title, "lines": [], "backup_dir": None,
+            "details": {"files": [], "added": [], "changed": []}, "allowed": False, "reason": reason}
+
+
+def _session_label(label: str) -> str:
+    """Date lisible d'une session (YYYYMMDD_HHMMSS), sinon le libellé tel quel."""
+    from tools.toolbox.restore_backup import format_timestamp
+
+    return format_timestamp(label) if _SESSION_RE.match(label) else label
+
+
+def _find_source(plugin_path: str, backup_dir: Optional[str]) -> Optional[Tuple[str, str]]:
+    """Source de restauration (libellé, dossier) correspondant à `backup_dir`, ou None."""
+    from tools.toolbox.restore_backup import find_restore_sources
+
+    if not backup_dir:
+        return None
+    for label, path in find_restore_sources(plugin_path):
+        if _norm(path) == _norm(backup_dir):
+            return label, path
+    return None
+
+
+def _restore_pairs(plugin_path: str, backup_dir: str) -> List[Tuple[str, str]]:
+    from tools.toolbox.restore_backup import find_source_pairs
+
+    return find_source_pairs(backup_dir, plugin_path)
+
+
+def list_backup_sources(plugin_path: str) -> List[Dict[str, Any]]:
+    """Sources de restauration du plugin, la plus récente d'abord, pour l'écran Restaurer."""
+    from tools.toolbox.restore_backup import count_source_files, find_restore_sources
+
+    sources = []
+    for label, path in find_restore_sources(plugin_path):
+        sources.append({"label": label, "path": path,
+                        "files": count_source_files(path, plugin_path), "date": _session_label(label)})
+    return sources
+
+
+def _analyze_restore(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
+    title = _("Restaurer une sauvegarde")
+    source = _find_source(plugin_path, (params or {}).get("backup_dir"))
+    if not source:
+        return _refused(title, _("Sauvegarde introuvable pour ce plugin"))
+    label, backup_dir = source
+    pairs = _restore_pairs(plugin_path, backup_dir)
+    if not pairs:
+        return _refused(title, _("Cette sauvegarde ne contient aucun fichier"))
+    files = [os.path.relpath(src, plugin_path).replace("\\", "/") for src, _bak in pairs]
+    lines = [_("{n} fichiers seront remplacés par leur sauvegarde du {date}").format(
+        n=len(pairs), date=_session_label(label))]
+    return {"title": title, "lines": lines, "backup_dir": backup_dir,
+            "details": {"files": files, "added": [], "changed": []}, "allowed": True, "reason": None}
+
+
+def _runner_restore(plugin_path: str, params: Optional[Dict]) -> Callable[[JobContext], Dict]:
+    source = _find_source(plugin_path, (params or {}).get("backup_dir"))
+    if not source:
+        raise NotAllowed(_("Sauvegarde introuvable pour ce plugin"))
+    backup_dir = source[1]
+    pairs = _restore_pairs(plugin_path, backup_dir)
+    if not pairs:
+        raise NotAllowed(_("Cette sauvegarde ne contient aucun fichier"))
+
+    def run(ctx: JobContext) -> Dict:
+        from tools.toolbox.restore_backup import restore_files
+
+        ctx.step(_("Restauration"))
+        restored = restore_files(pairs)
+        if restored != len(pairs):
+            raise RuntimeError(_("{n} fichiers sur {total} restaurés").format(n=restored, total=len(pairs)))
+        ctx.step(_("Rapport"))
+        summary = {"restored": restored, "backup_dir": backup_dir}
+        ctx.set_summary(summary)
+        return summary
+
+    return run
+
+
+def _analyze_delete_temp(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
+    from tools.toolbox.delete_temp_dir import find_backup_dirs, format_size, get_dir_size, list_subdirs
+
+    title = _("Supprimer le dossier temporaire")
+    temp_dir = get_i18n_kit_path(plugin_path)
+    if not os.path.isdir(temp_dir):
+        return _refused(title, _("Aucun dossier temporaire à supprimer"))
+    size, count = get_dir_size(temp_dir)
+    lines = [
+        _("Le dossier {dir} ({size}, {n} fichiers) sera supprimé").format(
+            dir=temp_dir, size=format_size(size), n=count),
+        _("Il contient {k} sauvegardes").format(k=len(find_backup_dirs(temp_dir))),
+    ]
+    return {"title": title, "lines": lines, "backup_dir": None,
+            "details": {"files": [d["name"] for d in list_subdirs(temp_dir)], "added": [], "changed": []},
+            "allowed": True, "reason": None}
+
+
+def _runner_delete_temp(plugin_path: str, params: Optional[Dict]) -> Callable[[JobContext], Dict]:
+    temp_dir = get_i18n_kit_path(plugin_path)
+    if not os.path.isdir(temp_dir):
+        raise NotAllowed(_("Aucun dossier temporaire à supprimer"))
+
+    def run(ctx: JobContext) -> Dict:
+        from tools.toolbox.delete_temp_dir import get_dir_size
+
+        ctx.step(_("Suppression"))
+        size, count = get_dir_size(temp_dir)
+        shutil.rmtree(temp_dir)
+        summary = {"deleted": temp_dir, "files": count, "bytes": size}
+        ctx.set_summary(summary)
+        return summary
+
+    return run
+
+
+def _analyze_compare_versions(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
+    title = _("Comparer deux versions")
+    old, new = (params or {}).get("old"), (params or {}).get("new")
+    if not old or not new or not os.path.exists(old) or not os.path.exists(new):
+        return _refused(title, _("Deux fichiers existants sont nécessaires"))
+    lines = [_("Comparaison de {old} avec {new}").format(old=old, new=new),
+             _("Le rapport sera écrit dans le dossier temporaire du plugin")]
+    return {"title": title, "lines": lines, "backup_dir": None,
+            "details": {"files": [old, new], "added": [], "changed": []}, "allowed": True, "reason": None}
+
+
+def _runner_compare_versions(plugin_path: str, params: Optional[Dict]) -> Callable[[JobContext], Dict]:
+    if not _analyze_compare_versions(plugin_path, params)["allowed"]:
+        raise NotAllowed(_("Deux fichiers existants sont nécessaires"))
+    old, new = params["old"], params["new"]  # type: ignore[index]
+
+    def run(ctx: JobContext) -> Dict:
+        from tools.translator.compare import run_compare
+
+        ctx.step(_("Comparaison"))
+        report_dir = run_compare(old, new, get_tool_output_path(plugin_path, "Translator"))
+        ctx.step(_("Rapport"))
+        summary = {"report_dir": str(report_dir)}
+        ctx.set_summary(summary)
+        return summary
+
+    return run
+
+
+def _lang_files(plugin_path: str, params: Optional[Dict]) -> Optional[Tuple[str, str, str, str]]:
+    """(langue 1, langue 2, fichier 1, fichier 2) si les deux langues existent à la racine du plugin."""
+    lang1, lang2 = (params or {}).get("lang1"), (params or {}).get("lang2")
+    if not lang1 or not lang2:
+        return None
+    file1 = os.path.join(plugin_path, "TranslatedStrings_{lang}.txt".format(lang=lang1))
+    file2 = os.path.join(plugin_path, "TranslatedStrings_{lang}.txt".format(lang=lang2))
+    if not os.path.isfile(file1) or not os.path.isfile(file2):
+        return None
+    return lang1, lang2, file1, file2
+
+
+def _analyze_compare_langs(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
+    title = _("Comparer deux langues")
+    found = _lang_files(plugin_path, params)
+    if not found:
+        return _refused(title, _("Deux langues installées sont nécessaires"))
+    lang1, lang2, file1, file2 = found
+    lines = [_("Comparaison des langues {lang1} et {lang2}").format(lang1=lang1, lang2=lang2),
+             _("Le rapport sera écrit dans le dossier temporaire du plugin")]
+    return {"title": title, "lines": lines, "backup_dir": None,
+            "details": {"files": [os.path.basename(file1), os.path.basename(file2)], "added": [], "changed": []},
+            "allowed": True, "reason": None}
+
+
+def _runner_compare_langs(plugin_path: str, params: Optional[Dict]) -> Callable[[JobContext], Dict]:
+    found = _lang_files(plugin_path, params)
+    if not found:
+        raise NotAllowed(_("Deux langues installées sont nécessaires"))
+    lang1, lang2, file1, file2 = found
+
+    def run(ctx: JobContext) -> Dict:
+        from tools.translator.compare_langs import run_compare_langs
+
+        ctx.step(_("Comparaison"))
+        report_dir = run_compare_langs(file1, file2, lang1, lang2, get_tool_output_path(plugin_path, "Translator"))
+        ctx.step(_("Rapport"))
+        summary = {"report_dir": str(report_dir)}
+        ctx.set_summary(summary)
+        return summary
+
+    return run
+
+
+def _check_new_lang(plugin_path: str, params: Optional[Dict]) -> Tuple[Optional[str], Optional[str]]:
+    """(code normalisé, motif de refus) : le code doit être valide et la langue pas déjà installée."""
+    from tools.translator.addlang import validate_language_code
+    from tools.translator.config_loader import get_reference_lang
+
+    ok, code, error = validate_language_code(str((params or {}).get("lang") or ""))
+    if not ok:
+        return None, error or _("Code langue invalide")
+    if code in installed_languages(plugin_path) or code == get_reference_lang():
+        return None, _("La langue {lang} est déjà installée").format(lang=code)
+    return code, None
+
+
+def _analyze_addlang(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
+    title = _("Ajouter une langue")
+    code, reason = _check_new_lang(plugin_path, params)
+    if not code:
+        return _refused(title, reason or "")
+    lines = [_("Le fichier TranslatedStrings_{lang}.txt sera créé à la racine du plugin").format(lang=code)]
+    return {"title": title, "lines": lines, "backup_dir": None,
+            "details": {"files": ["TranslatedStrings_{lang}.txt".format(lang=code)], "added": [], "changed": []},
+            "allowed": True, "reason": None}
+
+
+def _runner_addlang(plugin_path: str, params: Optional[Dict]) -> Callable[[JobContext], Dict]:
+    code, reason = _check_new_lang(plugin_path, params)
+    if not code:
+        raise NotAllowed(reason or "")
+
+    def run(ctx: JobContext) -> Dict:
+        from tools.translator.addlang import run_addlang_cli
+
+        ctx.step(_("Création du fichier de langue"))
+        # force=False : la langue est absente (vérifié ci-dessus), aucune question ne peut être posée
+        if not run_addlang_cli(plugin_path, code, force=False):
+            raise RuntimeError(_("Le fichier de langue {lang} n'a pas pu être créé").format(lang=code))
+        ctx.step(_("Rapport"))
+        summary = {"lang": code, "file": os.path.join(plugin_path, "TranslatedStrings_{lang}.txt".format(lang=code))}
+        ctx.set_summary(summary)
+        return summary
+
+    return run
+
+
 ACTIONS: Dict[str, Tuple[Callable[[str, Optional[Dict]], Dict], Callable[[str, Optional[Dict]], Callable]]] = {
     "prepare": (_analyze_prepare, _runner_prepare),
     "autosync": (_analyze_autosync, _runner_autosync),
+    "restore": (_analyze_restore, _runner_restore),
+    "delete_temp": (_analyze_delete_temp, _runner_delete_temp),
+    "compare_versions": (_analyze_compare_versions, _runner_compare_versions),
+    "compare_langs": (_analyze_compare_langs, _runner_compare_langs),
+    "addlang": (_analyze_addlang, _runner_addlang),
 }
 
 

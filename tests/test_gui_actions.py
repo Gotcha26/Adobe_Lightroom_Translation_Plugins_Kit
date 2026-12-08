@@ -47,3 +47,53 @@ def test_unknown_action():
     import pytest
     with pytest.raises(actions.UnknownAction):
         actions.analyze("nope", ".")
+
+def test_restore_after_prepare(plugin_dir, isolated_config):
+    p = _unprepared(plugin_dir)
+    before = open(os.path.join(p, "PWExport.lua"), encoding="utf-8").read()
+    m = jobs.JobManager()
+    m.wait(m.start("prepare", actions.runner("prepare", p)).id, timeout=60)
+    assert open(os.path.join(p, "PWExport.lua"), encoding="utf-8").read() != before
+    sources = actions.list_backup_sources(p)
+    assert sources and sources[0]["files"] > 0
+    res = actions.analyze("restore", p, {"backup_dir": sources[0]["path"]})
+    assert res["allowed"] and "PWExport.lua" in " ".join(res["details"]["files"])
+    job = m.wait(m.start("restore", actions.runner("restore", p, {"backup_dir": sources[0]["path"]})).id, 30)
+    assert job.status == "done" and open(os.path.join(p, "PWExport.lua"), encoding="utf-8").read() == before
+
+def test_restore_refuses_unknown_backup_dir(plugin_dir, isolated_config):
+    import pytest
+    assert actions.analyze("restore", plugin_dir, {"backup_dir": plugin_dir + "/nope"})["allowed"] is False
+    assert actions.analyze("restore", plugin_dir)["allowed"] is False
+    with pytest.raises(actions.NotAllowed):
+        actions.runner("restore", plugin_dir, {"backup_dir": plugin_dir + "/nope"})
+
+def test_delete_temp_removes_folder(plugin_dir, isolated_config):
+    tmp = os.path.join(plugin_dir, "__i18n_tmp__", "x"); os.makedirs(tmp)
+    res = actions.analyze("delete_temp", plugin_dir)
+    assert res["allowed"] and "__i18n_tmp__" in res["lines"][0]
+    m = jobs.JobManager()
+    job = m.wait(m.start("delete_temp", actions.runner("delete_temp", plugin_dir)).id, 30)
+    assert job.status == "done" and not os.path.isdir(os.path.join(plugin_dir, "__i18n_tmp__"))
+    assert actions.analyze("delete_temp", plugin_dir)["allowed"] is False
+
+def test_addlang_refuses_installed_and_adds_new(plugin_dir, isolated_config):
+    assert actions.analyze("addlang", plugin_dir, {"lang": "fr"})["allowed"] is False
+    assert actions.analyze("addlang", plugin_dir, {"lang": "zz!"})["allowed"] is False
+    m = jobs.JobManager()
+    job = m.wait(m.start("addlang", actions.runner("addlang", plugin_dir, {"lang": "de"})).id, 30)
+    assert job.status == "done" and os.path.isfile(os.path.join(plugin_dir, "TranslatedStrings_de.txt"))
+
+def test_compare_versions_writes_report(plugin_dir, isolated_config):
+    en = os.path.join(plugin_dir, "TranslatedStrings_en.txt")
+    m = jobs.JobManager()
+    job = m.wait(m.start("compare_versions", actions.runner("compare_versions", plugin_dir, {"old": en, "new": en})).id, 30)
+    assert job.status == "done" and os.path.isdir(job.summary["report_dir"])
+
+def test_compare_langs_writes_report(plugin_dir, isolated_config):
+    m = jobs.JobManager()
+    params = {"lang1": "en", "lang2": "fr"}
+    assert actions.analyze("compare_langs", plugin_dir, params)["allowed"]
+    job = m.wait(m.start("compare_langs", actions.runner("compare_langs", plugin_dir, params)).id, 30)
+    assert job.status == "done", job.error
+    assert os.path.isdir(job.summary["report_dir"])
