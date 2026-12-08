@@ -107,6 +107,11 @@ export function tokenizeLua(text) {
     } else if (c === "[" && longOpenLevel(text, i) >= 0) {
       end = longEnd(text, i, longOpenLevel(text, i));
       push("string", text.slice(i, end));
+    } else if (c === "." && text[i + 1] === ".") {
+      // `..` et `...` restent entiers : `s..10` est une concaténation suivie de 10
+      end = i + 2;
+      while (text[end] === ".") end++;
+      plain += text.slice(i, end);
     } else if (isDigit(c) || (c === "." && isDigit(text[i + 1]))) {
       end = numberEnd(text, i);
       push("number", text.slice(i, end));

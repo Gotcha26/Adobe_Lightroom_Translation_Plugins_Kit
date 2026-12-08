@@ -37,6 +37,11 @@ for (const n of ["0x1F", "3.14", "1e-3", ".5"]) assert.deepEqual(kinds(n), [["nu
 assert.deepEqual(kinds("a1"), [["plain", "a1"]]);
 assert.deepEqual(kinds('"abc\nx'), [["string", '"abc'], ["plain", "\nx"]]);
 assert.deepEqual(kinds("[[abc"), [["string", "[[abc"]]);
+// l'opérateur de concaténation n'est jamais coupé par un nombre qui suit
+assert.deepEqual(kinds("s..10"), [["plain", "s.."], ["number", "10"]]);
+assert.deepEqual(kinds("..."), [["plain", "..."]]);
+// une barre oblique inverse devant le \n prolonge la chaîne sur la ligne suivante
+assert.deepEqual(kinds('"a\\\nb"'), [["string", '"a\\\nb"']]);
 
 // aucune boucle sans consommation : cas limites qui doivent rendre exactement leur texte
 for (const edge of ["-", "--", "[", "[=", "[=x", "a[b]", "--[=", "--[==[x", '"a\\', "'\\", "0x", "1e", "..", "x.y"]) {
