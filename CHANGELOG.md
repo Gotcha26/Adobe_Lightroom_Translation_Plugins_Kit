@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - AUTOSYNC (and the GUI Update action) no longer erases the `[NEW]` / `[NEEDS_REVIEW]` markers that carry each line's state: untranslated keys stay To do and unreviewed AI values stay To review. Only a `[NEW]` above a translated value (not empty, no `[XX] →` prefix, different from the reference) is removed; `[NEEDS_REVIEW]` is never removed automatically. INJECT now marks a new key left at its reference value with `[NEW]`, and drops that marker once the key is translated (#49)
 - Translation editor: a key whose reference text changed (its translation replaced by the new reference text) shows as To do with a **Reference changed** badge, instead of To review: it can no longer be approved by the bulk validation of the rows to review (#49)
+- Extractor: a string is skipped by its place in the code, whatever its text: the argument of a call without parentheses (`bind "key"`, `require "module"`), whose replacement `bind LOC "..."` is invalid Lua and stopped the plugin from loading; an operand of `==` / `~=`, compared with data; the value of a `value =` field (setting identifier, API parameter, menu item value — only its `title` is shown). The UI context patterns (`message =`, `title =`…) no longer match a `==` comparison
+- Tools started directly (`python -m tools.extractor.main`…) no longer stop on `UnicodeEncodeError` in a non-UTF-8 Windows console: their output is written in UTF-8
 
 ---
 

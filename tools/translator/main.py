@@ -51,7 +51,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from core.paths import get_tool_output_path, find_latest_update_dir, get_translator_backup_dir
 from core.colors import c
-from core.cli import add_default_plugin_arg
+from core.cli import add_default_plugin_arg, use_utf8_output
 from core.i18n import _
 
 from .common import clear_screen, print_header
@@ -234,6 +234,7 @@ def main():
     pré-configure alors le plugin du menu). Codes retour des sous-commandes
     install / addlang / autosync : 0 succès, 1 erreur, 2 arguments invalides.
     """
+    use_utf8_output()
     parser = argparse.ArgumentParser(
         description=_("Gestionnaire de traductions multilingues"),
         formatter_class=argparse.RawDescriptionHelpFormatter,

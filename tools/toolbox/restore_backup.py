@@ -38,7 +38,7 @@ from core.paths import (
     TIMESTAMP_DIR_RE, count_bak_files, display_relative, find_backup_sources, find_session_dirs,
     get_i18n_dir, get_i18n_kit_path, validate_plugin_path,
 )
-from core.cli import clear_screen
+from core.cli import clear_screen, use_utf8_output
 from core.colors import c
 from core.i18n import _
 
@@ -396,6 +396,7 @@ def interactive_menu(default_plugin_path: str = "") -> Tuple[str, Optional[str]]
 
 def main():
     """Point d'entrée principal."""
+    use_utf8_output()
 
     # Parser les arguments
     directory = None

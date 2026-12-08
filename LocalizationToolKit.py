@@ -63,7 +63,7 @@ from core.paths import (
     get_i18n_kit_path, find_latest_tool_output, get_i18n_dir, set_i18n_dir,
     validate_plugin_path, find_git_root, DEFAULT_I18N_DIR
 )
-from core.cli import clear_screen
+from core.cli import clear_screen, use_utf8_output
 from core.colors import c
 from core.i18n import _, debug_language_detection
 from core.defaults import DEFAULT_PREFIX
@@ -1142,6 +1142,7 @@ def print_cli_usage():
 
 def main():
     """Point d'entrée principal."""
+    use_utf8_output()
 
     # Mode CLI?
     if len(sys.argv) > 1:
