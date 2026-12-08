@@ -57,6 +57,15 @@ def test_translate_view_offers_the_ai_round_trip():
     assert "/export" in source and "/import" in source
 
 
+def test_no_conditional_null_is_passed_to_replace_children():
+    """replaceChildren est la méthode DOM : un null y devient le texte « null »,
+    contrairement à l'aide h() qui l'ignore."""
+    for path in glob.glob(os.path.join(STATIC, "**", "*.js"), recursive=True):
+        # « : null); » termine un appel qui forme une instruction : replaceChildren ou
+        # append. À l'intérieur d'un h(...), le null est filtré et la forme est sûre.
+        assert ": null);" not in _read(path), path
+
+
 def test_i18n_keys_used_in_js_exist_in_api():
     from gui.api import UI_STRINGS
     used = set()

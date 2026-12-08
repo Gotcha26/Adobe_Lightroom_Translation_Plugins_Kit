@@ -452,8 +452,11 @@ export function renderTranslate(ctx, params) {
                     notify(e.message, "error");
                   }
                 },
-              }, t("tr.import.open"))),
-            data.degraded ? h("p", { class: "warning" }, t("tr.export.degraded")) : null);
+              }, t("tr.import.open"))));
+          // h() ignore un null, pas replaceChildren : le warning est ajouté à part
+          if (data.degraded) {
+            result.append(h("p", { class: "warning" }, t("tr.export.degraded")));
+          }
         } catch (e) {
           result.replaceChildren(h("p", { class: "warning", role: "alert" }, e.message));
         } finally {

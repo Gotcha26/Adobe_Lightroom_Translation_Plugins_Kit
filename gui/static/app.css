@@ -173,6 +173,8 @@ code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 .tr-ai { margin-bottom: 12px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
 .tr-ai .field { margin-bottom: 8px; }
 .tr-ai-result:not(:empty) { margin-top: 12px; }
+.tr-ai-result .input { width: 100%; }
+.tr-ai-result .actions { display: flex; gap: 8px; margin-top: 8px; }
 .tr-paste { width: 100%; font-family: ui-monospace, monospace; }
 .tr-message { display: flex; gap: 12px; align-items: center; min-height: 0; margin-bottom: 8px; }
 .tr-message:not(:empty) { padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
