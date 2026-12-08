@@ -6143,3 +6143,65 @@ msgstr ""
 #, python-brace-format
 msgid "{var0}  pour compléter les traductions.{var1}"
 msgstr ""
+
+#: LocalizationToolKit.py
+msgid "Action en cours, attente de la fin…"
+msgstr ""
+
+#: gui/translations.py
+#, python-brace-format
+msgid "Caractère de contrôle interdit dans : {keys}"
+msgstr ""
+
+#: gui/actions.py
+msgid "Copie de sûreté de l'état actuel"
+msgstr ""
+
+#: gui/actions.py
+#, python-brace-format
+msgid "Fichier installé non retirable : {file}"
+msgstr ""
+
+#: gui/api.py
+msgid "Fichiers Lua à exclure (séparés par des virgules)"
+msgstr ""
+
+#: gui/server.py
+msgid "Hôte refusé"
+msgstr ""
+
+#: gui/api.py
+msgid "Ignorer les messages de journalisation (log)"
+msgstr ""
+
+#: gui/actions.py
+msgid "L'état actuel sera d'abord copié dans une nouvelle sauvegarde"
+msgstr ""
+
+#: gui/actions.py
+#, python-brace-format
+msgid "Le fichier {file} installé sera retiré"
+msgstr ""
+
+#: gui/api.py
+msgid "Longueur minimale d'un texte extrait"
+msgstr ""
+
+#: gui/api.py
+msgid "Retirés"
+msgstr ""
+
+#: gui/api.py
+msgid "Une action est en cours, attendez la fin"
+msgstr ""
+
+#: gui/api.py
+#, python-brace-format
+msgid "Valeur invalide pour {key}"
+msgstr ""
+
+#: gui/actions.py
+#, python-brace-format
+msgid "{error} (sauvegarde des fichiers Lua : {dir})"
+msgstr ""
+

@@ -267,6 +267,27 @@ def get_translator_backup_dir(plugin_path: str) -> Optional[str]:
     return os.path.join(get_tool_output_path(plugin_path, "Translator", create=False), "backups")
 
 
+def fresh_backup_dir(plugin_path: str) -> str:
+    """
+    Dossier de sauvegarde Translator neuf et vide, créé ici : `backups`, sinon `backups_2`, `backups_3`…
+
+    Deux opérations dans la même seconde partagent la même session Translator ; comme
+    `backup_once` garde le premier écrivain, chaque opération qui doit pouvoir être annulée
+    seule reçoit son propre dossier (création atomique : jamais un dossier déjà présent).
+    """
+    base = get_translator_backup_dir(plugin_path)
+    if base is None:
+        raise ValueError(_("Chemin du plugin manquant"))
+    candidate, n = base, 1
+    while True:
+        try:
+            os.makedirs(candidate)
+            return candidate
+        except FileExistsError:
+            n += 1
+            candidate = f"{base}_{n}"
+
+
 def fallback_backup_dir(target_dir: str) -> str:
     """
     Dossier de sauvegarde de repli, quand ni session ni chemin de plugin ne sont connus.

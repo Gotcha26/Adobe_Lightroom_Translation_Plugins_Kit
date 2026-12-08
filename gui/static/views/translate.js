@@ -16,6 +16,11 @@ import { t } from "../i18n.js";
 
 // Nombre de modifications non enregistrées de la vue affichée (garde-fou beforeunload)
 let unsaved = 0;
+
+// Saut de ligne saisi (Maj + Entrée, collage) → séquence \n du fichier de langue, comme côté serveur
+function escapeNewlines(value) {
+  return value.replace(/\r\n|\r|\n/g, "\\n");
+}
 window.addEventListener("beforeunload", (event) => {
   if (unsaved > 0) {
     event.preventDefault();
@@ -47,7 +52,7 @@ export function renderTranslate(ctx, params) {
   const isTodo = (row) => row.state === "todo" && !(row.key in st.edits);
   const isChanged = (row) => row.key in st.edits;
   const missingOf = (row) => {
-    const value = valueOf(row);
+    const value = escapeNewlines(valueOf(row));
     return row.tokens.filter((token) => !value.includes(token));
   };
   const counts = () => ({
@@ -322,7 +327,9 @@ export function renderTranslate(ctx, params) {
   async function save(force) {
     if (saving) return;
     setSaving(true);
-    const changes = { ...st.edits };
+    const sent = { ...st.edits };
+    // Valeurs telles qu'écrites dans le fichier : les sauts de ligne deviennent \n
+    const changes = Object.fromEntries(Object.entries(sent).map(([key, value]) => [key, escapeNewlines(value)]));
     try {
       const result = await post("/api/translations/" + encodeURIComponent(lang),
         { version: st.version, changes, force });
@@ -333,11 +340,13 @@ export function renderTranslate(ctx, params) {
           row.value = changes[row.key];
           if (row.state === "todo") row.state = "ok";
           // Une frappe faite pendant l'envoi reste une modification en attente
-          if (st.edits[row.key] === changes[row.key]) delete st.edits[row.key];
+          if (st.edits[row.key] === sent[row.key]) delete st.edits[row.key];
         }
       }
       st.errors = errors;
       setUnsaved();
+      // Le volet ouvert affiche la valeur enregistrée (\n au lieu du saut de ligne saisi)
+      if (st.selected && st.selected in changes && !(st.selected in st.edits)) drawPanel();
       const failed = Object.keys(errors).length;
       if (failed) {
         setMessage(fmt(t("tr.errors"), { n: failed }), "error");

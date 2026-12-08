@@ -6493,6 +6493,67 @@ msgstr "{var0}  Search for [NEW] and [NEEDS_REVIEW] in the files{var1}"
 msgid "{var0}  pour compléter les traductions.{var1}"
 msgstr "{var0}  to complete the translations.{var1}"
 
+#: LocalizationToolKit.py
+msgid "Action en cours, attente de la fin…"
+msgstr "Action running, waiting for it to finish…"
+
+#: gui/translations.py
+#, python-brace-format
+msgid "Caractère de contrôle interdit dans : {keys}"
+msgstr "Control character not allowed in: {keys}"
+
+#: gui/actions.py
+msgid "Copie de sûreté de l'état actuel"
+msgstr "Safety copy of the current state"
+
+#: gui/actions.py
+#, python-brace-format
+msgid "Fichier installé non retirable : {file}"
+msgstr "Installed file cannot be removed: {file}"
+
+#: gui/api.py
+msgid "Fichiers Lua à exclure (séparés par des virgules)"
+msgstr "Lua files to exclude (comma-separated)"
+
+#: gui/server.py
+msgid "Hôte refusé"
+msgstr "Host refused"
+
+#: gui/api.py
+msgid "Ignorer les messages de journalisation (log)"
+msgstr "Ignore logging messages (log)"
+
+#: gui/actions.py
+msgid "L'état actuel sera d'abord copié dans une nouvelle sauvegarde"
+msgstr "The current state will first be copied to a new backup"
+
+#: gui/actions.py
+#, python-brace-format
+msgid "Le fichier {file} installé sera retiré"
+msgstr "The installed file {file} will be removed"
+
+#: gui/api.py
+msgid "Longueur minimale d'un texte extrait"
+msgstr "Minimum length of an extracted string"
+
+#: gui/api.py
+msgid "Retirés"
+msgstr "Removed"
+
+#: gui/api.py
+msgid "Une action est en cours, attendez la fin"
+msgstr "An action is running, wait for it to finish"
+
+#: gui/api.py
+#, python-brace-format
+msgid "Valeur invalide pour {key}"
+msgstr "Invalid value for {key}"
+
+#: gui/actions.py
+#, python-brace-format
+msgid "{error} (sauvegarde des fichiers Lua : {dir})"
+msgstr "{error} (Lua files backup: {dir})"
+
 #, python-brace-format
 #~ msgid ""
 #~ "{var0}Recherche des backups legacy (.lua.bak à côté des fichiers)...{var1}"

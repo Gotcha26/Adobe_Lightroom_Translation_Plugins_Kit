@@ -6,8 +6,10 @@ Dépendances : tools.translator.common, tools.translator.config_loader, core.pat
 Description :
 Lecture et écriture d'une langue d'un plugin (TranslatedStrings_xx.txt) pour l'éditeur web.
 Chaque clé devient une ligne avec un état (ok / todo) et les jetons à conserver
-(%1, %s, \\n...). L'écriture vérifie la version du fichier, contrôle les jetons,
-sauvegarde une fois le fichier d'origine puis met à jour uniquement les clés modifiées.
+(%1, %s, \\n...). L'écriture vérifie la version du fichier, convertit les sauts de ligne
+saisis en séquence \\n (tout autre caractère de contrôle est refusé), contrôle les jetons,
+sauvegarde le fichier d'origine dans un dossier propre à cet enregistrement, puis met à
+jour uniquement les clés modifiées.
 
 Usage CLI :
     Non pourvu
@@ -24,7 +26,7 @@ from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from core.i18n import _
-from core.paths import backup_once, get_translator_backup_dir
+from core.paths import backup_once, fresh_backup_dir
 from tools.translator.common import (
     KEY_LINE_RE,
     escape_translation_value,
@@ -40,6 +42,12 @@ TOKEN_RE = re.compile(r"%[1-9]|%[sdfiuxXoceEgG]|\\n|\\t")
 # Valeur issue d'un export TRANSLATE : « [XX] → texte » (non traduite)
 _TRANSLATE_PREFIX_RE = re.compile(r"^\[[^\]]+\]\s*→\s")
 
+# Saut de ligne saisi (Maj + Entrée, collage) : devient la séquence \n du fichier
+_NEWLINE_RE = re.compile(r"\r\n|\r|\n")
+
+# Autres caractères de contrôle : ils casseraient ou corrompraient la ligne "CLÉ=valeur"
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+
 
 class StaleVersion(Exception):
     """Le fichier a changé sur le disque depuis sa lecture."""
@@ -47,6 +55,15 @@ class StaleVersion(Exception):
 
 class UnknownKey(Exception):
     """Clé absente du fichier de la langue."""
+
+
+class InvalidValue(Exception):
+    """Valeur contenant un caractère de contrôle (autre qu'un saut de ligne)."""
+
+
+def escape_newlines(value: str) -> str:
+    """Remplace chaque saut de ligne réel (\\r\\n, \\r, \\n) par les deux caractères `\\n`."""
+    return _NEWLINE_RE.sub(lambda _m: "\\n", value)
 
 
 @dataclass
@@ -183,8 +200,11 @@ def save_language(plugin_path: str, lang: str, changes: Dict[str, str], version:
     Enregistre des modifications de valeurs dans la langue.
 
     Lève StaleVersion si le fichier a changé depuis `version`, UnknownKey si une clé
-    n'existe pas. Les clés dont des jetons manquent sont refusées (dans `errors`)
-    sauf si listées dans `force`. Rien n'est écrit si aucune clé n'est valide.
+    n'existe pas, InvalidValue si une valeur contient un caractère de contrôle autre
+    qu'un saut de ligne (les sauts de ligne deviennent la séquence `\\n`). Les clés dont
+    des jetons manquent sont refusées (dans `errors`) sauf si listées dans `force`.
+    Rien n'est écrit si aucune clé n'est valide. Chaque écriture a son propre dossier de
+    sauvegarde (`fresh_backup_dir`), même si deux enregistrements tombent dans la même seconde.
     """
     path = _lang_path(plugin_path, lang)
     if _version_of(path) != version:
@@ -195,6 +215,11 @@ def save_language(plugin_path: str, lang: str, changes: Dict[str, str], version:
     unknown = [k for k in changes if k not in existing]
     if unknown:
         raise UnknownKey(_("Clé inconnue : {key}").format(key=unknown[0]))
+
+    changes = {key: escape_newlines(value) for key, value in changes.items()}
+    bad = [key for key, value in changes.items() if _CONTROL_RE.search(value)]
+    if bad:
+        raise InvalidValue(_("Caractère de contrôle interdit dans : {keys}").format(keys=", ".join(bad)))
 
     reference = _reference_strings(plugin_path)
     forced = set(force)
@@ -210,7 +235,7 @@ def save_language(plugin_path: str, lang: str, changes: Dict[str, str], version:
     if not valid:
         return SaveResult(saved=0, backup_dir=None, errors=errors, version=version)
 
-    backup_dir = get_translator_backup_dir(plugin_path)
+    backup_dir = fresh_backup_dir(plugin_path)
     backup_once(path, plugin_path, backup_dir)
     update_translation_file_surgical(path, None, {k: escape_translation_value(v) for k, v in valid.items()})
     _remove_markers_before(path, valid)
