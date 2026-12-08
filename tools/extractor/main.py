@@ -40,7 +40,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from core.paths import get_tool_output_path
 from core.output_formatters import OutputFormatter
-from core.cli import add_default_plugin_arg, add_plugin_path_arg
+from core.cli import add_default_plugin_arg, add_plugin_path_arg, use_utf8_output
 from core.i18n import _
 from core.defaults import DEFAULT_PREFIX
 
@@ -207,6 +207,7 @@ def main():
     Mode interactif si --plugin-path est absent (--default-plugin pré-configure
     alors le plugin du menu) ; sinon mode CLI.
     """
+    use_utf8_output()
     args = _build_parser().parse_args()
 
     if not args.plugin_path:

@@ -4,7 +4,7 @@
     "Piwigo Publisher"
   ],
   "technical_patterns": [
-    "^pwg\\."
+    "^[A-Z]{2,}_[A-Z_]+$"
   ],
   "ignore_loc_key_patterns": [
     "/UpdateChecker/Accept$",

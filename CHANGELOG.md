@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.0] - Unreleased
+
+### Added
+- Web GUI: a browser interface served only on `127.0.0.1` with a per-session key, started by the new `gui` command (`python LocalizationToolKit.py gui [--no-browser]`, aliases `web` and `8`; port via `TOOLKIT_GUI_PORT`)
+- Dashboard with three tiles (Prepare my plugin, Update my translations, Translate) and an Advanced tools area (restore, clean-up, compare versions or languages, add a language, configuration)
+- Action flow: analysis and confirmation before anything is written, automatic backup, progress shown as readable steps, summary and undo (restore)
+- Translation editor: full-width entries edited in place (key and origin on top, reference and translation side by side, stacked on narrow windows; Escape closes), To do / To review / Changed / All filters, progress bar (with the count of rows to review), validation of a row whose value is already right (Enter or Validate button) and of the displayed rows to review in one go after a confirmation, check of the elements to keep (`%s`, `\n`…), save with automatic backup, undo and detection of a file changed on disk
+- Folder explorer to choose the plugin, with a clear message when a folder is not a valid plugin
+- Double-click launchers `LocalizationToolKit-GUI.cmd` (Windows) and `LocalizationToolKit-GUI.command` (macOS)
+- Terminal menu entry 8 (Graphical interface) and the matching line in `--help`
+- English catalog extended to every GUI string (`N_()` marker added to the `xgettext` command and to the test extractor)
+- Translation editor: each key shows where it comes from in the Lua code (`file.lua:line`, with the kind of text as a tooltip and a `+N` list when the same text is used in several places), taken from the Extractor sessions
+- Source viewer: clicking an origin opens the Lua file in a dialog, with syntax colouring and the key's line centred, flashed then highlighted; ◂ ▸ go through the other places of the same key, the line is searched again when the file has changed since the extraction, and a warning says so when the key is no longer there
+
+### Changed
+- Extractor: the default technical patterns now also skip dotted identifiers (`pwg.images.getInfo`), single-word camelCase identifiers (`vtkGeneratePoster`) and snake_case array parameters (`image_ids[]`), which were extracted as strings to translate. Sentences, labels with spaces and PascalCase words are not affected (#47)
+
+### Fixed
+- AUTOSYNC (and the GUI Update action) no longer erases the `[NEW]` / `[NEEDS_REVIEW]` markers that carry each line's state: untranslated keys stay To do and unreviewed AI values stay To review. Only a `[NEW]` above a translated value (not empty, no `[XX] →` prefix, different from the reference) is removed; `[NEEDS_REVIEW]` is never removed automatically. INJECT now marks a new key left at its reference value with `[NEW]`, and drops that marker once the key is translated (#49)
+- Translation editor: a key whose reference text changed (its translation replaced by the new reference text) shows as To do with a **Reference changed** badge, instead of To review: it can no longer be approved by the bulk validation of the rows to review (#49)
+- Extractor: a string is skipped by its place in the code, whatever its text: the argument of a call without parentheses (`bind "key"`, `require "module"`), whose replacement `bind LOC "..."` is invalid Lua and stopped the plugin from loading; an operand of `==` / `~=`, compared with data; the value of a `value =` field (setting identifier, API parameter, menu item value — only its `title` is shown). The UI context patterns (`message =`, `title =`…) no longer match a `==` comparison
+- Tools started directly (`python -m tools.extractor.main`…) no longer stop on `UnicodeEncodeError` in a non-UTF-8 Windows console: their output is written in UTF-8
+
+---
+
 ## [1.2.0] - 2026-12-08
 
 ### Fixed

@@ -331,6 +331,45 @@ Editable via: `[Option 7] Configure Plugin`
 
 > **Note**: When `auto_add_gitignore` is enabled, the toolkit automatically detects if the plugin is in a Git repository and offers to add the temporary folder to `.gitignore` to avoid versioning generated files which can be numerous and non-essential to version.
 
+### Plugin-specific rules (`.i18n_kit.json`)
+
+***Extractor*** automatically skips strings that do not belong in a language file. These are **technical patterns**: a string that matches one is not offered for translation.
+
+| Family | Skipped examples |
+| --- | --- |
+| `snake_case` identifiers, including array parameters | `image_ids`, `image_ids[]` |
+| Dotted identifiers (API methods) | `pwg.images.getInfo` |
+| `camelCase` without spaces | `vtkGeneratePoster` |
+| Short all-lowercase words | `boundary`, `length` |
+| URLs, MIME types, paths, UUIDs, numbers, versions | `https://…`, `application/json`, `/tmp`, `1.0.0` |
+| HTTP headers, Lightroom SDK prefix | `Content-Type`, `LrHttp` |
+
+A sentence, a label with spaces or a word starting with a capital letter (`Piwigo`, `Export`) stays translatable. So does an odd-looking fragment such as `MB):\n\n`: it holds a unit to translate (`MB` → `Mo` in French).
+
+If your plugin still produces stray strings, there is no need to touch the kit. Put a `.i18n_kit.json` file **at the root of the plugin**: ***Extractor*** reads it and **adds** its rules to the default ones.
+
+```json
+{
+  "ignore_exact": ["Piwigo Publisher"],
+  "technical_patterns": ["^[A-Z]{2,}_[A-Z_]+$"],
+  "ignore_loc_key_patterns": ["/UpdateChecker/Accept$"],
+  "ignore_loc_values": ["PiwigoPublish-Lightroom-Plugin"],
+  "strip_file_prefixes": ["PW", "Piwigo"]
+}
+```
+
+| Key | Effect |
+| --- | --- |
+| `ignore_exact` | Strings to skip as they are (plugin name, brand…) |
+| `technical_patterns` | Regular expressions: any matching string is skipped (here, `UPPER_CASE` constants) |
+| `ignore_loc_key_patterns` | Regular expressions on the `LOC` **keys** already in the code: matching entries are not picked up |
+| `ignore_loc_values` | Values of `LOC` calls already in the code that must not be picked up |
+| `strip_file_prefixes` | Prefixes removed from the file name to build the key category (`PWExport.lua` → `…/Export/…`) |
+
+Every key is optional. An invalid regular expression is reported then ignored, without stopping the extraction. A complete example lives in [`doc/examples/.i18n_kit.json`](../examples/.i18n_kit.json).
+
+> **Note**: a rule that is too broad makes a legitimate string untranslatable, and nobody notices. A precise pattern beats a wide net.
+
 ---
 
 ## 🛠️ Toolkit Installation

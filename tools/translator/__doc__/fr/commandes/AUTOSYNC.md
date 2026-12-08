@@ -32,7 +32,7 @@ flowchart TB
 
     subgraph Output["📤 Sorties"]
         O1["Code Lua mis à jour<br/>(remplacements LOC)"]
-        O2["plugin.lrplugin/TranslatedStrings_*.txt<br/>(synchronisés, sans marqueurs)"]
+        O2["plugin.lrplugin/TranslatedStrings_*.txt<br/>(synchronisés, marqueurs d'état conservés)"]
         O3["Backups centralisés<br/>__i18n_tmp__/2_Applicator/.../backups/"]
     end
 
@@ -78,7 +78,7 @@ flowchart TD
     F --> G["5. <b>INJECT</b><br/>Injection des traductions"]
     G --> H["6. <b>SYNC</b><br/>Synchronisation finale"]
 
-    H --> I["Nettoyage des marqueurs<br/>Pour un rendu propre en production"]
+    H --> I["Retrait des [NEW] périmés<br/>Clés traduites depuis"]
     I --> J["Copie des fichiers TranslatedString_xx.txt vers le plugin"]
     J --> K["✅ Workflow terminé"]
 
@@ -100,7 +100,7 @@ flowchart TD
 | **3** | COMPARE | Compare ancien EN vs nouveau EN | `UPDATE_<ref>.json` + `CHANGELOG.txt` |
 | **4** | EXTRACT | Génère fichiers de traduction | `TRANSLATE_xx.txt` (clés modifiées uniquement) |
 | **5** | INJECT | Injecte traductions dans plugin | Fichiers `TranslatedStrings_*.txt` mis à jour |
-| **6** | SYNC | Synchronise avec référence EN | Fichiers finaux alignés, sans marqueurs |
+| **6** | SYNC | Synchronise avec référence EN | Fichiers finaux alignés, marqueurs d'état conservés |
 
 ### Actions sur les traductions
 
@@ -113,7 +113,11 @@ Pour chaque fichier de langue (fr, de, es...) :
 | **Modification** | Valeur EN changée → traduction conservée | `"changedKey" = "Traduction existante"` |
 | **Suppression** | Clés obsolètes → retirées | Clé disparue du code |
 
-> **Note importante** : Les marqueurs `[NEW]` et `[NEEDS_REVIEW]` sont générés pendant le processus mais **automatiquement supprimés** des fichiers finaux pour garder uniquement les traductions propres. Ces marqueurs sont réservés à un flux de travail spécifique.
+> **Note importante** : les marqueurs **restent** dans les fichiers finaux, car ils portent l'état de chaque ligne (l'éditeur de la GUI s'en sert) :
+> - `[NEW]` : clé à traduire. Il est posé sur une clé nouvelle restée en anglais (INJECT, SYNC) et **retiré** à l'étape 6 dès que sa valeur est traduite : non vide, sans préfixe `[XX] →`, différente de l'anglais.
+> - `[NEEDS_REVIEW]` : clé à relire (texte anglais modifié, ou valeur proposée par une IA). Il n'est **jamais retiré automatiquement** : rien ne prouve qu'une relecture a eu lieu.
+>
+> Lightroom ignore ces lignes `--`, comme l'en-tête et les sections du fichier.
 
 ---
 
@@ -196,7 +200,7 @@ Exécution du workflow...
   8 traduction(s) injectée(s)
 
 [Étape 6/6 | SYNC] Synchronisation finale
-  → Alignement avec la référence EN (sans marqueurs)
+  → Alignement avec la référence EN (marqueurs d'état conservés)
   fr: 2 ajoutées, 1 modifiées, 5 supprimées
   Détails     : piwigoPublish.lrplugin/__i18n_tmp__/3_Translator/20260206_111533/compare/CHANGELOG.txt
 
@@ -243,7 +247,7 @@ Pour chaque langue, le rapport indique :
 | **Application LOC** | ✅ Automatique | ❌ Manuel (Applicator) |
 | **Comparaison** | ✅ Automatique | ❌ Manuel (COMPARE) |
 | **Fichiers traités** | Tous automatiquement | Un par un |
-| **Marqueurs finaux** | ❌ Supprimés | ✅ Présents (si voulu) |
+| **Marqueurs finaux** | ✅ Conservés (état des lignes) | ✅ Présents (si voulu) |
 | **Backups** | ✅ Centralisés | Variables |
 | **Cas d'usage** | Maintenance quotidienne | Contrôle fin étape par étape |
 

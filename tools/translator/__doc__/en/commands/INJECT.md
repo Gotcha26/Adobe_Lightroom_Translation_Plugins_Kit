@@ -232,7 +232,7 @@ In a session folder, an existing `.bak` is **never overwritten** (the first writ
 INJECT **merges** translations, it doesn't replace the whole file:
 - Existing keys are preserved
 - Only keys from the TRANSLATE file are updated
-- New keys are added
+- New keys are added; a new key left in English gets the `[NEW]` marker (to translate), removed by the first INJECT that brings a translation
 
 ---
 

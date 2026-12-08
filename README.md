@@ -63,6 +63,21 @@ Everything happens in **a simple terminal window** (Windows, macOS, Linux). No o
 
 **Every step is guided.** The toolkit explains exactly what will happen, asks for confirmation if needed, and warns you before any action. No risky manipulations, no risk of breaking anything.
 
+### Graphical Interface (browser)
+
+Prefer clicking to typing? The same operations are available in a page that opens in your browser.
+
+- **Launch**: double-click `LocalizationToolKit-GUI.cmd` (Windows) or `LocalizationToolKit-GUI.command` (macOS), or run `python LocalizationToolKit.py gui [--no-browser]`. Set the port with the `TOOLKIT_GUI_PORT` environment variable (a free port is chosen by default).
+- **Three tiles** on the dashboard:
+  - **Prepare my plugin**: extracts the texts and makes the plugin translatable.
+  - **Update my translations**: resynchronises the translation files with the plugin code.
+  - **Translate**: opens the translation editor for an installed language (or adds one).
+  - An **Advanced tools** area covers restore, clean-up, comparisons and configuration.
+- **Confirmation before writing**: every action first shows an analysis (what will change, where the backup goes) and only runs when you click **Apply**. A backup is made before any file is modified, and progress is shown as readable steps.
+- **Translation editor**: one entry per key, with the reference and the translation side by side; click the translation to edit it in place, or the key's origin (`file.lua:line`) to see the Lua code; filters (To do / To review / Changed / All), a progress bar, a check of the elements to keep (`%s`, `\n`…), saving with automatic backup, and undo.
+- **The terminal menu and the command line remain available** and do exactly the same work (menu entry 8 or `python LocalizationToolKit.py gui` starts the interface).
+- **Safe by design**: the page is served only on `127.0.0.1` (your computer, never the network) and protected by a per-session key.
+
 ### The Real Workflow
 
 - **First time: 2 clicks**

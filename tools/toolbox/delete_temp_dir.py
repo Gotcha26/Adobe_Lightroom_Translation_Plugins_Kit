@@ -39,7 +39,7 @@ from typing import Optional, Tuple, List
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from core.paths import get_i18n_kit_path, get_i18n_dir, validate_plugin_path, find_session_dirs
 from core import __version__
-from core.cli import clear_screen
+from core.cli import clear_screen, use_utf8_output
 from core.colors import c
 from core.i18n import _
 
@@ -383,6 +383,7 @@ def delete_paths(paths: List[str], mode: str) -> Tuple[int, int]:
 
 def main():
     """Point d'entrée principal."""
+    use_utf8_output()
     # Parser les arguments
     default_plugin = ""
     args = sys.argv[1:]

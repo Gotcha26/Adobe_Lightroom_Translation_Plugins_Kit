@@ -18,7 +18,7 @@ Fournit :
 Usage CLI :
 Non fourni
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -29,7 +29,8 @@ import sys
 import re
 import json
 from datetime import datetime
-from typing import Dict, List, Tuple, Optional
+from functools import lru_cache
+from typing import Dict, FrozenSet, List, Tuple, Optional
 from collections import defaultdict
 
 # Ajouter la racine du projet au path pour importer core
@@ -38,7 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from core import __version__
 from core.cli import clear_screen  # noqa: F401 (réexporté pour les modules du Translator)
 from core.colors import c
-from core.i18n import _
+from core.i18n import _, get_supported_languages, translate_in
 from .config_loader import get_reference_lang, get_reference_filename, get_update_filename
 
 
@@ -89,6 +90,98 @@ MARKER_PREFIXES = (MARKER_NEW, MARKER_NEEDS_REVIEW)
 def is_marker_line(line: str) -> bool:
     """Vrai si la ligne est un marqueur [NEW] / [NEEDS_REVIEW] posé par SYNC."""
     return line.strip().startswith(MARKER_PREFIXES)
+
+
+# Motif écrit par SYNC derrière [NEEDS_REVIEW] quand le texte de référence a changé.
+# Doit rester identique au msgid employé dans sync.py (_("Texte de référence modifié")).
+REF_CHANGED_REASON = "Texte de référence modifié"
+
+
+@lru_cache(maxsize=1)
+def ref_changed_reasons() -> FrozenSet[str]:
+    """Le motif « référence modifiée » dans chaque langue d'interface du kit."""
+    return frozenset(translate_in(REF_CHANGED_REASON, lang) for lang in get_supported_languages())
+
+
+def is_ref_changed_marker(line: str) -> bool:
+    """Vrai si la ligne est le [NEEDS_REVIEW] posé par SYNC pour une référence modifiée
+    (l'import IA pose un marqueur nu ; un commentaire libre ne compte pas)."""
+    stripped = line.strip()
+    if not stripped.startswith(MARKER_NEEDS_REVIEW):
+        return False
+    return stripped[len(MARKER_NEEDS_REVIEW):].strip() in ref_changed_reasons()
+
+
+# Valeur issue d'un export TRANSLATE : « [XX] → texte » (non traduite)
+TRANSLATE_PREFIX_RE = re.compile(r"^\[[^\]]+\]\s*→\s")
+
+
+def is_translated_value(raw: str, reference: Optional[str]) -> bool:
+    """
+    Vrai si une valeur brute (échappée, telle qu'écrite dans le fichier) est traduite :
+    non vide, sans préfixe « [XX] → », et différente de la valeur de référence connue.
+    Sans référence, rien ne prouve la traduction : renvoie False.
+    """
+    if not raw or TRANSLATE_PREFIX_RE.match(raw) or reference is None:
+        return False
+    return raw != reference
+
+
+def drop_stale_new_markers(file_path: str, reference: Dict[str, str]) -> int:
+    """
+    Retire les marqueurs [NEW] devenus faux : ceux qui précèdent immédiatement une
+    clé dont la valeur est désormais traduite (voir is_translated_value).
+
+    Les marqueurs [NEEDS_REVIEW] ne sont jamais retirés (rien ne prouve une
+    relecture) ; tout le reste est recopié tel quel. Le fichier n'est réécrit
+    que s'il change.
+
+    Args:
+        file_path: Fichier de langue à nettoyer
+        reference: Valeurs brutes de la référence {clé: valeur}
+
+    Returns:
+        Nombre de marqueurs retirés
+    """
+    if not os.path.isfile(file_path):
+        return 0
+
+    # newline='' : fins de ligne conservées telles quelles
+    with open(file_path, 'r', encoding='utf-8', newline='') as f:
+        lines = f.readlines()
+
+    kept: List[str] = []
+    removed = 0
+    for line in lines:
+        match = KEY_LINE_RE.match(line.strip())
+        if (match and kept and kept[-1].strip().startswith(MARKER_NEW)
+                and is_translated_value(match.group(2), reference.get(match.group(1)))):
+            kept.pop()
+            removed += 1
+        kept.append(line)
+
+    if removed:
+        with open(file_path, 'w', encoding='utf-8', newline='') as f:
+            f.writelines(kept)
+    return removed
+
+
+def has_kit_header(path: str) -> bool:
+    """
+    Vrai si le fichier porte l'en-tête écrit par `write_translation_file`.
+
+    Seule marque qui distingue un TranslatedStrings_xx.txt produit par le kit d'un fichier
+    écrit à la main ou livré par l'auteur du plugin. Un fichier illisible répond False :
+    dans le doute, il n'appartient pas au kit.
+    """
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for _index, line in zip(range(5), f):
+                if line.startswith(HEADER_GENERATED_PREFIX):
+                    return True
+    except (OSError, UnicodeDecodeError):
+        return False
+    return False
 
 
 def _header_line(prefix: str, value) -> str:
@@ -351,7 +444,8 @@ def update_translation_file_surgical(
                         output_lines.pop()
                     output_lines.append(f'{marker}\n')
                 # Sans marqueur demandé, un marqueur existant est conservé : c'est
-                # un repère pour le traducteur (INJECT ne transmet jamais de marqueurs)
+                # un repère pour le traducteur ; un [NEW] devenu faux est retiré à part
+                # (drop_stale_new_markers), une fois la valeur traduite
                 output_lines.append(f'"{key}={translations[key]}"\n')
             else:
                 output_lines.append(line)

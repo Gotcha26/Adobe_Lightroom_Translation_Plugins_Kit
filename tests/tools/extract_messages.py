@@ -7,7 +7,7 @@ Dépendances : Aucune (bibliothèque standard : ast)
 Description :
 Extracteur de messages traduisibles de secours, sans GNU gettext. Parcourt les
 fichiers Python indiqués (fichiers ou dossiers, récursivement) et collecte les
-littéraux de chaîne passés en premier argument à _() et aux deux premiers
+littéraux de chaîne passés en premier argument à _(), N_() et aux deux premiers
 arguments de ngettext(). Utilisé par tests/test_i18n_catalog.py pour vérifier
 que chaque msgid du code existe dans le catalogue, sans dépendre de xgettext en CI.
 
@@ -47,7 +47,7 @@ def _literal(node):
 
 
 def _call_name(node):
-    """Nom simple de la fonction appelée (_ / ngettext), sinon None."""
+    """Nom simple de la fonction appelée (_ / N_ / ngettext), sinon None."""
     func = node.func
     if isinstance(func, ast.Name):
         return func.id
@@ -62,7 +62,7 @@ def extract_from_source(source: str, filename: str = "<string>") -> set:
         if not isinstance(node, ast.Call):
             continue
         name = _call_name(node)
-        if name == "_" and node.args:
+        if name in ("_", "N_") and node.args:
             value = _literal(node.args[0])
             if value:
                 messages.add(value)

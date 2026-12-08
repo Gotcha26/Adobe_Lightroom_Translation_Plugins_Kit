@@ -547,6 +547,38 @@ def extract_suffix(text: str) -> Tuple[str, str]:
     return text, ""
 
 
+# Mots-clés Lua qui peuvent précéder une chaîne sans en faire l'argument d'un appel
+_LUA_KEYWORDS_BEFORE_VALUE = {
+    'return', 'and', 'or', 'not', 'in', 'then', 'else', 'elseif', 'do', 'until',
+    'if', 'while', 'local',
+}
+_TRAILING_IDENTIFIER = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)\s*$')
+_TRAILING_VALUE_FIELD = re.compile(r'\bvalue\s*=\s*$')
+_TRAILING_COMPARISON = re.compile(r'[=~]=\s*$')
+_LEADING_COMPARISON = re.compile(r'^\s*[=~]=')
+
+
+def is_non_ui_position(line: str, start: int, end: int) -> bool:
+    """
+    Vrai si le littéral line[start:end] (guillemets compris) n'est pas un texte
+    affiché, d'après sa seule position dans le code :
+
+    - argument d'un appel sans parenthèses (`bind "key"`, `require "mod"`) :
+      un nom technique, et `bind LOC "..."` serait de toute façon invalide en Lua ;
+    - opérande d'une comparaison `==` / `~=` : comparé à une donnée, le traduire
+      fausse le test ;
+    - valeur d'un champ `value =` : identifiant enregistré ou paramètre
+      d'API (dans un élément de menu, seul `title` est affiché).
+    """
+    before = line[:start]
+    if _TRAILING_COMPARISON.search(before) or _LEADING_COMPARISON.match(line[end:]):
+        return True
+    if _TRAILING_VALUE_FIELD.search(before):
+        return True
+    identifier = _TRAILING_IDENTIFIER.search(before)
+    return bool(identifier) and identifier.group(1) not in _LUA_KEYWORDS_BEFORE_VALUE
+
+
 def is_in_technical_context(line: str, rules: PluginRules | None = None) -> bool:
     """
     Vérifie si la ligne est dans un contexte technique.

@@ -54,13 +54,14 @@ def test_piwigo_publisher_ignored_only_when_listed(tmp_path):
 
 def test_regex_rules_are_compiled_and_merged(tmp_path):
     _write_rules(str(tmp_path), {
-        "technical_patterns": [r"^pwg\."],
+        "technical_patterns": [r"^pwg:"],
         "ignore_loc_key_patterns": [r"/Accept$"],
         "ignore_loc_values": ["User-Agent"],
     })
     rules = load_plugin_rules(str(tmp_path))
-    assert is_technical_string("pwg.session.login", None, rules)
-    assert not is_technical_string("pwg.session.login", None, load_plugin_rules(str(tmp_path / "x")))
+    # exemple qu'aucun motif par défaut ne couvre (pwg.session.login l'est depuis #47)
+    assert is_technical_string("pwg:session", None, rules)
+    assert not is_technical_string("pwg:session", None, load_plugin_rules(str(tmp_path / "x")))
     assert rules.ignore_loc_key_patterns[0].search("$$$/A/Accept")
     assert "User-Agent" in rules.ignore_loc_values
     # les règles génériques restent présentes

@@ -12,7 +12,7 @@ locale/<lang>/LC_MESSAGES/ et chargées dynamiquement selon la langue sélection
 Usage CLI :
     Non pourvu
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -242,6 +242,12 @@ def get_current_language() -> str:
 def get_supported_languages() -> list:
     """Retourne la liste des langues supportées."""
     return SUPPORTED_LANGUAGES.copy()
+
+
+def translate_in(message: str, language: str) -> str:
+    """Traduit un message dans une langue donnée, sans changer la langue active."""
+    translation = _load_translation(language)
+    return translation.gettext(message) if translation else message
 
 
 # =============================================================================

@@ -82,13 +82,13 @@ The toolkit uses GNU gettext. French is the source language (the `msgid`s);
 `locale/en/LC_MESSAGES/messages.po` holds the English catalog. The GNU gettext
 tools (`xgettext`, `msgmerge`, `msgfmt`) are required, there is no helper script.
 
-1. After changing a string wrapped in `_()` / `ngettext()`, regenerate the template
+1. After changing a string wrapped in `_()` / `N_()` / `ngettext()`, regenerate the template
    from the repository root:
 
    ```bash
-   xgettext --language=Python --keyword=_ --keyword=ngettext:1,2 --from-code=UTF-8 \
+   xgettext --language=Python --keyword=_ --keyword=N_ --keyword=ngettext:1,2 --from-code=UTF-8 \
             --package-name=LocalizationToolKit --package-version=<version> \
-            -o locale/messages.pot LocalizationToolKit.py $(git ls-files 'core/*.py' 'tools/*.py')
+            -o locale/messages.pot LocalizationToolKit.py $(git ls-files 'core/*.py' 'tools/*.py' 'gui/*.py')
    ```
 
 2. Merge the template into each language catalog:
@@ -209,13 +209,13 @@ Le toolkit utilise GNU gettext. Le français est la langue source (les `msgid`) 
 `locale/en/LC_MESSAGES/messages.po` contient le catalogue anglais. Les outils GNU
 gettext (`xgettext`, `msgmerge`, `msgfmt`) sont nécessaires, il n'y a pas de script d'aide.
 
-1. Après modification d'une chaîne passée à `_()` / `ngettext()`, régénérez le modèle
+1. Après modification d'une chaîne passée à `_()` / `N_()` / `ngettext()`, régénérez le modèle
    depuis la racine du dépôt :
 
    ```bash
-   xgettext --language=Python --keyword=_ --keyword=ngettext:1,2 --from-code=UTF-8 \
+   xgettext --language=Python --keyword=_ --keyword=N_ --keyword=ngettext:1,2 --from-code=UTF-8 \
             --package-name=LocalizationToolKit --package-version=<version> \
-            -o locale/messages.pot LocalizationToolKit.py $(git ls-files 'core/*.py' 'tools/*.py')
+            -o locale/messages.pot LocalizationToolKit.py $(git ls-files 'core/*.py' 'tools/*.py' 'gui/*.py')
    ```
 
 2. Fusionnez le modèle dans chaque catalogue de langue :

@@ -3,6 +3,8 @@
 import json
 import os
 import shutil
+import urllib.error
+import urllib.request
 
 import pytest
 
@@ -63,3 +65,59 @@ def isolated_config(monkeypatch, tmp_path) -> str:
 
     monkeypatch.setattr(LocalizationToolKit.ConfigManager, "__init__", patched_init)
     return config_dir_str
+
+
+@pytest.fixture
+def server(toolkit_root, isolated_config):
+    """Serveur GUI local (port libre, navigateur désactivé)."""
+    from gui.server import GuiServer
+
+    s = GuiServer(toolkit_root, port=0, open_browser=False)
+    s.start()
+    yield s
+    s.shutdown()
+
+
+def write_extractor_session(plugin_dir, stamp, files):
+    """Fabrique une session Extractor `<stamp>` dont le `replacements.json` cite des clés.
+
+    `files` associe un chemin relatif au plugin à une liste de (ligne, rôle, clé).
+    Le dossier temporaire est celui de la configuration, jamais un nom codé en dur.
+    Renvoie le chemin du dossier de session.
+    """
+    from core.paths import get_i18n_kit_path
+
+    session = os.path.join(get_i18n_kit_path(plugin_dir), "1_Extractor", stamp)
+    os.makedirs(session, exist_ok=True)
+    data = {"files": {
+        path: {"replacements": [
+            {"line_num": line, "pattern": role, "original_line": f"-- {key}",
+             "members": [{"loc_key": key}]}
+            for line, role, key in entries]}
+        for path, entries in files.items()}}
+    with open(os.path.join(session, "replacements.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    return session
+
+
+def _call(server, method, path, body=None, key=True, origin=None):
+    """Appelle l'API du serveur ; retourne (statut, JSON, en-têtes)."""
+    req = urllib.request.Request(f"http://127.0.0.1:{server.port}{path}", method=method)
+    if key:
+        req.add_header("X-LRTK-Key", server.token)
+    if origin:
+        req.add_header("Origin", origin)
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, data, timeout=5) as r:
+            return r.status, json.loads(r.read() or b"{}"), dict(r.headers)
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        try:
+            parsed = json.loads(raw or b"{}")
+        except ValueError:
+            parsed = {}
+        return e.code, parsed, dict(e.headers)

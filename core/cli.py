@@ -36,6 +36,19 @@ def add_plugin_path_arg(parser: argparse.ArgumentParser) -> None:
                         help=_("Chemin vers le répertoire du plugin (active le mode CLI)"))
 
 
+def use_utf8_output() -> None:
+    """
+    Écrit la sortie et les erreurs en UTF-8, quelle que soit la console.
+
+    Une console Windows en cp1252 ne sait pas écrire les symboles des rapports
+    (✓, ═…) : sans cela, un outil lancé directement s'arrête sur
+    UnicodeEncodeError. Le lanceur et la GUI fixent déjà PYTHONIOENCODING.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='replace')
+
+
 def clear_screen() -> None:
     """Efface l'écran, seulement si la sortie est un terminal (pas en CLI redirigée)."""
     if sys.stdout is not None and sys.stdout.isatty():

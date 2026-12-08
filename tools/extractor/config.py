@@ -87,24 +87,25 @@ UI_CONTEXT_PATTERNS: List[tuple] = [
     ('LrErrors.throwUserError', re.compile(r'LrErrors\.throwUserError\s*\(')),
     ('LrErrors.throwCanceled', re.compile(r'LrErrors\.throwCanceled\s*\(')),
     # Propriétés UI standard
-    ('title', re.compile(r'\btitle\s*=\s*')),
-    ('tooltip', re.compile(r'\btooltip\s*=\s*')),
-    ('label', re.compile(r'\blabel\s*=\s*')),
-    ('placeholder', re.compile(r'\bplaceholder\s*=\s*')),
-    ('actionVerb', re.compile(r'\bactionVerb\s*=\s*')),
-    ('cancelVerb', re.compile(r'\bcancelVerb\s*=\s*')),
-    ('otherVerb', re.compile(r'\botherVerb\s*=\s*')),
-    ('message', re.compile(r'\bmessage\s*=\s*')),
-    ('info', re.compile(r'\binfo\s*=\s*')),
-    ('caption', re.compile(r'\bcaption\s*=\s*')),
+    ('title', re.compile(r'\btitle\s*=(?!=)')),
+    ('tooltip', re.compile(r'\btooltip\s*=(?!=)')),
+    ('label', re.compile(r'\blabel\s*=(?!=)')),
+    ('placeholder', re.compile(r'\bplaceholder\s*=(?!=)')),
+    ('actionVerb', re.compile(r'\bactionVerb\s*=(?!=)')),
+    ('cancelVerb', re.compile(r'\bcancelVerb\s*=(?!=)')),
+    ('otherVerb', re.compile(r'\botherVerb\s*=(?!=)')),
+    ('message', re.compile(r'\bmessage\s*=(?!=)')),
+    ('info', re.compile(r'\binfo\s*=(?!=)')),
+    ('caption', re.compile(r'\bcaption\s*=(?!=)')),
     # Status messages (callStatus.statusMsg, etc.)
-    ('statusMsg', re.compile(r'\bstatusMsg\s*=\s*')),
+    ('statusMsg', re.compile(r'\bstatusMsg\s*=(?!=)')),
     # LrPluginName - filtré par les règles du plugin (ignore_exact) si besoin
-    ('LrPluginName', re.compile(r'LrPluginName\s*=\s*')),
+    ('LrPluginName', re.compile(r'LrPluginName\s*=(?!=)')),
     ('popup_item', re.compile(r'\{\s*title\s*=\s*"[^"]*"\s*,\s*value\s*=')),
-    # ATTENTION: 'value' est trop générique et capture des valeurs techniques
-    # On le garde mais avec filtrage renforcé dans is_technical_string
-    ('value', re.compile(r'\bvalue\s*=\s*')),
+    # 'value' : la chaîne placée juste après `value =` n'est jamais extraite
+    # (is_non_ui_position) ; le contexte sert aux expressions qui la calculent
+    # (`value = ok and "Prêt" or "Erreur"`)
+    ('value', re.compile(r'\bvalue\s*=(?!=)')),
 ]
 
 
@@ -145,7 +146,9 @@ TECHNICAL_PATTERNS: List[re.Pattern] = [
     re.compile(r'^application/'),         # MIME types
     re.compile(r'^text/'),                # MIME types text/*
     re.compile(r'^image/'),               # MIME types image/*
-    re.compile(r'^[a-z_]+$'),             # snake_case pur (identifiants)
+    re.compile(r'^[a-z_]+(\[\])?$'),      # snake_case pur, ou paramètre tableau PHP (image_ids[])
+    re.compile(r'^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$'),  # Identifiant à points (pwg.images.getInfo)
+    re.compile(r'^[a-z]+[A-Z][A-Za-z0-9]*$'),         # camelCase sans espace (vtkGeneratePoster)
     re.compile(r'^[a-z]{3,15}$'),         # Mots courts minuscules = variables (boundary, length, etc.)
     re.compile(r'^[A-Z][a-z]+(-[A-Z][a-z]+)+$'),  # Headers HTTP (Content-Type, User-Agent)
     re.compile(r'^Lr[A-Z]'),              # SDK Lightroom

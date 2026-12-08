@@ -287,3 +287,27 @@ def test_menu_6_without_translations_explains_and_returns(menu_factory, capsys):
     assert calls == []
     out = capsys.readouterr().out
     assert _("(aucun TranslatedStrings)") in out
+
+
+# =============================================================================
+# Interface graphique (commande gui)
+# =============================================================================
+
+def test_gui_command_passes_no_browser(monkeypatch, isolated_config):
+    import LocalizationToolKit as L
+    calls = []
+    monkeypatch.setattr(L.ToolLauncher, "run_gui", lambda self, open_browser=True: calls.append(open_browser) or True)
+    monkeypatch.setattr(sys, "argv", ["LocalizationToolKit.py", "gui", "--no-browser"])
+    with pytest.raises(SystemExit) as exc:
+        L.main()
+    assert exc.value.code == 0 and calls == [False]
+
+
+def test_gui_rejects_dry_run(toolkit_root):
+    result = _run(["LocalizationToolKit.py", "gui", "--dry-run"], toolkit_root)
+    assert result.returncode == 2
+
+
+def test_help_mentions_gui(toolkit_root):
+    result = _run(["LocalizationToolKit.py", "--help"], toolkit_root)
+    assert "gui" in result.stdout
