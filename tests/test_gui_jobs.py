@@ -44,11 +44,12 @@ def test_second_job_refused_while_running():
     import threading
     gate = threading.Event()
     m = jobs.JobManager()
-    job = m.start("slow", lambda ctx: gate.wait(5) or {})
+    job = m.start("slow", lambda ctx: (gate.wait(5), {})[1])
     with pytest.raises(jobs.Busy):
         m.start("other", lambda ctx: {})
     gate.set()
     m.wait(job.id, timeout=5)
+    assert job.status == "done"
 
 
 def test_input_inside_job_raises_eof_not_blocks():

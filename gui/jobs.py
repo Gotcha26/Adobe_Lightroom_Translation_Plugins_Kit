@@ -8,6 +8,9 @@ Exécute les actions de l'interface web une à la fois, dans un thread. La sorti
 fonctions métier est capturée (codes ANSI retirés) et publiée sous forme d'événements
 (étapes, lignes de journal, fin) dans une file, relayée ensuite en Server-Sent Events.
 Tout input() est neutralisé (EOFError) pour ne jamais bloquer le serveur.
+Attention : la redirection de stdout/stderr (et le remplacement de stdin) est globale au
+processus. Pendant une action, tout ce qu'un thread imprime atterrit dans le journal du job ;
+le serveur HTTP doit donc garder son `log_message` silencieux.
 
 Usage CLI :
     Non pourvu
@@ -101,11 +104,14 @@ class _CapturingWriter:
     def __init__(self, ctx: JobContext) -> None:
         self._ctx = ctx
         self._buffer = ""
+        self._buffer_lock = threading.Lock()
 
     def write(self, text: str) -> int:
-        self._buffer += text
-        while "\n" in self._buffer:
-            line, self._buffer = self._buffer.split("\n", 1)
+        # Le tampon est protégé : d'autres threads peuvent écrire sur stdout/stderr
+        with self._buffer_lock:
+            self._buffer += text
+            *lines, self._buffer = self._buffer.split("\n")
+        for line in lines:
             self._ctx.log(ANSI_RE.sub("", line.rstrip("\r")))
         return len(text)
 
@@ -114,9 +120,10 @@ class _CapturingWriter:
 
     def finish(self) -> None:
         """Émet la dernière ligne partielle, s'il en reste une."""
-        if self._buffer:
-            self._ctx.log(ANSI_RE.sub("", self._buffer.rstrip("\r")))
-            self._buffer = ""
+        with self._buffer_lock:
+            rest, self._buffer = self._buffer, ""
+        if rest:
+            self._ctx.log(ANSI_RE.sub("", rest.rstrip("\r")))
 
 
 class JobManager:
@@ -143,6 +150,7 @@ class JobManager:
         writer = _CapturingWriter(ctx)
         colors_were_enabled = c.enabled
         old_stdin = sys.stdin
+        final = "failed"
         try:
             c.disable()
             sys.stdin = io.StringIO()
@@ -153,17 +161,18 @@ class JobManager:
                 if result is not None:
                     job.summary = dict(result)
                 ctx._close_current("done")
-                job.status = "done"
+                final = "done"
             except BaseException as e:  # noqa: BLE001 - toute erreur doit clore proprement le job
                 writer.finish()
                 ctx._close_current("failed")
-                job.status = "failed"
                 job.error = str(e)
         finally:
             sys.stdin = old_stdin
             if colors_were_enabled:
                 c.enable()
             ctx._emit_steps()
+            # Statut posé au plus près de la libération du verrou (fenêtre minimale pour un poller)
+            job.status = final
             job.events.put({"type": "done", "status": job.status, "summary": job.summary, "error": job.error})
             self._current = None
             self._lock.release()
