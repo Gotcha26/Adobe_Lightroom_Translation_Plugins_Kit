@@ -13,16 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web GUI: a browser interface served only on `127.0.0.1` with a per-session key, started by the new `gui` command (`python LocalizationToolKit.py gui [--no-browser]`, aliases `web` and `8`; port via `TOOLKIT_GUI_PORT`)
 - Dashboard with three tiles (Prepare my plugin, Update my translations, Translate) and an Advanced tools area (restore, clean-up, compare versions or languages, add a language, configuration)
 - Action flow: analysis and confirmation before anything is written, automatic backup, progress shown as readable steps, summary and undo (restore)
-- Translation editor: table and entry panel, To do / To review / Changed / All filters, progress bar (with the count of rows to review), validation of a row whose value is already right (Enter or Validate button) and of the displayed rows to review in one go after a confirmation, check of the elements to keep (`%s`, `\n`…), save with automatic backup, undo and detection of a file changed on disk
+- Translation editor: full-width entries edited in place (key and origin on top, reference and translation side by side, stacked on narrow windows; Escape closes), To do / To review / Changed / All filters, progress bar (with the count of rows to review), validation of a row whose value is already right (Enter or Validate button) and of the displayed rows to review in one go after a confirmation, check of the elements to keep (`%s`, `\n`…), save with automatic backup, undo and detection of a file changed on disk
 - Folder explorer to choose the plugin, with a clear message when a folder is not a valid plugin
 - Double-click launchers `LocalizationToolKit-GUI.cmd` (Windows) and `LocalizationToolKit-GUI.command` (macOS)
 - Terminal menu entry 8 (Graphical interface) and the matching line in `--help`
 - English catalog extended to every GUI string (`N_()` marker added to the `xgettext` command and to the test extractor)
-- Translation editor: each key shows where it comes from in the Lua code (`file.lua:line`, with the kind of text as a tooltip and a `+N` list when the same text is used in several places), taken from the last extraction
-- Source viewer: clicking an origin opens the Lua file in a dialog, with syntax colouring and the key's line centred, flashed then highlighted; ◂ ▸ go through the other places of the same key, the line is searched again when the file has moved since the extraction, and a warning says so when the key is no longer there
+- Translation editor: each key shows where it comes from in the Lua code (`file.lua:line`, with the kind of text as a tooltip and a `+N` list when the same text is used in several places), taken from the Extractor sessions
+- Source viewer: clicking an origin opens the Lua file in a dialog, with syntax colouring and the key's line centred, flashed then highlighted; ◂ ▸ go through the other places of the same key, the line is searched again when the file has changed since the extraction, and a warning says so when the key is no longer there
 
 ### Changed
-- Translation editor: the side panel is gone. Each row is a full-width entry (key and origin on top, reference and translation below, stacked on narrow windows) and a translation is edited inside its own entry; the open entry stays open while typing, across a save, a reload after a conflict and an undo, and Escape closes it and returns the focus to its value
 - Extractor: the default technical patterns now also skip dotted identifiers (`pwg.images.getInfo`), single-word camelCase identifiers (`vtkGeneratePoster`) and snake_case array parameters (`image_ids[]`), which were extracted as strings to translate. Sentences, labels with spaces and PascalCase words are not affected (#47)
 
 ---

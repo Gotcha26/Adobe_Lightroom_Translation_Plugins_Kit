@@ -12,12 +12,12 @@ Le développeur vous a envoyé un fichier `TranslatedStrings_fr.txt` (ou votre l
 
 ## 🖥️ Méthode recommandée : l'éditeur de l'interface graphique
 
-L'interface graphique du toolkit s'ouvre dans votre navigateur et affiche vos traductions dans un tableau : plus de clés à ne pas toucher, plus de risque de casser le fichier.
+L'interface graphique du toolkit s'ouvre dans votre navigateur et affiche chaque traduction à côté de son texte de référence : plus de clés à ne pas toucher, plus de risque de casser le fichier.
 
 1. Lancez l'interface : double-clic sur `LocalizationToolKit-GUI.cmd` (Windows) ou `LocalizationToolKit-GUI.command` (macOS), ou `python LocalizationToolKit.py gui`.
 2. Ouvrez le dossier du plugin (bouton **Changer** si besoin).
 3. Dans la tuile **Traduire**, cliquez sur la pastille de votre langue (par exemple `fr`).
-4. Filtrez sur **À faire** : seules les lignes à traduire apparaissent. Cliquez une ligne, saisissez la traduction dans le volet de droite ; **Entrée** valide et passe à la suivante, **Maj + Entrée** ajoute un saut de ligne.
+4. Filtrez sur **À faire** : seules les lignes à traduire apparaissent. Cliquez une traduction et saisissez-la directement dans sa ligne ; **Entrée** valide et passe à la suivante, **Maj + Entrée** ajoute un saut de ligne.
 5. Les éléments à conserver (`%s`, `%d`, `\n`…) sont listés sous le champ ; un avertissement apparaît s'il en manque.
 6. Cliquez sur **Enregistrer**. Une sauvegarde du fichier est créée automatiquement, et **Annuler les modifications** défait votre dernier enregistrement.
 

@@ -74,7 +74,7 @@ Vous préférez cliquer plutôt que taper ? Les mêmes opérations sont disponib
   - **Traduire** : ouvre l'éditeur de traductions d'une langue installée (ou en ajoute une).
   - Une zone **Outils avancés** regroupe restauration, nettoyage, comparaisons et configuration.
 - **Confirmation avant d'écrire** : chaque action commence par une analyse (ce qui va changer, où ira la sauvegarde) et ne s'exécute que lorsque vous cliquez sur **Appliquer**. Une sauvegarde est faite avant toute modification, et l'avancement s'affiche en étapes lisibles.
-- **Éditeur de traduction** : un tableau (clé, référence, traduction, état) avec un volet de saisie, des filtres (À faire / Modifiées / Tout), une barre d'avancement, un contrôle des éléments à conserver (`%s`, `\n`…), l'enregistrement avec sauvegarde automatique et l'annulation.
+- **Éditeur de traduction** : une fiche par clé, avec la référence et la traduction côte à côte ; un clic sur la traduction la modifie sur place, un clic sur l'origine de la clé (`fichier.lua:ligne`) affiche le code Lua ; des filtres (À faire / Modifiées / Tout), une barre d'avancement, un contrôle des éléments à conserver (`%s`, `\n`…), l'enregistrement avec sauvegarde automatique et l'annulation.
 - **Le menu du terminal et la ligne de commande restent disponibles** et font exactement le même travail (l'entrée 8 du menu ou `python LocalizationToolKit.py gui` lance l'interface).
 - **Sûre par conception** : la page n'est servie que sur `127.0.0.1` (votre ordinateur, jamais le réseau) et protégée par une clé propre à chaque session.
 
