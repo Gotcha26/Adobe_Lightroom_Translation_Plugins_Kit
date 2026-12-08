@@ -2,12 +2,14 @@
 
 import json
 import os
+import re
 import shutil
 import sys
 
 import pytest
 
 from core import i18n
+from core.i18n import _
 from tools.translator.inject import parse_translate_file, run_inject
 
 FR_FILE = "TranslatedStrings_fr.txt"
@@ -93,7 +95,6 @@ def test_existing_marker_survives_inject(isolated_config, plugin_dir, tmp_path):
     run_inject(str(translate), target, create_backup=False)
 
     text = _read(target)
-    assert '"$$$/Test/Export/Old=Nouvelle valeur"' in text
     assert "-- [NEEDS_REVIEW] Texte de référence modifié\n\"$$$/Test/Export/Old=Nouvelle valeur\"" in text
 
 
@@ -130,10 +131,13 @@ def test_cli_inject_reports_from_ref(isolated_config, plugin_dir, tmp_path, monk
 
     translator_main.main()
 
-    out = capsys.readouterr().out
+    out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
     assert "Erreur" not in out and "Error" not in out
     assert '"$$$/Test/Export/Fresh=Fresh value"' in _read(target)
-    assert "0" in out and "1" in out  # 0 traduite, 1 valeur de référence
+    # 0 traduite, 1 valeur de référence (message comparé sans les codes couleur)
+    stats = _("{var0}{var1}{var2} traduites + {var3}{var4}{var5} EN par défaut").format(
+        var0="", var1=0, var2="", var3="", var4=1, var5="")
+    assert stats in out
 
 
 # =============================================================================
@@ -150,7 +154,8 @@ def test_menu_sync_without_selection_asks_update_dir(isolated_config, plugin_dir
     monkeypatch.setattr("core.menu_helpers.select_tool_output_dir", lambda *a, **k: None)
     answers = iter(["o", str(update), plugin_dir, ""])
     monkeypatch.setattr("builtins.input", lambda *_a: next(answers, ""))
-    monkeypatch.setattr(sync, "clear_screen", lambda: None, raising=False)
+    # menu_sync importe clear_screen depuis .common au moment de l'appel : patcher là
+    monkeypatch.setattr("tools.translator.common.clear_screen", lambda: None)
 
     results = sync.menu_sync(plugin_dir)
 
