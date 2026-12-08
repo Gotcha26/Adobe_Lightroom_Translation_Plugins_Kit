@@ -42,15 +42,56 @@ CONFIG_KEYS = ("prefix", "lang", "temp_dir", "auto_add_gitignore")
 LANG_RE = re.compile(r"^[a-z]{2,3}$")
 
 # Chaînes sources (français) de la page, par clé stable ; traduites à chaque requête
+def N_(text: str) -> str:
+    """Marque une chaîne à extraire pour gettext sans la traduire immédiatement."""
+    return text
+
+
 UI_STRINGS = {
-    "app.title": "Lightroom Translation Kit",
-    "prepare.title": "Préparer mon plugin",
-    "update.title": "Mettre à jour mes traductions",
-    "translate.title": "Traduire",
-    "advanced.title": "Outils avancés",
-    "plugin.change": "Changer de plugin",
-    "quit": "Quitter",
-    "language": "Langue",
+    "app.title": N_("Lightroom Translation Kit"),
+    "prepare.title": N_("Préparer mon plugin"),
+    "prepare.desc": N_("Rend le plugin traduisible : extraction des textes et remplacement dans le code."),
+    "prepare.done": N_("Ce plugin est déjà préparé : utilisez Mettre à jour"),
+    "prepare.options": N_("Options"),
+    "update.title": N_("Mettre à jour mes traductions"),
+    "update.short": N_("Mettre à jour"),
+    "update.desc": N_("Resynchronise les fichiers de traduction avec le code du plugin."),
+    "update.disabled": N_("Ce plugin n'est pas encore préparé : utilisez Préparer mon plugin"),
+    "translate.title": N_("Traduire"),
+    "translate.desc": N_("Ouvre l'éditeur de traductions d'une langue installée."),
+    "translate.add": N_("+ langue"),
+    "translate.none": N_("Aucune langue installée"),
+    "advanced.title": N_("Outils avancés"),
+    "tool.restore": N_("Restaurer"),
+    "tool.clean": N_("Nettoyer"),
+    "tool.compare_versions": N_("Comparer deux versions"),
+    "tool.compare_langs": N_("Comparer deux langues"),
+    "config.title": N_("Configuration"),
+    "config.prefix": N_("Préfixe des clés"),
+    "config.lang": N_("Langue source"),
+    "config.temp_dir": N_("Dossier temporaire"),
+    "config.auto_gitignore": N_("Ajouter automatiquement au .gitignore"),
+    "config.save": N_("Enregistrer"),
+    "config.saved": N_("Configuration enregistrée"),
+    "plugin.change": N_("Changer de plugin"),
+    "plugin.change.short": N_("Changer"),
+    "plugin.none": N_("Aucun plugin sélectionné"),
+    "plugin.invalid": N_("Ce dossier n'est pas un plugin Lightroom valide"),
+    "explorer.title": N_("Choisir le dossier du plugin"),
+    "explorer.path": N_("Chemin du dossier"),
+    "explorer.browse": N_("Parcourir"),
+    "explorer.roots": N_("Emplacements"),
+    "explorer.up": N_("Dossier parent"),
+    "explorer.choose": N_("Choisir ce dossier"),
+    "explorer.cancel": N_("Annuler"),
+    "explorer.plugin": N_("plugin"),
+    "explorer.empty": N_("Aucun sous-dossier"),
+    "soon": N_("Bientôt disponible"),
+    "back": N_("Retour"),
+    "error": N_("Erreur"),
+    "quit": N_("Quitter"),
+    "quit.done": N_("Interface arrêtée : vous pouvez fermer cet onglet."),
+    "language": N_("Langue"),
 }
 
 

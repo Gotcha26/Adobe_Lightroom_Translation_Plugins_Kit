@@ -1,0 +1,41 @@
+"""
+Nom du fichier : test_gui_static.py
+
+Description :
+Contrôles statiques de gui/static : aucune ressource externe, page d'entrée en module ES,
+et toutes les clés `t('...')` utilisées existent dans UI_STRINGS.
+
+Date : 2026-12-08
+GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
+Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
+"""
+
+import glob
+import os
+import re
+
+STATIC = os.path.join(os.path.dirname(__file__), "..", "gui", "static")
+
+
+def _read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def test_no_external_resources():
+    for path in glob.glob(os.path.join(STATIC, "**", "*.*"), recursive=True):
+        text = _read(path)
+        assert not re.search(r"https?://(?!127\.0\.0\.1|github\.com/Gotcha26)", text), path
+
+
+def test_index_has_app_and_module_script():
+    html = _read(os.path.join(STATIC, "index.html"))
+    assert 'id="app"' in html and 'type="module"' in html and 'lang="fr"' in html
+
+
+def test_i18n_keys_used_in_js_exist_in_api():
+    from gui.api import UI_STRINGS
+    used = set()
+    for path in glob.glob(os.path.join(STATIC, "**", "*.js"), recursive=True):
+        used |= set(re.findall(r"""\bt\(\s*['"]([a-z0-9_.]+)['"]""", _read(path)))
+    assert used and used <= set(UI_STRINGS), used - set(UI_STRINGS)
