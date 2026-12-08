@@ -206,7 +206,6 @@ code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 .tr-entry.has-error { box-shadow: inset 3px 0 var(--danger); }
 .tr-entry-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 4px; }
 .tr-key { word-break: normal; overflow-wrap: anywhere; }
-.tr-origins { font-size: 0.85rem; }
 .tr-entry-head .state { margin-left: auto; }
 .tr-entry-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; }
 .tr-ref, .tr-val-show { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -233,7 +232,7 @@ code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 @media (min-width: 1100px) {
   .page.translate { max-width: 1500px; }
 }
-.tr-origins { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.tr-origins { font-size: 0.85rem; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .tr-origins-more { margin: 0; }
 .tr-origins-more summary { display: inline; padding: 0; color: var(--muted); }
 .tr-origins-more ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
@@ -254,6 +253,7 @@ dialog.src-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 pre.src {
   margin: 0; overflow: auto; flex: 1; min-height: 0; background: var(--bg); border: 1px solid var(--border);
   border-radius: 8px; padding: 8px 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; line-height: 1.5;
+  tab-size: 4;
 }
 .src-line { display: block; padding-right: 12px; white-space: pre; min-width: max-content; }
 .src-num {

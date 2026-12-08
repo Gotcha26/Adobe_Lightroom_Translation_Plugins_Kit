@@ -62,8 +62,8 @@ export function createSourceViewer() {
         type: "button", class: "btn small", title: t("src.next"), "aria-label": t("src.next"),
         onclick: () => step(1),
       }, "▸")) : null;
-    const head = h("header", { class: "src-head" }, title, lineInfo, role, nav,
-      h("button", { type: "button", class: "btn small src-close", onclick: () => dialog.close() }, t("src.close")));
+    const close = h("button", { type: "button", class: "btn small src-close", onclick: () => dialog.close() }, t("src.close"));
+    const head = h("header", { class: "src-head" }, title, lineInfo, role, nav, close);
     const body = h("div", { class: "src-body" });
     const dialog = h("dialog", { class: "src-dialog", "aria-labelledby": "src-title" }, head, body);
     dialog.addEventListener("close", () => {
@@ -74,6 +74,8 @@ export function createSourceViewer() {
     });
     document.body.append(dialog);
     dialog.showModal();
+    // Focus initial sur Fermer, pas sur ◂ : un Entrée réflexe ne change pas d'emplacement
+    close.focus();
 
     async function show(i) {
       current = i;

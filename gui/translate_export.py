@@ -95,22 +95,37 @@ def _read_session(path: str) -> Dict[str, List[Occurrence]]:
             data = json.load(f)
     except (OSError, UnicodeDecodeError, ValueError):
         return found
-    files = data.get("files")
+    # JSON valide mais d'une autre forme : les parties malformées sont ignorées, sans exception
+    files = data.get("files") if isinstance(data, dict) else None
     if not isinstance(files, dict):
         return found
     for file_path, entry in files.items():
+        if not isinstance(entry, dict):
+            continue
+        replacements = entry.get("replacements")
+        if not isinstance(replacements, list):
+            continue
         # Séparateurs normalisés avant le nom de base : sous Linux, `ui\Dialog.lua` garderait son `\`
         relative = str(file_path).replace("\\", "/")
         name = relative.rsplit("/", 1)[-1]
-        for replacement in (entry or {}).get("replacements", []):
+        for replacement in replacements:
+            if not isinstance(replacement, dict):
+                continue
             line = replacement.get("line_num")
             if not isinstance(line, int):
                 continue
-            role = replacement.get("pattern") or ""
-            code = (replacement.get("original_line") or "").strip()
-            for member in replacement.get("members", []):
+            role = replacement.get("pattern")
+            role = role if isinstance(role, str) else ""
+            code = replacement.get("original_line")
+            code = code.strip() if isinstance(code, str) else ""
+            members = replacement.get("members")
+            if not isinstance(members, list):
+                continue
+            for member in members:
+                if not isinstance(member, dict):
+                    continue
                 key = member.get("loc_key")
-                if key:
+                if key and isinstance(key, str):
                     found.setdefault(key, []).append(
                         Occurrence(file=name, line=line, role=role, code=code, path=relative))
     return found

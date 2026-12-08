@@ -11,6 +11,7 @@ GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 """
 
+import json
 import os
 
 from gui import actions, jobs, translate_export, translations
@@ -87,6 +88,28 @@ def test_origins_tell_apart_two_files_with_the_same_name(plugin_dir, isolated_co
         "ui\\Dialog.lua": [(4, "title", "K")], "api/Dialog.lua": [(7, "title", "K")]})
     found = [o.path for o in translate_export.load_origins(plugin_dir)["K"]]
     assert found == ["api/Dialog.lua", "ui/Dialog.lua"]
+
+
+def test_a_malformed_session_is_skipped_without_hiding_the_good_one(plugin_dir, isolated_config):
+    """Un `replacements.json` en JSON valide mais d'une autre forme ne doit ni lever
+    d'exception (l'éditeur entier tomberait en 500) ni masquer les sessions saines."""
+    _session(plugin_dir, "20260101_000000", {"ui/Dialog.lua": [(10, "title", "K")]})
+    malformed = [
+        ["not", "a", "dict"],
+        {"files": {"a.lua": "oops"}},
+        {"files": {"b.lua": {"replacements": "oops"}}},
+        {"files": {"b.lua": {"replacements": ["oops", {"line_num": 3, "members": ["x"]}]}}},
+        {"files": {"c.lua": {"replacements": [
+            {"line_num": 4, "pattern": ["x"], "original_line": 7, "members": [{"loc_key": ["K"]}]}]}}},
+    ]
+    for index, data in enumerate(malformed, start=2):
+        session = _session(plugin_dir, f"2026010{index}_000000", {})
+        with open(os.path.join(session, "replacements.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f)
+    assert [(o.path, o.line) for o in translate_export.load_origins(plugin_dir)["K"]] == [
+        ("ui/Dialog.lua", 10)]
+    assert [(o.path, o.line) for o in translate_export.load_string_context(plugin_dir)["K"]] == [
+        ("ui/Dialog.lua", 10)]
 
 
 def test_origins_payload_translates_known_roles_only(isolated_config):
