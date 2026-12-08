@@ -12,7 +12,7 @@ des outils (Extractor, Applicator, Translator, Tools).
 Usage CLI :
     Non pourvu
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -293,38 +293,76 @@ class BackupReport:
 
     Passé en paramètre `backups=` aux fonctions qui sauvegardent : seuls les `.bak`
     effectivement créés y sont enregistrés (un `.bak` déjà présent, conservé par
-    `backup_once`, n'est pas compté). `directory` est le dossier de sauvegarde réellement utilisé.
+    `backup_once` ou `backup_to_fallback`, n'est pas compté). `directories` liste les dossiers
+    de sauvegarde réellement utilisés, dans l'ordre d'apparition (une opération de repli peut
+    en utiliser plusieurs : un par dossier de fichier cible).
     """
 
     def __init__(self) -> None:
-        self.directory: Optional[str] = None
+        self.directories: List[str] = []
         self.files: List[str] = []
 
+    @property
+    def directory(self) -> Optional[str]:
+        """Premier dossier de sauvegarde utilisé, ou None (compatibilité)."""
+        return self.directories[0] if self.directories else None
+
     def record(self, backup_path: str, directory: str) -> None:
-        if self.directory is None:
-            self.directory = directory
+        if directory not in self.directories:
+            self.directories.append(directory)
         if backup_path not in self.files:
             self.files.append(backup_path)
 
 
 def backup_to_fallback(file_path: str, backups: Optional[BackupReport] = None) -> str:
-    """Copie `file_path` vers son `.bak` de repli (voir `fallback_backup_dir`) et l'enregistre dans `backups`."""
+    """
+    Sauvegarde `file_path` vers son `.bak` de repli (voir `fallback_backup_dir`), sauf s'il existe déjà.
+
+    Comme `backup_once`, le premier écrivain gagne : un `.bak` de repli existant garde le
+    contenu d'origine et n'est jamais écrasé. Le `.bak` n'est enregistré dans `backups`
+    que s'il vient d'être créé.
+    """
     backup_path = local_backup_path(file_path)
-    os.makedirs(os.path.dirname(backup_path), exist_ok=True)
-    shutil.copy2(file_path, backup_path)
-    if backups is not None:
-        backups.record(backup_path, os.path.dirname(backup_path))
+    if not os.path.exists(backup_path):
+        os.makedirs(os.path.dirname(backup_path), exist_ok=True)
+        shutil.copy2(file_path, backup_path)
+        if backups is not None:
+            backups.record(backup_path, os.path.dirname(backup_path))
     return backup_path
 
 
 def format_backup_message(backups: BackupReport, plugin_path: str = "") -> str:
-    """Message de sauvegarde précis : fichiers réellement sauvegardés et dossier, relatif au plugin."""
+    """Message de sauvegarde précis : fichiers réellement sauvegardés et dossier(s), relatifs au plugin."""
     if not backups.files:
         return _("Aucune nouvelle sauvegarde .bak (déjà sauvegardés ou fichiers absents)")
+    if len(backups.directories) > 1:
+        return _("Sauvegardes .bak : {count} fichier(s) dans {n} dossiers : {folders}").format(
+            count=len(backups.files),
+            n=len(backups.directories),
+            folders=", ".join(display_relative(d, plugin_path) for d in backups.directories),
+        )
     return _("Sauvegardes .bak : {count} fichier(s) dans {folder}").format(
         count=len(backups.files),
         folder=display_relative(backups.directory, plugin_path),
     )
+
+
+def find_backup_sources(plugin_path: str) -> List[tuple[str, str]]:
+    """
+    Dossiers de sauvegarde hors sessions horodatées qui contiennent au moins un `.bak`.
+
+    Dans cet ordre : le repli `<plugin>/<temp_dir>/backups` (voir `fallback_backup_dir`),
+    puis l'ancien `<plugin>/backups`. Les `.bak` y suivent l'arborescence relative au plugin.
+
+    Returns:
+        Liste de tuples (libellé affichable, dossier)
+    """
+    candidates = [
+        (_("repli"), fallback_backup_dir(plugin_path)),
+        (_("ancien format"), os.path.join(plugin_path, "backups")),
+    ]
+    return [(label, folder) for label, folder in candidates
+            if os.path.isdir(folder) and count_bak_files(folder)]
 
 
 def is_valid_plugin_path(path: str) -> bool:

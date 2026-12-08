@@ -151,3 +151,93 @@ def test_applicator_fallback_backup_stays_in_one_plugin_level_folder(isolated_co
     assert not [f for f in os.listdir(subfolder) if f.endswith(".bak")]
     assert paths.get_i18n_dir() not in os.listdir(subfolder)
     assert os.path.isfile(os.path.join(paths.fallback_backup_dir(plugin_dir), rel + ".bak"))
+
+
+def _read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def test_backup_to_fallback_keeps_existing_bak(tmp_path):
+    plugin = str(tmp_path / "plug.lrplugin")
+    target = os.path.join(plugin, "TranslatedStrings_fr.txt")
+    _write(target, "initial")
+
+    first = paths.BackupReport()
+    bak = paths.backup_to_fallback(target, first)
+    assert first.files == [bak]
+
+    _write(target, "modifié")
+    second = paths.BackupReport()
+    assert paths.backup_to_fallback(target, second) == bak
+
+    # Premier écrivain gagne : le .bak de repli n'est jamais écrasé, et rien n'est compté
+    assert _read(bak) == "initial"
+    assert second.files == []
+    assert second.directories == []
+    assert second.directory is None
+
+
+def test_backup_report_lists_all_directories(tmp_path):
+    plugin = str(tmp_path / "plug.lrplugin")
+    root_file = os.path.join(plugin, "a.txt")
+    sub_file = os.path.join(plugin, "sub", "b.txt")
+    other_root_file = os.path.join(plugin, "c.txt")
+    for path in (root_file, sub_file, other_root_file):
+        _write(path)
+
+    backups = paths.BackupReport()
+    for path in (root_file, sub_file, other_root_file):
+        paths.backup_to_fallback(path, backups)
+
+    root_dir = paths.fallback_backup_dir(plugin)
+    sub_dir = paths.fallback_backup_dir(os.path.join(plugin, "sub"))
+    assert backups.directories == [root_dir, sub_dir]
+    assert backups.directory == root_dir
+
+    tmp = paths.get_i18n_dir()
+    assert paths.format_backup_message(backups, plugin) == (
+        "Sauvegardes .bak : 3 fichier(s) dans 2 dossiers : "
+        "<plugin>/{tmp}/backups, <plugin>/sub/{tmp}/backups".format(tmp=tmp)
+    )
+
+
+def test_backup_message_single_directory_unchanged(tmp_path):
+    plugin = str(tmp_path / "plug.lrplugin")
+    _write(os.path.join(plugin, "a.txt"))
+    backups = paths.BackupReport()
+    paths.backup_to_fallback(os.path.join(plugin, "a.txt"), backups)
+
+    assert paths.format_backup_message(backups, plugin) == (
+        "Sauvegardes .bak : 1 fichier(s) dans <plugin>/{tmp}/backups".format(tmp=paths.get_i18n_dir())
+    )
+
+
+def test_find_backup_sources_fallback_and_legacy(tmp_path):
+    plugin = str(tmp_path / "plug.lrplugin")
+    fallback = paths.fallback_backup_dir(plugin)
+    legacy = os.path.join(plugin, "backups")
+    _write(os.path.join(fallback, "ui", "Dialog.lua.bak"))
+    _write(os.path.join(legacy, "Info.lua.bak"))
+
+    sources = paths.find_backup_sources(plugin)
+    assert [folder for _label, folder in sources] == [fallback, legacy]
+    assert [label for label, _folder in sources] == ["repli", "ancien format"]
+
+
+def test_find_backup_sources_skips_folders_without_bak(tmp_path):
+    plugin = str(tmp_path / "plug.lrplugin")
+    fallback = paths.fallback_backup_dir(plugin)
+    legacy = os.path.join(plugin, "backups")
+    _write(os.path.join(fallback, "notes.txt"))
+    _write(os.path.join(legacy, "Info.lua.bak"))
+
+    assert paths.find_backup_sources(plugin) == [("ancien format", legacy)]
+    assert paths.find_backup_sources(str(tmp_path / "absent.lrplugin")) == []
+
+
+def test_find_backup_sources_ignores_sessions(tmp_path):
+    plugin = str(tmp_path / "plug.lrplugin")
+    _make_session(paths.get_i18n_kit_path(plugin), "2_Applicator", "20260102_101010")
+
+    assert paths.find_backup_sources(plugin) == []
