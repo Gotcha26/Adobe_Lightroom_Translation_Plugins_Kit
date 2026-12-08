@@ -104,9 +104,9 @@ def parse_translate_file(file_path: str, update_data: Optional[Dict] = None) -> 
                 current_en_value = en_values.get(current_key, '')
 
             # Détecter la traduction : « [XX] → » en début de ligne
-            elif _TARGET_LINE_RE.match(line):
+            elif target_match := _TARGET_LINE_RE.match(line):
                 if current_key:
-                    translation = line[_TARGET_LINE_RE.match(line).end():].strip()
+                    translation = line[target_match.end():].strip()
                     if translation:
                         # Traduction fournie : « " » brut échappé, sinon la ligne
                         # écrite ne serait plus relisible (KEY_LINE_RE)
