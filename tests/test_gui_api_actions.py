@@ -142,7 +142,7 @@ def test_export_then_import_round_trip(server, plugin_dir):
     assert body["applied"] == 3
     rows = {r["key"]: r for r in _call(server, "GET", f"/api/translations/{lang}")[1]["rows"]}
     assert rows[keys[0]]["value"] == "Traduction 0"
-    assert rows[keys[0]]["state"] == "todo"
+    assert rows[keys[0]]["state"] == "review"
 
 
 def test_import_refuses_a_stale_version(server, plugin_dir):

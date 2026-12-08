@@ -59,6 +59,39 @@ def test_load_language_states(tmp_path, isolated_config):
     assert table.version
 
 
+REVIEW_FR = FR.replace('"$$$/Test/Export/Title=Exporter"',
+                       '-- [NEEDS_REVIEW]\n"$$$/Test/Export/Title=Exporter"')
+
+
+def test_needs_review_marker_gives_review_state(tmp_path, isolated_config):
+    p = _plugin(tmp_path)
+    _write(os.path.join(p, "TranslatedStrings_fr.txt"), REVIEW_FR)
+    table = T.load_language(p, "fr")
+    states = {r.key: r.state for r in table.rows}
+    assert states["$$$/Test/Export/Title"] == "review"
+    assert states["$$$/Test/Export/Progress"] == "todo"      # [NEW] reste à faire
+    assert (table.ok, table.total) == (2, 4)                  # review ne compte pas ok
+
+
+def test_review_requires_a_real_value(tmp_path, isolated_config):
+    p = _plugin(tmp_path)
+    text = REVIEW_FR.replace('Title=Exporter"', 'Title="').replace(
+        '"$$$/Test/Dialog/OK=OK"', '-- [NEEDS_REVIEW]\n"$$$/Test/Dialog/OK=[EN] → OK"')
+    _write(os.path.join(p, "TranslatedStrings_fr.txt"), text)
+    states = {r.key: r.state for r in T.load_language(p, "fr").rows}
+    assert states["$$$/Test/Export/Title"] == "todo"
+    assert states["$$$/Test/Dialog/OK"] == "todo"
+
+
+def test_saving_a_review_row_unchanged_makes_it_ok(tmp_path, isolated_config):
+    p = _plugin(tmp_path)
+    _write(os.path.join(p, "TranslatedStrings_fr.txt"), REVIEW_FR)
+    table = T.load_language(p, "fr")
+    T.save_language(p, "fr", {"$$$/Test/Export/Title": "Exporter"}, table.version)
+    states = {r.key: r.state for r in T.load_language(p, "fr").rows}
+    assert states["$$$/Test/Export/Title"] == "ok"
+
+
 def test_load_crlf_file(tmp_path, isolated_config):
     p = _plugin(tmp_path)
     _write(os.path.join(p, "TranslatedStrings_fr.txt"), FR.replace("\n", "\r\n"))

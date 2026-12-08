@@ -139,7 +139,7 @@ def test_save_language_can_mark_what_it_writes(plugin_dir, isolated_config):
                                mark=MARKER_NEEDS_REVIEW)
     after = {row.key: row for row in translations.load_language(plugin_dir, lang).rows}
     assert after[key].value == "Valeur IA"
-    assert after[key].state == "todo"
+    assert after[key].state == "review"
 
 
 def test_save_language_without_mark_clears_a_marker_left_by_an_import(plugin_dir, isolated_config):

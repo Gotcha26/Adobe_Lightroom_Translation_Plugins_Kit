@@ -5,7 +5,8 @@ Dépendances : tools.translator.common, tools.translator.config_loader, core.pat
 
 Description :
 Lecture et écriture d'une langue d'un plugin (TranslatedStrings_xx.txt) pour l'éditeur web.
-Chaque clé devient une ligne avec un état (ok / todo) et les jetons à conserver
+Chaque clé devient une ligne avec un état (ok / todo / review : marquée à relire avec une
+vraie valeur) et les jetons à conserver
 (%1, %s, \\n...). L'écriture vérifie la version du fichier, convertit les sauts de ligne
 saisis en séquence \\n (tout autre caractère de contrôle est refusé), contrôle les jetons,
 sauvegarde le fichier d'origine dans un dossier propre à cet enregistrement, puis met à
@@ -31,6 +32,7 @@ from core.i18n import _
 from core.paths import backup_once, fresh_backup_dir
 from tools.translator.common import (
     KEY_LINE_RE,
+    MARKER_NEEDS_REVIEW,
     escape_translation_value,
     is_marker_line,
     parse_translation_file,
@@ -73,7 +75,7 @@ class Row:
     key: str
     reference: str
     value: str
-    state: str  # "ok" | "todo"
+    state: str  # "ok" | "todo" | "review" (marquée à relire, avec une vraie valeur)
     tokens: List[str] = field(default_factory=list)
 
 
@@ -148,26 +150,34 @@ def load_language(plugin_path: str, lang: str) -> LanguageTable:
     path = _lang_path(plugin_path, lang)
     reference = _reference_strings(plugin_path)
     rows: List[Row] = []
-    marked = False
+    marker: Optional[str] = None  # ligne marqueur qui précède immédiatement la clé
     with open(path, "r", encoding="utf-8") as f:
         for line in f:
             stripped = line.strip()
             if is_marker_line(stripped):
-                marked = True
+                marker = stripped
                 continue
             match = KEY_LINE_RE.match(stripped)
             if match:
                 key, raw = match.group(1), match.group(2)
                 ref = reference.get(key, "")
-                todo = marked or not raw or bool(_TRANSLATE_PREFIX_RE.match(raw))
+                untranslated = not raw or bool(_TRANSLATE_PREFIX_RE.match(raw))
+                # « À relire » seulement pour une vraie valeur : une valeur vide ou préfixée
+                # resterait « à faire » une fois validée
+                if marker and marker.startswith(MARKER_NEEDS_REVIEW) and not untranslated:
+                    state = "review"
+                elif marker or untranslated:
+                    state = "todo"
+                else:
+                    state = "ok"
                 rows.append(Row(
                     key=key,
                     reference=_unescape(ref),
                     value=_unescape(raw),
-                    state="todo" if todo else "ok",
+                    state=state,
                     tokens=required_tokens(ref),
                 ))
-            marked = False
+            marker = None
     ok = sum(1 for r in rows if r.state == "ok")
     return LanguageTable(lang=lang, path=path, version=_version_of(path), rows=rows, ok=ok, total=len(rows))
 
