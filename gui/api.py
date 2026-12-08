@@ -545,13 +545,17 @@ class Api:
         if not self._installed_lang(plugin, lang):
             return _error(404, _("Langue introuvable"))
         table = load_language(plugin, lang)
+        # Où chaque clé est employée dans le code ; liste vide si aucune session ne la cite
+        origins = translate_export.load_origins(plugin)
         return 200, {
             "lang": table.lang,
             "version": table.version,
             "ok": table.ok,
             "total": table.total,
             "rows": [{"key": r.key, "reference": r.reference, "value": r.value,
-                      "state": r.state, "tokens": r.tokens} for r in table.rows],
+                      "state": r.state, "tokens": r.tokens,
+                      "origins": translate_export.origins_payload(origins.get(r.key, []))}
+                     for r in table.rows],
             # Références terminologiques proposables à une IA : elles dépendent de la langue
             # cible, /api/state ne peut donc pas les annoncer
             "corpora": translate_export.corpora_paths(lang, self.config.get("corpora_dirs", [])),

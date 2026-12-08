@@ -14,6 +14,7 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 import os
 
 from gui import actions, jobs, translate_export, translations
+from tests.conftest import write_extractor_session as _session
 
 
 def _with_target_language(plugin_dir, code="fr"):
@@ -69,6 +70,32 @@ def test_context_survives_an_extraction_made_after_preparation(plugin_dir, isola
     after = translate_export.load_string_context(p)
     assert before
     assert set(before) <= set(after)
+
+
+def test_origins_keep_the_latest_session_that_mentions_the_key_in_each_file(plugin_dir, isolated_config):
+    _session(plugin_dir, "20260101_000000", {
+        "ui/Dialog.lua": [(10, "tooltip", "K")], "PWExport.lua": [(5, "title", "K")]})
+    _session(plugin_dir, "20260102_000000", {"ui/Dialog.lua": [(12, "tooltip", "K")]})
+    # Session postérieure à la pose des clés : ne mentionne plus K
+    _session(plugin_dir, "20260103_000000", {"ui/Dialog.lua": [(3, "title", "OTHER")]})
+    found = [(o.path, o.line) for o in translate_export.load_origins(plugin_dir)["K"]]
+    assert found == [("PWExport.lua", 5), ("ui/Dialog.lua", 12)]
+
+
+def test_origins_tell_apart_two_files_with_the_same_name(plugin_dir, isolated_config):
+    _session(plugin_dir, "20260101_000000", {
+        "ui\\Dialog.lua": [(4, "title", "K")], "api/Dialog.lua": [(7, "title", "K")]})
+    found = [o.path for o in translate_export.load_origins(plugin_dir)["K"]]
+    assert found == ["api/Dialog.lua", "ui/Dialog.lua"]
+
+
+def test_origins_payload_translates_known_roles_only(isolated_config):
+    payload = translate_export.origins_payload([
+        translate_export.Occurrence(file="a.lua", line=3, role="tooltip", path="ui/a.lua"),
+        translate_export.Occurrence(file="a.lua", line=9, role="weird", path="ui/a.lua")])
+    assert payload == [
+        {"path": "ui/a.lua", "line": 3, "role": "tooltip", "role_label": "infobulle"},
+        {"path": "ui/a.lua", "line": 9, "role": "weird", "role_label": ""}]
 
 
 def test_export_writes_machine_lines_and_context(plugin_dir, isolated_config):

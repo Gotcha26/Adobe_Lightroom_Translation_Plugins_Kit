@@ -6,7 +6,7 @@ import urllib.request
 
 import pytest
 
-from tests.conftest import _call  # helper partagé (fixture `server` : tests/conftest.py)
+from tests.conftest import _call, write_extractor_session  # helpers partagés (tests/conftest.py)
 
 
 def test_index_requires_key_then_sets_cookie(server):
@@ -154,3 +154,19 @@ def test_serve_forever_returns_after_shutdown(toolkit_root, isolated_config):
     gui.shutdown()  # idempotent
     done.join(3)
     assert not done.is_alive()
+
+
+def test_translation_rows_carry_their_origins(server, plugin_dir):
+    from gui.translations import load_language
+
+    # Clé = première clé de TranslatedStrings_fr.txt de la fixture ; session fabriquée la citant
+    # dans ui/Dialog.lua ligne 12, rôle "tooltip"
+    key = load_language(plugin_dir, "fr").rows[0].key
+    write_extractor_session(plugin_dir, "20260101_000000", {"ui/Dialog.lua": [(12, "tooltip", key)]})
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    status, table, _ = _call(server, "GET", "/api/translations/fr")
+    assert status == 200
+    rows = table["rows"]
+    row = next(r for r in rows if r["key"] == key)
+    assert row["origins"] == [{"path": "ui/Dialog.lua", "line": 12, "role": "tooltip", "role_label": "infobulle"}]
+    assert all(r["origins"] == [] for r in rows if r["key"] != key)

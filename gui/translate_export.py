@@ -73,11 +73,15 @@ ROLE_LABELS = {
 
 @dataclass(frozen=True)
 class Occurrence:
-    """Un endroit du code où une clé LOC est employée, le rôle qu'elle y tient, sa ligne."""
+    """Un endroit du code où une clé LOC est employée, le rôle qu'elle y tient, sa ligne.
+
+    `file` est le nom de base du fichier ; `path` son chemin relatif au plugin, séparateurs `/`.
+    """
     file: str
     line: int
     role: str
     code: str = ""
+    path: str = ""
 
 
 # -- contexte d'extraction --------------------------------------------------
@@ -95,7 +99,9 @@ def _read_session(path: str) -> Dict[str, List[Occurrence]]:
     if not isinstance(files, dict):
         return found
     for file_path, entry in files.items():
-        name = os.path.basename(str(file_path))
+        # Séparateurs normalisés avant le nom de base : sous Linux, `ui\Dialog.lua` garderait son `\`
+        relative = str(file_path).replace("\\", "/")
+        name = relative.rsplit("/", 1)[-1]
         for replacement in (entry or {}).get("replacements", []):
             line = replacement.get("line_num")
             if not isinstance(line, int):
@@ -106,7 +112,7 @@ def _read_session(path: str) -> Dict[str, List[Occurrence]]:
                 key = member.get("loc_key")
                 if key:
                     found.setdefault(key, []).append(
-                        Occurrence(file=name, line=line, role=role, code=code))
+                        Occurrence(file=name, line=line, role=role, code=code, path=relative))
     return found
 
 
@@ -115,14 +121,44 @@ def load_string_context(plugin_path: str) -> Dict[str, List[Occurrence]]:
     Contexte de chaque clé LOC : où elle est employée, avec quel rôle, et la ligne de code.
 
     Les sessions de l'Extractor sont parcourues de la plus ancienne à la plus récente et
-    fusionnées ; les occurrences sont dédoublonnées et triées par (fichier, ligne).
+    fusionnées ; les occurrences sont dédoublonnées et triées par (chemin, ligne).
     """
     merged: Dict[str, List[Occurrence]] = {}
     for session in sorted(find_session_dirs(get_i18n_kit_path(plugin_path), "Extractor")):
         for key, occurrences in _read_session(os.path.join(session, "replacements.json")).items():
             merged.setdefault(key, []).extend(occurrences)
-    return {key: sorted(set(items), key=lambda o: (o.file, o.line, o.role))
+    return {key: sorted(set(items), key=lambda o: (o.path, o.file, o.line, o.role))
             for key, items in merged.items()}
+
+
+def load_origins(plugin_path: str) -> Dict[str, List[Occurrence]]:
+    """
+    Origines actuelles de chaque clé LOC : les endroits du code où elle est employée.
+
+    Les sessions de l'Extractor sont parcourues de la plus ancienne à la plus récente ; pour
+    chaque (clé, fichier), la dernière session qui cite la clé dans ce fichier remplace ce qui
+    était retenu, les lignes ayant pu bouger. Une session qui ne cite plus la clé (extraction
+    faite après la pose des clés) ne l'efface pas. Résultat dédoublonné et trié par
+    (chemin, ligne, rôle).
+    """
+    retained: Dict[str, Dict[str, List[Occurrence]]] = {}
+    # find_session_dirs rend la plus récente en premier : ordre inversé, sans re-trier
+    for session in reversed(find_session_dirs(get_i18n_kit_path(plugin_path), "Extractor")):
+        for key, occurrences in _read_session(os.path.join(session, "replacements.json")).items():
+            by_path: Dict[str, List[Occurrence]] = {}
+            for occurrence in occurrences:
+                by_path.setdefault(occurrence.path, []).append(occurrence)
+            retained.setdefault(key, {}).update(by_path)
+    return {key: sorted({o for group in groups.values() for o in group},
+                        key=lambda o: (o.path, o.line, o.role))
+            for key, groups in retained.items()}
+
+
+def origins_payload(occurrences: List[Occurrence]) -> List[Dict[str, Any]]:
+    """Origines sérialisables pour l'API ; `role_label` traduit, vide pour un rôle inconnu."""
+    return [{"path": o.path, "line": o.line, "role": o.role,
+             "role_label": _(ROLE_LABELS[o.role]) if o.role in ROLE_LABELS else ""}
+            for o in occurrences]
 
 
 # -- écriture de l'export ---------------------------------------------------

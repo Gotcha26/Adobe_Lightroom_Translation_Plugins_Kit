@@ -78,6 +78,28 @@ def server(toolkit_root, isolated_config):
     s.shutdown()
 
 
+def write_extractor_session(plugin_dir, stamp, files):
+    """Fabrique une session Extractor `<stamp>` dont le `replacements.json` cite des clés.
+
+    `files` associe un chemin relatif au plugin à une liste de (ligne, rôle, clé).
+    Le dossier temporaire est celui de la configuration, jamais un nom codé en dur.
+    Renvoie le chemin du dossier de session.
+    """
+    from core.paths import get_i18n_kit_path
+
+    session = os.path.join(get_i18n_kit_path(plugin_dir), "1_Extractor", stamp)
+    os.makedirs(session, exist_ok=True)
+    data = {"files": {
+        path: {"replacements": [
+            {"line_num": line, "pattern": role, "original_line": f"-- {key}",
+             "members": [{"loc_key": key}]}
+            for line, role, key in entries]}
+        for path, entries in files.items()}}
+    with open(os.path.join(session, "replacements.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    return session
+
+
 def _call(server, method, path, body=None, key=True, origin=None):
     """Appelle l'API du serveur ; retourne (statut, JSON, en-têtes)."""
     req = urllib.request.Request(f"http://127.0.0.1:{server.port}{path}", method=method)
