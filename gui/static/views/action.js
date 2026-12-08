@@ -33,6 +33,7 @@ const TITLES = {
   autosync: () => t("update.title"),
   addlang: () => t("translate.add"),
   restore: () => t("tool.restore"),
+  revert: () => t("tool.revert"),
   delete_temp: () => t("tool.clean"),
   compare_versions: () => t("tool.compare_versions"),
   compare_langs: () => t("tool.compare_langs"),
@@ -94,6 +95,7 @@ export function renderAction(ctx, params) {
   function needsForm() {
     if (name === "addlang") return !actionParams.lang;
     if (name === "restore") return !actionParams.backup_dir;
+    if (name === "revert") return !actionParams.remove_langs;
     if (name === "compare_versions") return !(actionParams.old && actionParams.new);
     if (name === "compare_langs") return !(actionParams.lang1 && actionParams.lang2);
     return false;
@@ -121,6 +123,20 @@ export function renderAction(ctx, params) {
           { label: s.label, date: s.date, n: s.files }))));
       form.append(field(t("form.backup"), select, "p-backup"));
       collect = () => ({ backup_dir: select.value });
+    } else if (name === "revert") {
+      // Les fichiers signés par le kit sont cochés ; les autres ont pu être écrits à la
+      // main ou livrés par l'auteur du plugin, et restent au choix de l'utilisateur
+      const data = await get("/api/revert");
+      const boxes = [];
+      form.append(h("p", { class: "muted" }, t("form.langs")));
+      for (const lang of data.langs) {
+        const id = "p-lang-" + lang.name;
+        const box = h("input", { type: "checkbox", id, value: lang.name, checked: lang.generated });
+        boxes.push(box);
+        form.append(h("div", { class: "field check" }, box, h("label", { for: id },
+          lang.generated ? lang.name : fmt(t("form.lang_unsigned"), { file: lang.name }))));
+      }
+      collect = () => ({ remove_langs: boxes.filter((box) => box.checked).map((box) => box.value) });
     } else if (name === "compare_versions") {
       const old = h("input", { type: "text", id: "p-old", class: "input", required: true, autocomplete: "off" });
       const neu = h("input", { type: "text", id: "p-new", class: "input", required: true, autocomplete: "off" });
@@ -326,7 +342,7 @@ export function renderAction(ctx, params) {
   // Restaurer : la copie de sûreté prise juste avant ; Préparer : sa session Applicator et le
   // fichier de langue installé à retirer ; sinon la sauvegarde du résumé, à défaut la plus récente.
   function undoParams(summary, analysis) {
-    if (name === "restore") {
+    if (name === "restore" || name === "revert") {
       return summary.safety_backup_dir ? { backup_dir: summary.safety_backup_dir } : null;
     }
     if (summary.backup_dir) {

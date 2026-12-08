@@ -39,6 +39,11 @@ def test_explorer_picks_the_path_shown_in_the_field():
     assert "pick(input.value.trim())" in js
 
 
+def test_revert_is_offered_in_the_advanced_tools():
+    source = _read(os.path.join(STATIC, "views", "dashboard.js"))
+    assert 'tool(t("tool.revert"), "revert")' in source
+
+
 def test_i18n_keys_used_in_js_exist_in_api():
     from gui.api import UI_STRINGS
     used = set()

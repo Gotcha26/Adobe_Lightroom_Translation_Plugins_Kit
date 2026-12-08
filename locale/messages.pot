@@ -1268,6 +1268,14 @@ msgstr ""
 msgid "Sauvegarde à restaurer"
 msgstr ""
 
+#: gui/api.py:194
+msgid "Fichiers de langue à retirer"
+msgstr ""
+
+#: gui/api.py:195
+msgid "{file} — ne porte pas la signature du kit"
+msgstr ""
+
 #: gui/api.py:135
 msgid "Ancienne version (chemin du fichier)"
 msgstr ""

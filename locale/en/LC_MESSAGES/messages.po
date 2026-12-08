@@ -1273,6 +1273,14 @@ msgstr "New language code (e.g. de)"
 msgid "Sauvegarde à restaurer"
 msgstr "Backup to restore"
 
+#: gui/api.py:194
+msgid "Fichiers de langue à retirer"
+msgstr "Language files to remove"
+
+#: gui/api.py:195
+msgid "{file} — ne porte pas la signature du kit"
+msgstr "{file} — does not carry the kit signature"
+
 #: gui/api.py:135
 msgid "Ancienne version (chemin du fichier)"
 msgstr "Old version (file path)"

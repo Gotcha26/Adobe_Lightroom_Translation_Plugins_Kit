@@ -151,6 +151,7 @@ function advanced(ctx, busy) {
     h("summary", {}, t("advanced.title")),
     h("div", { class: "tools" },
       tool(t("tool.restore"), "restore"),
+      tool(t("tool.revert"), "revert"),
       tool(t("tool.clean"), "delete_temp"),
       tool(t("tool.compare_versions"), "compare_versions"),
       tool(t("tool.compare_langs"), "compare_langs")),
