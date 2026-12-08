@@ -198,7 +198,7 @@ monPlugin.lrplugin/
 
 Chaque exécution écrit son rapport dans son propre dossier de session : `application_report.txt` pour une exécution réelle, `application_report_dry_run.txt` pour une simulation (`--dry-run`). Les deux fichiers coexistent et ne s'écrasent jamais.
 
-Les sauvegardes sont rangées dans le dossier `backups/` de la session. Sans dossier de session, les `.bak` de repli vont dans `<plugin>/__i18n_tmp__/backups/` (le nom du dossier temporaire vient de la configuration), jamais à côté du fichier modifié ni à la racine du plugin.
+Les sauvegardes sont rangées dans le dossier `backups/` de la session. Sans dossier de session, les `.bak` de repli vont dans `<plugin>/__i18n_tmp__/backups/` (le nom du dossier temporaire vient de la configuration), jamais à côté du fichier modifié ni à la racine du plugin. Dans la session, un `.bak` déjà présent n'est jamais écrasé (il garde l'état d'origine) ; le dossier de repli, lui, persiste d'une exécution à l'autre et son `.bak` est écrasé à chaque passe : il contient l'état du fichier juste avant la dernière opération.
 
 Le rapport documente toutes les modifications :
 

@@ -12,9 +12,10 @@ Sources offered, in this order:
 
 1. ***Applicator*** sessions: `__i18n_tmp__/2_Applicator/<timestamp>/backups/` (most recent first);
 2. the **fallback** folder: `<plugin>/__i18n_tmp__/backups/` (backups made outside a session);
-3. the **legacy format**: `<plugin>/backups/` (left by earlier versions, which no longer write to it).
+3. the **legacy format**: `<plugin>/backups/` (left by earlier versions, which no longer write to it);
+4. **beside the files**: old `<file>.lua.bak` placed directly next to the `.lua` files (old structure), offered last when there are any.
 
-Only folders holding at least one `.bak` are offered. In every case the `.bak` files follow the tree relative to the plugin and are restored in place.
+Only sources holding at least one `.bak` are offered. In every case the `.bak` files follow the tree relative to the plugin and are restored in place.
 
 ---
 
@@ -53,6 +54,7 @@ flowchart LR
 | **Input** | `.bak` files in `__i18n_tmp__/2_Applicator/<timestamp>/backups/` |
 | **Input (fallback)** | `.bak` files in `__i18n_tmp__/backups/` |
 | **Input (legacy format)** | `.bak` files in `<plugin>/backups/` |
+| **Input (beside the files)** | `.lua.bak` files placed next to the plugin's `.lua` files |
 | **Output** | Files restored in the plugin |
 
 ---
@@ -64,17 +66,15 @@ flowchart LR
 ```mermaid
 flowchart TD
     A["Launch Restore_backup"] --> B["Enter plugin path"]
-    B --> C["Search Applicator sessions<br/>then fallback / legacy folders"]
+    B --> C["Search Applicator sessions<br/>then fallback / legacy format / beside the files"]
     C --> D{"Sources found ?"}
 
     D -->|Yes| E["Display backups list"]
-    D -->|No| F["Search legacy backups"]
+    D -->|No| F["⚠️ Nothing to restore"]
 
     E --> G["Pre-select the first one<br/>(most recent session)"]
     G --> H["Select a source"]
     H --> I["Load .bak files"]
-
-    F --> I
 
     I --> L["Request confirmation"]
     L --> M["Copy .bak → .lua"]
@@ -107,14 +107,14 @@ python -m tools.toolbox.restore_backup
 
 The interactive menu guides the user through:
 1. Plugin selection
-2. Choice of backup (Applicator session, fallback or legacy format)
+2. Choice of backup (Applicator session, fallback, legacy format or beside the files)
 3. Restoration confirmation
 4. Optional `.bak` deletion
 
 ### Direct CLI Mode
 
 ```bash
-# Restore latest session (otherwise: fallback, then legacy format)
+# Single source: used directly; several sources: choice menu (default: the first)
 python -m tools.toolbox.restore_backup /path/to/plugin.lrplugin
 
 # With pre-configured plugin (via LocalisationToolKit)
@@ -144,7 +144,7 @@ python -m tools.toolbox.restore_backup --default-plugin /path/to/plugin.lrplugin
      Path: D:\Lightroom\piwigoPublish.lrplugin
 
 [INFO] 3 Applicator session(s) found in __i18n_tmp__/
-[INFO] 2 other backup folder(s) found
+[INFO] 3 other backup folder(s) found
 
 Available backups
 ────────────────────────────────────────────────────────────
@@ -154,6 +154,7 @@ Available backups
   3.            2026-01-25 09:00:00 (10 file(s))
   4.            fallback (<plugin>/__i18n_tmp__/backups) (2 file(s))
   5.            legacy format (<plugin>/backups) (6 file(s))
+  6.            beside the files (<plugin>) (3 file(s))
   0. Cancel
 
 Choose a session [1 default]: 1
@@ -161,7 +162,9 @@ Choose a session [1 default]: 1
 [OK] Selected backup: 2026-02-01 15:30:45
 ```
 
-Sources outside a session (fallback, legacy format) always come after the sessions and never carry the `[LATEST]` mark.
+Sources outside a session (fallback, legacy format, beside the files) always come after the sessions and never carry the `[LATEST]` mark.
+
+In direct CLI mode, the same menu is shown as soon as there are several sources; a single source is used without asking. For the "beside the files" source, the `Source` line of the next step reads `Legacy (.bak files next to .lua files)`.
 
 ### File List
 
@@ -233,7 +236,8 @@ flowchart TD
     I -->|No| H
     J --> K["Sort by descending timestamp"]
     K --> M["Append find_backup_sources(plugin_path):<br/>fallback __i18n_tmp__/backups, then legacy backups/<br/>(if they hold a .bak)"]
-    M --> L["Return list"]
+    M --> N["Append 'beside the files'<br/>(if find_backup_pairs_legacy finds .lua.bak files)"]
+    N --> L["Return list"]
 ```
 
 Sessions are recognised by their exact name (`core.paths.find_session_dirs`): a folder whose name merely contains "applicator" is never taken for a session.
@@ -250,6 +254,8 @@ flowchart TD
     F --> G["Sort by name"]
     G --> H["Return list of pairs"]
 ```
+
+For the "beside the files" source, `find_source_pairs()` uses `find_backup_pairs_legacy()` instead: each `file.lua.bak` is restored onto the neighbouring `file.lua`.
 
 ### Restoration
 
@@ -272,16 +278,19 @@ flowchart TD
 
 ## ⚠️ Points of Attention
 
-### Legacy Mode
+### Legacy Mode (Beside the Files)
 
-If no source is found (no Applicator session, no fallback folder, no legacy `backups/`), the tool searches for "legacy" backups:
+`.lua.bak` files placed directly next to the `.lua` files (old structure) form a source of their own, "beside the files", offered last whenever there are any — including when sessions or fallback folders exist too. The `Locales`, `Resources`, `.git` and `__i18n_tmp__` folders are not scanned, and only `.lua.bak` files whose `.lua` still exists are kept.
+
+If no source is found, there is nothing to restore:
 
 ```
 [WARNING] No Applicator session found in __i18n_tmp__/
-Searching for legacy backups (.lua.bak next to files)...
-```
+...
+[WARNING] No .bak file found
 
-This mode searches for `.lua.bak` files placed directly next to the `.lua` files (old structure).
+[INFO] Nothing to restore
+```
 
 ### [NEW] vs [REPLACE] Markers
 
@@ -293,7 +302,7 @@ This mode searches for `.lua.bak` files placed directly next to the `.lua` files
 ### Automatic Pre-selection
 
 The first source of the list is **pre-selected by default**:
-- it is the most recent session, marked `[LATEST]`; without any Applicator session, it is the fallback folder (or else the legacy format), without a mark
+- it is the most recent session, marked `[LATEST]`; without any Applicator session, it is the fallback folder (or else the legacy format, then "beside the files"), without a mark
 - Empty entry = automatic selection
 
 ```
@@ -302,7 +311,7 @@ Choose a session [1 default]: ↵
 
 ### Content of a Fallback `.bak`
 
-A `.bak` already present in the fallback folder is never overwritten: the first writer wins, as in a session. After several INJECT or SYNC runs outside a session, the `.bak` therefore keeps the state of the file **before the first** of these operations.
+A `.bak` in the fallback folder is **overwritten** by every operation: it holds the state of the file **just before the last** operation outside a session (INJECT, SYNC or Applicator in fallback). Restoring it therefore undoes that last operation only, without wiping out the work done in between. In a session, on the contrary, the first writer wins: a `.bak` already present is never overwritten.
 
 ---
 
@@ -324,7 +333,7 @@ flowchart LR
         E[".lua Files"]
     end
 
-    F["Backups outside a session<br/>__i18n_tmp__/backups (fallback)<br/>backups/ (legacy format)"]
+    F["Backups outside a session<br/>__i18n_tmp__/backups (fallback)<br/>backups/ (legacy format)<br/>.lua.bak beside the files"]
 
     A -->|"Modifies"| E
     A -->|"Saves to"| B
@@ -345,7 +354,8 @@ flowchart LR
 | Source module | `restore_backup.py` |
 | Main function | `main()` |
 | Session search | `find_applicator_sessions()` |
-| All sources | `find_restore_sources()` (sessions + `core.paths.find_backup_sources()`) |
+| All sources | `find_restore_sources()` (sessions + `core.paths.find_backup_sources()` + beside the files) |
+| Pairs of a source | `find_source_pairs()` |
 | File pairs | `find_backup_pairs_in_dir()` |
 | Legacy pairs | `find_backup_pairs_legacy()` |
 | Restoration | `restore_files()` |

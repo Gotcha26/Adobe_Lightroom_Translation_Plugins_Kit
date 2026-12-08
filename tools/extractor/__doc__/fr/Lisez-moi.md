@@ -498,6 +498,8 @@ color = "red"                    -- ✗ Ignoré (snake_case, minuscules)
 
 Les appels de log reconnus (voir `LOG_LINE_REGEX` dans `config.py`) sont `log:` / `logger:` suivis d'une méthode (`log:info`, `logger:trace`…), `log`, `logInfo`, `logWarn`, `logError`, `logTrace`, `logDebug`, ainsi que `info:`, `warn:`, `error:`… ; l'argument peut être entre parenthèses, une table `{ … }` ou une chaîne seule. Seuls les arguments de l'appel sont ignorés, jusqu'à la parenthèse ou l'accolade fermante même sur plusieurs lignes : le code qui suit est analysé. Un identifiant voisin (`catalog:`, `dialog(`) ou le mot « log » dans une chaîne (`title = "See log(s)"`) n'est pas pris pour un log.
 
+Une chaîne longue `[[…]]` / `[=[…]=]` étalée sur plusieurs lignes est ignorée comme un commentaire bloc (ses parenthèses ne laissent plus un appel de log ouvert, un `title = "X"` qu'elle contient n'est pas extrait) ; si un appel de log reste malgré tout ouvert en fin de fichier, un avertissement indique le fichier et la ligne d'ouverture, la suite du fichier n'étant pas analysée. Dans un bloc multi-ligne, un même littéral répété sur plusieurs lignes est rattaché à chacune de ses lignes (avec sa colonne), et non deux fois à la première.
+
 ### Liste complète des contextes détectés
 
 | Contexte | Pattern | Exemple |

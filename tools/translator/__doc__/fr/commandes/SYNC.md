@@ -193,7 +193,7 @@ TOTAL
   pour compléter les traductions.
 ```
 
-> **Sauvegardes** : chaque fichier de langue existant est sauvegardé avant d'être réécrit, dans `<plugin>/__i18n_tmp__/3_Translator/<timestamp>/backups/` quand un plugin est configuré, sinon dans le dossier de repli `__i18n_tmp__/backups/` du dossier du fichier. Un `.bak` déjà présent n'est jamais écrasé (le premier écrivain gagne). Le message indique le nombre de `.bak` réellement créés et le ou les dossiers utilisés.
+> **Sauvegardes** : chaque fichier de langue existant est sauvegardé avant d'être réécrit, dans `<plugin>/__i18n_tmp__/3_Translator/<timestamp>/backups/` quand un plugin est configuré, sinon dans le dossier de repli `__i18n_tmp__/backups/` du dossier du fichier. En session, un `.bak` déjà présent n'est jamais écrasé (le premier écrivain gagne) ; dans le dossier de repli, qui persiste d'une exécution à l'autre, le `.bak` est écrasé et contient l'état du fichier juste avant la dernière opération. Le message indique le nombre de `.bak` réellement écrits et le ou les dossiers utilisés.
 
 ---
 

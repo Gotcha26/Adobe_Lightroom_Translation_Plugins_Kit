@@ -451,7 +451,7 @@ python -m tools.translator.main sync --plugin-path ./plugin.lrplugin --locales .
 
 | Version | Date | Modifications |
 |---------|------|---------------|
-| Kit (unreleased) | 2026-12 | Fallback `.bak` files (`__i18n_tmp__/backups/`) never overwritten; precise backup message (files created, folders); AUTOSYNC: separate dry-run/real reports, session cleanup on cancellation — see [CHANGELOG.md](../../../../CHANGELOG.md) |
+| Kit (unreleased) | 2026-12 | Fallback `.bak` files (`__i18n_tmp__/backups/`) overwritten with the state before the last operation; precise backup message (files created, folders); AUTOSYNC: separate dry-run/real reports, session cleanup on cancellation — see [CHANGELOG.md](../../../../CHANGELOG.md) |
 | Kit 1.1.0 | 2026-11-08 | Single kit version: the banner shows `TRANSLATION MANAGER v1.1.0` (`core.__version__`); COMPARE follows the configured reference language (`UPDATE_<ref>.json`); `install`, `addlang`, `autosync` CLI sub-commands |
 | 7.2 | 2026-02-03 | Added COMPARE-LANGS command (consistency audit between languages) |
 | 7.0 | 2026-01-31 | Added INSTALL and AUTO-SYNC, documentation overhaul |

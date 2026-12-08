@@ -498,6 +498,8 @@ color = "red"                    -- ✗ Ignored (snake_case, lowercase)
 
 Recognised log calls (see `LOG_LINE_REGEX` in `config.py`) are `log:` / `logger:` followed by a method (`log:info`, `logger:trace`…), `log`, `logInfo`, `logWarn`, `logError`, `logTrace`, `logDebug`, as well as `info:`, `warn:`, `error:`…; the argument may be in parentheses, a `{ … }` table or a lone string. Only the arguments of the call are ignored, up to the closing parenthesis or brace even across several lines: the code that follows is analysed. A neighbouring identifier (`catalog:`, `dialog(`) or the word "log" inside a string (`title = "See log(s)"`) is not taken for a log.
 
+A long string `[[…]]` / `[=[…]=]` spanning several lines is skipped like a block comment (its parentheses no longer leave a log call open, a `title = "X"` inside it is not extracted); if a log call is nevertheless still open at the end of a file, a warning gives the file and the opening line, the rest of the file not being analysed. In a multi-line block, the same literal repeated on several lines is attached to each of its lines (with its column), not twice to the first one.
+
 ### Complete List of Detected Contexts
 
 | Context | Pattern | Example |

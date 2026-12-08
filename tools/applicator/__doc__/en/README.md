@@ -198,7 +198,7 @@ myPlugin.lrplugin/
 
 Each run writes its report in its own session folder: `application_report.txt` for a real run, `application_report_dry_run.txt` for a dry run (`--dry-run`). The two files sit side by side and never overwrite each other.
 
-Backups are stored in the session's `backups/` folder. When no session folder is available, the `.bak` fallbacks go to `<plugin>/__i18n_tmp__/backups/` (the temporary folder name comes from the configuration), never next to the modified file or at the plugin root.
+Backups are stored in the session's `backups/` folder. When no session folder is available, the `.bak` fallbacks go to `<plugin>/__i18n_tmp__/backups/` (the temporary folder name comes from the configuration), never next to the modified file or at the plugin root. In the session, an existing `.bak` is never overwritten (it keeps the original state); the fallback folder, however, persists from one run to the next and its `.bak` is overwritten on every pass: it holds the state of the file just before the last operation.
 
 The report documents all modifications:
 

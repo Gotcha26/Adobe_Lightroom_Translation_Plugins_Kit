@@ -225,7 +225,7 @@ Avant chaque modification, le fichier cible est sauvegardé en `.bak`, jamais à
 | Plugin configuré (menu, ou CLI avec `--plugin-path`) | `<plugin>/__i18n_tmp__/3_Translator/<timestamp>/backups/` |
 | Sans plugin (repli) | `__i18n_tmp__/backups/` du dossier du fichier cible, soit `<plugin>/__i18n_tmp__/backups/` pour un `TranslatedStrings_xx.txt` à la racine |
 
-Un `.bak` déjà présent n'est **jamais écrasé** (le premier écrivain gagne) : après plusieurs INJECT hors session, le `.bak` de repli garde l'état d'origine du fichier. Le message affiché donne le nombre de `.bak` réellement créés par l'opération et le ou les dossiers utilisés (ou « Aucune nouvelle sauvegarde .bak » si tout était déjà sauvegardé). Le dossier de repli est proposé par [Restore_backup](../../../../toolbox/__doc__/fr/outils/RESTORE_BACKUP.md).
+Dans un dossier de session, un `.bak` déjà présent n'est **jamais écrasé** (le premier écrivain gagne). Le dossier de repli, lui, persiste d'une exécution à l'autre : son `.bak` est **écrasé** à chaque INJECT et contient donc l'état du fichier juste avant la dernière opération. Le message affiché donne le nombre de `.bak` réellement écrits par l'opération et le ou les dossiers utilisés (ou « Aucune nouvelle sauvegarde .bak » si, en session, tout était déjà sauvegardé). Le dossier de repli est proposé par [Restore_backup](../../../../toolbox/__doc__/fr/outils/RESTORE_BACKUP.md).
 
 ### Fusion intelligente
 

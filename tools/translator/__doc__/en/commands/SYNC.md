@@ -193,7 +193,7 @@ TOTAL
   to complete the translations.
 ```
 
-> **Backups**: every existing language file is backed up before being rewritten, into `<plugin>/__i18n_tmp__/3_Translator/<timestamp>/backups/` when a plugin is configured, otherwise into the fallback folder `__i18n_tmp__/backups/` of the file's folder. An existing `.bak` is never overwritten (the first writer wins). The message gives the number of `.bak` files actually created and the folder(s) used.
+> **Backups**: every existing language file is backed up before being rewritten, into `<plugin>/__i18n_tmp__/3_Translator/<timestamp>/backups/` when a plugin is configured, otherwise into the fallback folder `__i18n_tmp__/backups/` of the file's folder. In a session, an existing `.bak` is never overwritten (the first writer wins); in the fallback folder, which persists from one run to the next, the `.bak` is overwritten and holds the state of the file just before the last operation. The message gives the number of `.bak` files actually written and the folder(s) used.
 
 ---
 

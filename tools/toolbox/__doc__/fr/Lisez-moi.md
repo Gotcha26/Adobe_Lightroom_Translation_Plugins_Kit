@@ -127,7 +127,7 @@ plugin.lrplugin/
     └── backups/                ← Sauvegardes de repli (hors session)
 ```
 
-Sans session (ni chemin de plugin connu), INJECT, SYNC ou Applicator sauvegardent dans le dossier de repli `__i18n_tmp__/backups/`. Un `.bak` déjà présent n'y est jamais écrasé : il conserve l'état d'origine du fichier. Un ancien dossier `<plugin>/backups/` laissé par des versions antérieures n'est plus alimenté, mais reste proposé à la restauration.
+Sans session (ni chemin de plugin connu), INJECT, SYNC ou Applicator sauvegardent dans le dossier de repli `__i18n_tmp__/backups/`. Ce dossier persiste d'une exécution à l'autre : chaque opération y écrase le `.bak`, qui contient donc l'état du fichier juste avant la dernière opération (dans une session, au contraire, le premier `.bak` écrit n'est jamais écrasé). Un ancien dossier `<plugin>/backups/` laissé par des versions antérieures n'est plus alimenté, mais reste proposé à la restauration.
 
 ---
 
@@ -168,7 +168,7 @@ flowchart LR
 
 📄 **Documentation complète** : [outils/RESTORE_BACKUP.md](outils/RESTORE_BACKUP.md)
 
-Restaure les fichiers du plugin depuis leurs sauvegardes `.bak` : sessions Applicator d'abord, puis dossier de repli `__i18n_tmp__/backups/` et ancien format `<plugin>/backups/`.
+Restaure les fichiers du plugin depuis leurs sauvegardes `.bak` : sessions Applicator d'abord, puis dossier de repli `__i18n_tmp__/backups/`, ancien format `<plugin>/backups/` et, en dernier, les anciens `.lua.bak` posés à côté des fichiers.
 
 ```mermaid
 flowchart LR
@@ -191,7 +191,7 @@ flowchart LR
 ```
 
 **Fonctionnalités** :
-- Sélection de la source (sessions horodatées, puis repli et ancien format)
+- Sélection de la source (sessions horodatées, puis repli, ancien format et `.lua.bak` à côté des fichiers) ; en mode CLI, une source unique est prise directement, plusieurs sont proposées au choix
 - Présélection automatique de la session la plus récente
 - Liste des fichiers (`[REMPLACER]` / `[NOUVEAU]`) et confirmation avant toute copie
 - Suppression optionnelle des `.bak` après restauration
@@ -260,10 +260,13 @@ flowchart TD
 
 ```
 [ATTENTION] Aucune session Applicator trouvée dans __i18n_tmp__/
-Recherche des backups legacy (.lua.bak à côté des fichiers)...
+...
+[ATTENTION] Aucun fichier .bak trouvé
+
+[INFO] Rien à restaurer
 ```
 
-Ce message n'apparaît que si aucune autre source n'existe non plus (dossier de repli `__i18n_tmp__/backups/`, ancien `<plugin>/backups/`).
+Ce message n'apparaît que si aucune source n'existe (ni session, ni dossier de repli `__i18n_tmp__/backups/`, ni ancien `<plugin>/backups/`, ni `.lua.bak` à côté des fichiers).
 
 **Causes** :
 - Applicator jamais exécuté
@@ -281,7 +284,7 @@ git checkout HEAD -- plugin.lrplugin/*.lua
 
 | Version | Date | Modifications |
 |---------|------|---------------|
-| Kit (non publiée) | 2026-12 | Restore_backup : propose aussi le dossier de repli `__i18n_tmp__/backups/` et l'ancien `<plugin>/backups/` après les sessions ; un `.bak` de repli n'est plus écrasé |
+| Kit (non publiée) | 2026-12 | Restore_backup : propose aussi le dossier de repli `__i18n_tmp__/backups/` et l'ancien `<plugin>/backups/` après les sessions, puis les `.lua.bak` à côté des fichiers ; un `.bak` de repli contient l'état d'avant la dernière opération |
 | Kit 1.1.0 | 2026-11-08 | Version unique du kit (`core.__version__`) affichée par les bannières ; sessions reconnues par leur nom exact ; `.bak` rangés selon l'arborescence du plugin — voir [CHANGELOG.md](../../../../CHANGELOG.md) |
 | 3.0 | 2026-02-01 | Restore_backup : présélection session récente, intégration menu_generator |
 | 2.0 | 2026-02-01 | Delete_temp_dir : suppression sélective (backups/tout) |

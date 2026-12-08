@@ -225,7 +225,7 @@ Before each modification, the target file is backed up as a `.bak`, never next t
 | Plugin configured (menu, or CLI with `--plugin-path`) | `<plugin>/__i18n_tmp__/3_Translator/<timestamp>/backups/` |
 | No plugin (fallback) | `__i18n_tmp__/backups/` of the target file's folder, i.e. `<plugin>/__i18n_tmp__/backups/` for a `TranslatedStrings_xx.txt` at the plugin root |
 
-An existing `.bak` is **never overwritten** (the first writer wins): after several INJECT runs outside a session, the fallback `.bak` keeps the original state of the file. The message shown gives the number of `.bak` files actually created by the operation and the folder(s) used (or "No new .bak backup" when everything was already backed up). The fallback folder is offered by [Restore_backup](../../../../toolbox/__doc__/en/tools/RESTORE_BACKUP.md).
+In a session folder, an existing `.bak` is **never overwritten** (the first writer wins). The fallback folder, however, persists from one run to the next: its `.bak` is **overwritten** by every INJECT and therefore holds the state of the file just before the last operation. The message shown gives the number of `.bak` files actually written by the operation and the folder(s) used (or "No new .bak backup" when, in a session, everything was already backed up). The fallback folder is offered by [Restore_backup](../../../../toolbox/__doc__/en/tools/RESTORE_BACKUP.md).
 
 ### Smart Merging
 
