@@ -12,7 +12,7 @@ Les règles propres à un plugin sont lues dans <plugin>/.i18n_kit.json (load_pl
 Usage CLI :
     Non pourvu
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -34,11 +34,19 @@ from core.i18n import _
 # REGEX PATTERNS
 # =============================================================================
 
-# CONTRAINTE 1: Regex pour ignorer les lignes de log
+# CONTRAINTE 1: Regex des appels de log (arguments ignorés par l'Extractor).
+# Le motif s'arrête au début de l'argument, vérifié par anticipation :
+# parenthèse, table (`f{ … }`) ou littéral (`f "…"`, `f '…'`, `f [[…]]`).
+# - méthode d'un journal : log:info(…), logger:trace "…", log:warn{ … }
+# - fonction de log : log(…), logInfo(…), logWarn{ … }, logDebug "…"
+# - forme historique : info:(…), error:log(…)
+# `\b` exclut catalog:, dialog(, blogInfo ; l'argument exigé exclut logo,
+# logInfoText ou `log = …`. À chercher hors des littéraux (voir log_call_spans).
+_LOG_ARGUMENT_START = r'(?=[({"\']|\[=*\[)'
 LOG_LINE_REGEX = re.compile(
-    r'\b(log|logInfo|logWarn|logError|logTrace|logDebug)\s*[:(]'
-    r'|'
-    r'\b(log|info|warn|error|trace|debug)\s*:\s*(log|info|warn|error|trace|debug)?\s*\(',
+    r'\b(?:log|logger)\s*:\s*\w+\s*' + _LOG_ARGUMENT_START
+    + r'|\blog(?:Info|Warn|Error|Trace|Debug)?\s*' + _LOG_ARGUMENT_START
+    + r'|\b(?:info|warn|error|trace|debug)\s*:\s*(?:log|info|warn|error|trace|debug)?\s*(?=\()',
     re.IGNORECASE
 )
 

@@ -11,7 +11,7 @@ Traitement du texte, extraction d'espaces/suffixes, détection des chaînes tech
 Usage CLI :
     Non pourvu
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -178,11 +178,31 @@ def find_literal_positions(line: str, original_text: str) -> List[int]:
             if match.group(0) == quoted]
 
 
-# Après « log: » : nom de méthode éventuel, puis l'argument
-_LOG_METHOD_TAIL = re.compile(r'\s*(?:\w+\s*)?')
+def _balanced_close(masked: str, start: int, opening: str, depth: int) -> Tuple[int | None, int]:
+    """
+    Cherche, à partir de start, le délimiteur qui ramène la profondeur à 0.
+
+    Args:
+        masked: Ligne aux littéraux masqués (un délimiteur dans une chaîne ne compte pas)
+        opening: '(' ou '{' (le fermant correspondant est ')' ou '}')
+        depth: Profondeur déjà ouverte avant start
+
+    Returns:
+        (position qui suit le fermant, 0), ou (None, profondeur en fin de ligne)
+    """
+    closing = ')' if opening == '(' else '}'
+    for index in range(start, len(masked)):
+        if masked[index] == opening:
+            depth += 1
+        elif masked[index] == closing:
+            depth -= 1
+            if depth == 0:
+                return index + 1, 0
+    return None, depth
 
 
-def log_call_spans(line: str) -> List[Tuple[int, int]]:
+def log_call_spans(line: str, open_call: Tuple[str, int] | None = None
+                   ) -> Tuple[List[Tuple[int, int]], Tuple[str, int] | None]:
     """
     Zones (début, fin) des arguments d'appels de log d'une ligne.
 
@@ -190,43 +210,60 @@ def log_call_spans(line: str) -> List[Tuple[int, int]]:
     l'option « ignorer les logs » de l'Extractor), cherché hors des
     littéraux : « log( » à l'intérieur d'une chaîne n'en est pas un.
     La zone va de la parenthèse ouvrante à la parenthèse fermante
-    correspondante (fin de ligne si l'appel continue sur la ligne suivante).
-    Pour un appel sans parenthèses (sucre Lua), c'est le littéral argument
-    (`log:trace "msg"`) ou la table argument, de `{` à l'accolade fermante
-    correspondante (`log:info{ ... }`). Un littéral qui commence dans une zone
-    est un argument de log.
+    correspondante. Pour un appel sans parenthèses (sucre Lua), c'est le
+    littéral argument (`log:trace "msg"`) ou la table argument, de `{` à
+    l'accolade fermante correspondante (`log:info{ ... }`). Un littéral qui
+    commence dans une zone est un argument de log.
+
+    Un appel qui ne se ferme pas sur la ligne continue sur les suivantes :
+    sa zone va jusqu'à la fin de la ligne et il est renvoyé comme appel
+    ouvert. Repassé en open_call pour la ligne suivante, la zone part du
+    début de celle-ci jusqu'au délimiteur fermant de même profondeur (hors
+    littéraux) ; le reste de la ligne est analysé normalement.
+
+    Args:
+        line: La ligne de code Lua (commentaires déjà effacés)
+        open_call: (délimiteur ouvrant '(' ou '{', profondeur restante) d'un
+                   appel de log resté ouvert à la ligne précédente, ou None
 
     Returns:
-        Liste de (début, fin) en positions de la ligne
+        (zones en positions de la ligne, appel encore ouvert en fin de ligne ou None)
     """
     masked = _mask_string_literals(line)
-    spans = []
-    for match in LOG_LINE_REGEX.finditer(masked):
-        if masked[match.end() - 1] == '(':
-            open_pos = match.end() - 1
-        else:
-            # « log: » : sauter le nom de méthode jusqu'à l'argument
-            open_pos = _LOG_METHOD_TAIL.match(line, match.end()).end()
-            if not line.startswith(('(', '{'), open_pos):
-                literal = _ANY_LUA_LITERAL_PATTERN.match(line, open_pos)
-                if literal:
-                    spans.append(literal.span())
-                continue
+    end_of_line = len(line.rstrip('\r\n'))
+    spans: List[Tuple[int, int]] = []
+    pos = 0
 
-        opening = masked[open_pos]
-        closing = ')' if opening == '(' else '}'
-        depth = 0
-        close_pos = len(line.rstrip('\r\n'))
-        for index in range(open_pos, len(masked)):
-            if masked[index] == opening:
-                depth += 1
-            elif masked[index] == closing:
-                depth -= 1
-                if depth == 0:
-                    close_pos = index + 1
-                    break
-        spans.append((open_pos, close_pos))
-    return spans
+    if open_call is not None:
+        opening, depth = open_call
+        close_pos, depth = _balanced_close(masked, 0, opening, depth)
+        if close_pos is None:
+            return [(0, end_of_line)], (opening, depth)
+        spans.append((0, close_pos))
+        pos = close_pos
+
+    literals = [m.span() for m in _ANY_LUA_LITERAL_PATTERN.finditer(line)]
+    for match in LOG_LINE_REGEX.finditer(line, pos):
+        start = match.start()
+        # Déjà dans la zone d'un appel précédent, ou dans un littéral
+        if start < pos or any(lit_start <= start < lit_end for lit_start, lit_end in literals):
+            continue
+
+        open_pos = match.end()
+        if line.startswith(('(', '{'), open_pos):
+            opening = line[open_pos]
+            close_pos, depth = _balanced_close(masked, open_pos, opening, 0)
+            if close_pos is None:
+                spans.append((open_pos, end_of_line))
+                return spans, (opening, depth)
+            spans.append((open_pos, close_pos))
+            pos = close_pos
+        else:
+            literal = _ANY_LUA_LITERAL_PATTERN.match(line, open_pos)
+            if literal:
+                spans.append(literal.span())
+                pos = literal.end()
+    return spans, None
 
 
 def blank_spans(line: str, spans: List[Tuple[int, int]]) -> str:
