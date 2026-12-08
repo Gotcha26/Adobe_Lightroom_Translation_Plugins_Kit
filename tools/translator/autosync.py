@@ -50,7 +50,7 @@ from core.colors import c
 from core.i18n import _
 from tools.extractor.main import run_extraction
 from tools.applicator.main import process_plugin_directory
-from .common import is_marker_line
+from .common import KEY_LINE_RE, MARKER_NEW, is_marker_line, is_translated_value
 from .compare import run_compare
 from .config_loader import (
     get_prefix, get_reference_filename, get_reference_lang, get_update_filename, load_config
@@ -108,28 +108,55 @@ def find_all_translate_files(output_dir: str) -> List[Tuple[str, str]]:
     return translate_files
 
 
-def clean_markers_from_file(file_path: str):
+def drop_stale_new_markers(file_path: str, reference: Dict[str, str]) -> int:
     """
-    Supprime les marqueurs [NEW] et [NEEDS_REVIEW] d'un fichier de traduction.
+    Retire les marqueurs [NEW] devenus faux : ceux qui précèdent immédiatement une
+    clé dont la valeur est désormais traduite (voir is_translated_value).
+
+    Les marqueurs [NEEDS_REVIEW] ne sont jamais retirés (rien ne prouve une
+    relecture) ; tout le reste est recopié tel quel. Le fichier n'est réécrit
+    que s'il change.
 
     Args:
-        file_path: Chemin du fichier à nettoyer
+        file_path: Fichier de langue à nettoyer
+        reference: Valeurs brutes de la référence {clé: valeur}
+
+    Returns:
+        Nombre de marqueurs retirés
     """
+    if not os.path.isfile(file_path):
+        return 0
+
+    # newline='' : fins de ligne conservées telles quelles
+    with open(file_path, 'r', encoding='utf-8', newline='') as f:
+        lines = f.readlines()
+
+    kept: List[str] = []
+    removed = 0
+    for line in lines:
+        match = KEY_LINE_RE.match(line.strip())
+        if (match and kept and kept[-1].strip().startswith(MARKER_NEW)
+                and is_translated_value(match.group(2), reference.get(match.group(1)))):
+            kept.pop()
+            removed += 1
+        kept.append(line)
+
+    if removed:
+        with open(file_path, 'w', encoding='utf-8', newline='') as f:
+            f.writelines(kept)
+    return removed
+
+
+def clean_markers_from_file(file_path: str):
+    """Supprime les marqueurs [NEW] et [NEEDS_REVIEW] d'un fichier de traduction."""
     if not os.path.isfile(file_path):
         return
 
     with open(file_path, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
-    cleaned_lines = []
-    for line in lines:
-        # Supprimer les lignes contenant les marqueurs
-        if is_marker_line(line):
-            continue
-        cleaned_lines.append(line)
-
     with open(file_path, 'w', encoding='utf-8') as f:
-        f.writelines(cleaned_lines)
+        f.writelines(line for line in lines if not is_marker_line(line))
 
 
 def menu_autosync(plugin_path: str):

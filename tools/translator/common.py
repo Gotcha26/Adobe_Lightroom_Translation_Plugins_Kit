@@ -18,7 +18,7 @@ Fournit :
 Usage CLI :
 Non fourni
 
-Date : 2026-11-08
+Date : 2026-12-08
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -89,6 +89,21 @@ MARKER_PREFIXES = (MARKER_NEW, MARKER_NEEDS_REVIEW)
 def is_marker_line(line: str) -> bool:
     """Vrai si la ligne est un marqueur [NEW] / [NEEDS_REVIEW] posé par SYNC."""
     return line.strip().startswith(MARKER_PREFIXES)
+
+
+# Valeur issue d'un export TRANSLATE : « [XX] → texte » (non traduite)
+TRANSLATE_PREFIX_RE = re.compile(r"^\[[^\]]+\]\s*→\s")
+
+
+def is_translated_value(raw: str, reference: Optional[str]) -> bool:
+    """
+    Vrai si une valeur brute (échappée, telle qu'écrite dans le fichier) est traduite :
+    non vide, sans préfixe « [XX] → », et différente de la valeur de référence connue.
+    Sans référence, rien ne prouve la traduction : renvoie False.
+    """
+    if not raw or TRANSLATE_PREFIX_RE.match(raw) or reference is None:
+        return False
+    return raw != reference
 
 
 def has_kit_header(path: str) -> bool:

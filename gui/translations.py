@@ -33,6 +33,7 @@ from core.paths import backup_once, fresh_backup_dir
 from tools.translator.common import (
     KEY_LINE_RE,
     MARKER_NEEDS_REVIEW,
+    TRANSLATE_PREFIX_RE,
     escape_translation_value,
     is_marker_line,
     parse_translation_file,
@@ -42,9 +43,6 @@ from tools.translator.config_loader import get_reference_filename, get_reference
 
 # Jetons à conserver tels quels : %1..%9, spécificateurs de format, \n et \t
 TOKEN_RE = re.compile(r"%[1-9]|%[sdfiuxXoceEgG]|\\n|\\t")
-
-# Valeur issue d'un export TRANSLATE : « [XX] → texte » (non traduite)
-_TRANSLATE_PREFIX_RE = re.compile(r"^\[[^\]]+\]\s*→\s")
 
 # Saut de ligne saisi (Maj + Entrée, collage) : devient la séquence \n du fichier
 _NEWLINE_RE = re.compile(r"\r\n|\r|\n")
@@ -161,7 +159,7 @@ def load_language(plugin_path: str, lang: str) -> LanguageTable:
             if match:
                 key, raw = match.group(1), match.group(2)
                 ref = reference.get(key, "")
-                untranslated = not raw or bool(_TRANSLATE_PREFIX_RE.match(raw))
+                untranslated = not raw or bool(TRANSLATE_PREFIX_RE.match(raw))
                 # « À relire » seulement pour une vraie valeur : une valeur vide ou préfixée
                 # resterait « à faire » une fois validée
                 if marker and marker.startswith(MARKER_NEEDS_REVIEW) and not untranslated:
