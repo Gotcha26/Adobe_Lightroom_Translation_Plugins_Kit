@@ -6195,6 +6195,34 @@ msgstr ""
 msgid "Le fichier {file} installé sera retiré"
 msgstr ""
 
+#: gui/actions.py:483
+msgid "Fichier de langue non retirable : {file}"
+msgstr ""
+
+#: gui/actions.py:496
+msgid "Revenir à l'état d'origine"
+msgstr ""
+
+#: gui/actions.py:499 gui/actions.py:519
+msgid "Aucune sauvegarde de l'Applicator : rien à annuler"
+msgstr ""
+
+#: gui/actions.py:504
+msgid "{n} fichiers Lua seront remis dans l'état d'avant le premier passage du kit"
+msgstr ""
+
+#: gui/actions.py:506
+msgid "Le fichier {file} sera retiré"
+msgstr ""
+
+#: gui/actions.py:508
+msgid "D'autres sauvegardes sans date existent et ne sont pas utilisées : voir Restaurer"
+msgstr ""
+
+#: gui/actions.py:510
+msgid "Le dossier temporaire n'est pas supprimé : utilisez Nettoyer ensuite"
+msgstr ""
+
 #: gui/api.py
 msgid "Longueur minimale d'un texte extrait"
 msgstr ""

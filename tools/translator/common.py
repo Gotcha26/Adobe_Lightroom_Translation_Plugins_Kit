@@ -91,6 +91,24 @@ def is_marker_line(line: str) -> bool:
     return line.strip().startswith(MARKER_PREFIXES)
 
 
+def has_kit_header(path: str) -> bool:
+    """
+    Vrai si le fichier porte l'en-tête écrit par `write_translation_file`.
+
+    Seule marque qui distingue un TranslatedStrings_xx.txt produit par le kit d'un fichier
+    écrit à la main ou livré par l'auteur du plugin. Un fichier illisible répond False :
+    dans le doute, il n'appartient pas au kit.
+    """
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for _index, line in zip(range(5), f):
+                if line.startswith(HEADER_GENERATED_PREFIX):
+                    return True
+    except (OSError, UnicodeDecodeError):
+        return False
+    return False
+
+
 def _header_line(prefix: str, value) -> str:
     """Ligne d'en-tête « prefix value » terminée par un saut de ligne."""
     return f"{prefix} {value}\n"

@@ -345,6 +345,17 @@ def test_foreign_host_header_is_403(server, host):
         conn.close()
 
 
+@pytest.mark.parametrize("bad", [
+    ["../TranslatedStrings_en.txt"],
+    ["sub/TranslatedStrings_en.txt"],
+    ["Info.lua"],
+    "TranslatedStrings_en.txt",
+])
+def test_revert_refuses_invalid_remove_langs(plugin_dir, isolated_config, bad):
+    with pytest.raises(actions.NotAllowed):
+        actions.runner("revert", plugin_dir, {"remove_langs": bad})
+
+
 def _no_real_opening(monkeypatch):
     """Remplace l'ouverture système par un enregistrement des chemins demandés."""
     from gui import api as gui_api

@@ -70,6 +70,54 @@ def _translator_save(p):
     result = translations.save_language(p, "fr", {table.rows[0].key: "Bonjour"}, table.version)
     return result, before
 
+def test_revert_after_prepare_and_autosync_restores_the_original_lua(plugin_dir, isolated_config):
+    p = _unprepared(plugin_dir)
+    before = open(os.path.join(p, "PWExport.lua"), encoding="utf-8").read()
+    m = jobs.JobManager()
+    m.wait(m.start("prepare", actions.runner("prepare", p)).id, timeout=60)
+    m.wait(m.start("autosync", actions.runner("autosync", p)).id, timeout=60)
+    langs = [f["name"] for f in actions.language_files(p)]
+    params = {"remove_langs": langs}
+    res = actions.analyze("revert", p, params)
+    assert res["allowed"] and "PWExport.lua" in " ".join(res["details"]["files"])
+    job = m.wait(m.start("revert", actions.runner("revert", p, params)).id, 60)
+    assert job.status == "done", job.error
+    assert open(os.path.join(p, "PWExport.lua"), encoding="utf-8").read() == before
+    assert not actions.is_prepared(p)
+
+def test_revert_refused_without_applicator_session(plugin_dir, isolated_config):
+    res = actions.analyze("revert", _unprepared(plugin_dir), {"remove_langs": []})
+    assert res["allowed"] is False and res["reason"]
+
+def test_revert_keeps_a_language_file_without_the_kit_header(plugin_dir, isolated_config):
+    p = _unprepared(plugin_dir)
+    m = jobs.JobManager()
+    m.wait(m.start("prepare", actions.runner("prepare", p)).id, timeout=60)
+    # Écrit après la préparation : un TranslatedStrings_*.txt présent avant rendrait
+    # is_prepared vrai et ferait refuser « Préparer »
+    hand = os.path.join(p, "TranslatedStrings_it.txt")
+    open(hand, "w", encoding="utf-8").write('"$$$/Test/Key=Ciao"\n')
+    files = {f["name"]: f["generated"] for f in actions.language_files(p)}
+    assert files["TranslatedStrings_it.txt"] is False
+    assert any(generated for name, generated in files.items() if name != "TranslatedStrings_it.txt")
+    signed = [name for name, generated in files.items() if generated]
+    job = m.wait(m.start("revert", actions.runner("revert", p, {"remove_langs": signed})).id, 60)
+    assert job.status == "done", job.error
+    assert os.path.isfile(hand)
+
+def test_revert_is_itself_undoable(plugin_dir, isolated_config):
+    p = _unprepared(plugin_dir)
+    m = jobs.JobManager()
+    m.wait(m.start("prepare", actions.runner("prepare", p)).id, timeout=60)
+    prepared = open(os.path.join(p, "PWExport.lua"), encoding="utf-8").read()
+    langs = [f["name"] for f in actions.language_files(p)]
+    job = m.wait(m.start("revert", actions.runner("revert", p, {"remove_langs": langs})).id, 60)
+    safety = job.summary["safety_backup_dir"]
+    assert safety
+    undo = m.wait(m.start("restore", actions.runner("restore", p, {"backup_dir": safety})).id, 60)
+    assert undo.status == "done", undo.error
+    assert open(os.path.join(p, "PWExport.lua"), encoding="utf-8").read() == prepared
+
 def test_list_backup_sources_includes_translator_saves(plugin_dir, isolated_config):
     result, _before = _translator_save(plugin_dir)
     assert result.backup_dir

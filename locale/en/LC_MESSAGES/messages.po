@@ -6544,6 +6544,34 @@ msgstr "The current state will first be copied to a new backup"
 msgid "Le fichier {file} installé sera retiré"
 msgstr "The installed file {file} will be removed"
 
+#: gui/actions.py:483
+msgid "Fichier de langue non retirable : {file}"
+msgstr "Language file that cannot be removed: {file}"
+
+#: gui/actions.py:496
+msgid "Revenir à l'état d'origine"
+msgstr "Back to the original state"
+
+#: gui/actions.py:499 gui/actions.py:519
+msgid "Aucune sauvegarde de l'Applicator : rien à annuler"
+msgstr "No Applicator backup: nothing to undo"
+
+#: gui/actions.py:504
+msgid "{n} fichiers Lua seront remis dans l'état d'avant le premier passage du kit"
+msgstr "{n} Lua files will be put back as they were before the kit first ran"
+
+#: gui/actions.py:506
+msgid "Le fichier {file} sera retiré"
+msgstr "The file {file} will be removed"
+
+#: gui/actions.py:508
+msgid "D'autres sauvegardes sans date existent et ne sont pas utilisées : voir Restaurer"
+msgstr "Other undated backups exist and are not used: see Restore"
+
+#: gui/actions.py:510
+msgid "Le dossier temporaire n'est pas supprimé : utilisez Nettoyer ensuite"
+msgstr "The temporary folder is not deleted: use Clean afterwards"
+
 #: gui/api.py
 msgid "Longueur minimale d'un texte extrait"
 msgstr "Minimum length of an extracted string"

@@ -344,6 +344,45 @@ def list_backup_sources(plugin_path: str) -> List[Dict[str, Any]]:
 _INSTALLED_RE = re.compile(r"^TranslatedStrings_[A-Za-z0-9_-]+\.txt$")
 
 
+def original_pairs(plugin_path: str) -> List[Tuple[str, str]]:
+    """
+    Paires (fichier cible, .bak) qui ramènent les .lua à leur état d'avant le kit.
+
+    « Préparer » et « Mettre à jour » écrivent tous deux dans les .lua, chacun dans sa
+    propre session Applicator : pour un fichier touché plusieurs fois, c'est la sauvegarde
+    de la session la **plus ancienne** qui porte l'état d'origine. Les sources sans
+    horodatage (dossiers hors session, .bak posés à côté des fichiers) ne sont pas
+    utilisées : rien ne permet de les situer dans le temps.
+    """
+    from tools.toolbox.restore_backup import find_applicator_sessions, find_backup_pairs_in_dir
+
+    oldest: Dict[str, Tuple[str, str]] = {}
+    # find_applicator_sessions trie de la plus récente à la plus ancienne : on la remonte
+    for _label, backup_dir in reversed(find_applicator_sessions(plugin_path)):
+        for target, bak in find_backup_pairs_in_dir(backup_dir, plugin_path):
+            oldest.setdefault(_norm(target), (target, bak))
+    return sorted(oldest.values(), key=lambda pair: pair[0])
+
+
+def language_files(plugin_path: str) -> List[Dict[str, Any]]:
+    """
+    Fichiers de langue de la racine du plugin : `{"name", "generated"}`, triés par nom.
+
+    `generated` dit si le fichier porte la signature du kit ; un fichier sans signature a
+    pu être écrit à la main ou livré par l'auteur du plugin, et n'est donc jamais retiré
+    sans un choix explicite de l'utilisateur.
+    """
+    from tools.translator.common import has_kit_header
+
+    files = []
+    if not os.path.isdir(plugin_path):
+        return files
+    for name in sorted(os.listdir(plugin_path)):
+        if _INSTALLED_RE.match(name):
+            files.append({"name": name, "generated": has_kit_header(os.path.join(plugin_path, name))})
+    return files
+
+
 def _installed_to_remove(plugin_path: str, pairs: List[Tuple[str, str]], params: Optional[Dict]) -> List[str]:
     """
     Chemins des fichiers `params["remove_installed"]` à retirer après la restauration (annulation
@@ -421,6 +460,92 @@ def _runner_restore(plugin_path: str, params: Optional[Dict]) -> Callable[[JobCo
         ctx.step(_("Rapport"))
         summary = {"restored": restored, "removed": removed, "backup_dir": backup_dir,
                    "safety_backup_dir": safety_dir}
+        ctx.set_summary(summary)
+        return summary
+
+    return run
+
+
+def _langs_to_remove(plugin_path: str, params: Optional[Dict]) -> List[str]:
+    """
+    Chemins des fichiers de langue cochés dans `params["remove_langs"]`.
+
+    Seuls des TranslatedStrings_xx.txt de la racine du plugin sont acceptés (NotAllowed
+    sinon) ; un fichier déjà absent est ignoré.
+    """
+    names = (params or {}).get("remove_langs") or []
+    if not isinstance(names, list):
+        raise NotAllowed(_("Requête invalide"))
+    present = {entry["name"] for entry in language_files(plugin_path)}
+    paths: List[str] = []
+    for name in names:
+        if not isinstance(name, str) or not _INSTALLED_RE.match(name) or name not in present:
+            raise NotAllowed(_("Fichier de langue non retirable : {file}").format(file=name))
+        paths.append(os.path.join(plugin_path, name))
+    return paths
+
+
+def _undated_sources(plugin_path: str) -> bool:
+    """Vrai s'il existe des sauvegardes hors session Applicator, que le revert n'utilise pas."""
+    from tools.toolbox.restore_backup import find_applicator_sessions
+
+    return len(_all_restore_sources(plugin_path)) > len(find_applicator_sessions(plugin_path))
+
+
+def _analyze_revert(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
+    title = _("Revenir à l'état d'origine")
+    pairs = original_pairs(plugin_path)
+    if not pairs:
+        return _refused(title, _("Aucune sauvegarde de l'Applicator : rien à annuler"))
+    try:
+        removed = _langs_to_remove(plugin_path, params)
+    except NotAllowed as e:
+        return _refused(title, str(e))
+    lines = [_("{n} fichiers Lua seront remis dans l'état d'avant le premier passage du kit").format(
+        n=len(pairs))]
+    lines += [_("Le fichier {file} sera retiré").format(file=os.path.basename(path)) for path in removed]
+    if _undated_sources(plugin_path):
+        lines.append(_("D'autres sauvegardes sans date existent et ne sont pas utilisées : voir Restaurer"))
+    lines.append(_("L'état actuel sera d'abord copié dans une nouvelle sauvegarde"))
+    lines.append(_("Le dossier temporaire n'est pas supprimé : utilisez Nettoyer ensuite"))
+    files = [os.path.relpath(target, plugin_path).replace("\\", "/") for target, _bak in pairs]
+    return {"title": title, "lines": lines, "backup_dir": None,
+            "details": {"files": files, "added": [], "changed": []}, "allowed": True, "reason": None}
+
+
+def _runner_revert(plugin_path: str, params: Optional[Dict]) -> Callable[[JobContext], Dict]:
+    pairs = original_pairs(plugin_path)
+    if not pairs:
+        raise NotAllowed(_("Aucune sauvegarde de l'Applicator : rien à annuler"))
+    removed = _langs_to_remove(plugin_path, params)
+
+    def run(ctx: JobContext) -> Dict:
+        from tools.toolbox.restore_backup import restore_files
+
+        # Copie de sûreté de tout ce qui va être écrasé ou retiré, dans un dossier neuf :
+        # elle reste dans le dossier temporaire, que cette action ne supprime jamais
+        ctx.step(_("Copie de sûreté de l'état actuel"))
+        safety_dir: Optional[str] = fresh_backup_dir(plugin_path)
+        for target in [t for t, _bak in pairs] + removed:
+            if os.path.isfile(target):
+                backup_once(target, plugin_path, safety_dir)
+        if not os.listdir(safety_dir):
+            os.rmdir(safety_dir)
+            safety_dir = None
+        ctx.set_summary({"safety_backup_dir": safety_dir})
+
+        ctx.step(_("Restauration"))
+        restored = restore_files(pairs)
+        if restored != len(pairs):
+            raise RuntimeError(_("{n} fichiers sur {total} restaurés").format(n=restored, total=len(pairs)))
+        gone = []
+        for path in removed:
+            if os.path.isfile(path):
+                os.remove(path)
+                gone.append(os.path.basename(path))
+
+        ctx.step(_("Rapport"))
+        summary = {"restored": restored, "removed": gone, "safety_backup_dir": safety_dir}
         ctx.set_summary(summary)
         return summary
 
@@ -608,6 +733,7 @@ ACTIONS: Dict[str, Tuple[Callable[[str, Optional[Dict]], Dict], Callable[[str, O
     "prepare": (_analyze_prepare, _runner_prepare),
     "autosync": (_analyze_autosync, _runner_autosync),
     "restore": (_analyze_restore, _runner_restore),
+    "revert": (_analyze_revert, _runner_revert),
     "delete_temp": (_analyze_delete_temp, _runner_delete_temp),
     "compare_versions": (_analyze_compare_versions, _runner_compare_versions),
     "compare_langs": (_analyze_compare_langs, _runner_compare_langs),
