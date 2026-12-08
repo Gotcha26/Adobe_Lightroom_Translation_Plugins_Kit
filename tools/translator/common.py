@@ -106,6 +106,45 @@ def is_translated_value(raw: str, reference: Optional[str]) -> bool:
     return raw != reference
 
 
+def drop_stale_new_markers(file_path: str, reference: Dict[str, str]) -> int:
+    """
+    Retire les marqueurs [NEW] devenus faux : ceux qui précèdent immédiatement une
+    clé dont la valeur est désormais traduite (voir is_translated_value).
+
+    Les marqueurs [NEEDS_REVIEW] ne sont jamais retirés (rien ne prouve une
+    relecture) ; tout le reste est recopié tel quel. Le fichier n'est réécrit
+    que s'il change.
+
+    Args:
+        file_path: Fichier de langue à nettoyer
+        reference: Valeurs brutes de la référence {clé: valeur}
+
+    Returns:
+        Nombre de marqueurs retirés
+    """
+    if not os.path.isfile(file_path):
+        return 0
+
+    # newline='' : fins de ligne conservées telles quelles
+    with open(file_path, 'r', encoding='utf-8', newline='') as f:
+        lines = f.readlines()
+
+    kept: List[str] = []
+    removed = 0
+    for line in lines:
+        match = KEY_LINE_RE.match(line.strip())
+        if (match and kept and kept[-1].strip().startswith(MARKER_NEW)
+                and is_translated_value(match.group(2), reference.get(match.group(1)))):
+            kept.pop()
+            removed += 1
+        kept.append(line)
+
+    if removed:
+        with open(file_path, 'w', encoding='utf-8', newline='') as f:
+            f.writelines(kept)
+    return removed
+
+
 def has_kit_header(path: str) -> bool:
     """
     Vrai si le fichier porte l'en-tête écrit par `write_translation_file`.
@@ -384,7 +423,8 @@ def update_translation_file_surgical(
                         output_lines.pop()
                     output_lines.append(f'{marker}\n')
                 # Sans marqueur demandé, un marqueur existant est conservé : c'est
-                # un repère pour le traducteur (INJECT ne transmet jamais de marqueurs)
+                # un repère pour le traducteur ; un [NEW] devenu faux est retiré à part
+                # (drop_stale_new_markers), une fois la valeur traduite
                 output_lines.append(f'"{key}={translations[key]}"\n')
             else:
                 output_lines.append(line)

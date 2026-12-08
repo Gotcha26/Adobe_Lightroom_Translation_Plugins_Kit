@@ -28,7 +28,7 @@ from typing import Dict, Optional
 
 from .common import (
     parse_translation_file, update_translation_file_surgical,
-    load_update_json, c, escape_translation_value, MARKER_NEW,
+    load_update_json, c, escape_translation_value, MARKER_NEW, drop_stale_new_markers,
     TRANSLATE_KEY, TRANSLATE_ARROW, translate_ref_marker, translate_after_marker,
 )
 from .config_loader import get_reference_lang
@@ -215,6 +215,8 @@ def run_inject(translate_file: str, target_file: str,
 
     # Écrire le fichier avec mise à jour chirurgicale
     update_translation_file_surgical(target_file, update_data, existing, markers, metadata=metadata)
+    # Un [NEW] posé par un INJECT précédent tombe dès que la clé est traduite
+    drop_stale_new_markers(target_file, en_values)
 
     return stats
 

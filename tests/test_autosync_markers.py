@@ -80,6 +80,44 @@ def test_gui_uses_the_shared_translated_value_rule():
 
 
 # =============================================================================
+# INJECT SEUL : pose le [NEW] d'une clé nouvelle restée en anglais, puis le retire
+# =============================================================================
+
+def _inject(tmp_path, target_value):
+    import json
+
+    from tools.translator.config_loader import get_update_filename
+    from tools.translator.inject import run_inject
+
+    (tmp_path / get_update_filename()).write_text(
+        json.dumps({"added": {"$$$/T/A": "Hello"}, "changed": {}, "deleted": []}), encoding="utf-8")
+    translate = tmp_path / "TRANSLATE_fr.txt"
+    translate.write_text(f"[KEY] $$$/T/A\n[EN]  Hello\n[FR] → {target_value}\n", encoding="utf-8")
+    target = tmp_path / "TranslatedStrings_fr.txt"
+    run_inject(str(translate), str(target), update_dir=str(tmp_path), create_backup=False)
+    return target.read_text(encoding="utf-8").splitlines()
+
+
+def _has_new_marker(lines):
+    return any(line.startswith(MARKER_NEW) for line in lines)
+
+
+def test_inject_marks_new_key_left_in_english(isolated_config, tmp_path):
+    assert _has_new_marker(_inject(tmp_path, ""))
+
+
+def test_inject_translated_new_key_gets_no_marker(isolated_config, tmp_path):
+    assert not _has_new_marker(_inject(tmp_path, "Bonjour"))
+
+
+def test_inject_drops_its_own_new_marker_once_translated(isolated_config, tmp_path):
+    assert _has_new_marker(_inject(tmp_path, ""))
+    lines = _inject(tmp_path, "Bonjour")
+    assert '"$$$/T/A=Bonjour"' in lines
+    assert not _has_new_marker(lines)
+
+
+# =============================================================================
 # AUTOSYNC DE BOUT EN BOUT : l'état lu par la GUI survit à « Mettre à jour »
 # =============================================================================
 
