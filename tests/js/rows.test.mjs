@@ -36,26 +36,37 @@ assert.equal(isValidatable(""), false);
 assert.equal(isValidatable("[EN] → OK"), false);
 
 // statusOf / needsAction
-assert.equal(statusOf(rows[2], {}, new Set()), "review");
-assert.equal(statusOf(rows[2], {}, new Set(["review"])), "validated");
-assert.equal(statusOf(rows[2], { review: "x" }, new Set(["review"])), "changed");
-assert.equal(needsAction(rows[0], {}, new Set()), false);
-assert.equal(needsAction(rows[1], {}, new Set()), true);
-assert.equal(needsAction(rows[2], {}, new Set(["review"])), false);
+assert.equal(statusOf(rows[2], {}, new Map()), "review");
+assert.equal(statusOf(rows[2], {}, new Map([["review", "Envoyer"]])), "validated");
+assert.equal(statusOf(rows[2], { review: "x" }, new Map([["review", "Envoyer"]])), "changed");
+assert.equal(needsAction(rows[0], {}, new Map()), false);
+assert.equal(needsAction(rows[1], {}, new Map()), true);
+assert.equal(needsAction(rows[2], {}, new Map([["review", "Envoyer"]])), false);
 
 // bulkTargets : seulement les lignes « à relire » à vraie valeur, ni éditées ni validées
-assert.deepEqual(bulkTargets(rows, {}, new Set()), ["review"]);
-assert.deepEqual(bulkTargets(rows, { review: "Envoi" }, new Set()), []);
-assert.deepEqual(bulkTargets(rows, {}, new Set(["review"])), []);
+assert.deepEqual(bulkTargets(rows, {}, new Map()), ["review"]);
+assert.deepEqual(bulkTargets(rows, { review: "Envoi" }, new Map()), []);
+assert.deepEqual(bulkTargets(rows, {}, new Map([["review", "Envoyer"]])), []);
 
 // buildChanges : l'édition l'emporte sur la valeur validée, et tout passe par escape
-assert.deepEqual(buildChanges(rows, { review: "Neuf\nligne" }, new Set(["review"]), escape),
+assert.deepEqual(buildChanges(rows, { review: "Neuf\nligne" }, new Map([["review", "Envoyer"]]), escape),
   { review: "Neuf\\nligne" });
-assert.deepEqual(buildChanges(rows, {}, new Set(["review"]), escape), { review: "Envoyer" });
-assert.deepEqual(buildChanges(rows, { todo: "Exporter" }, new Set(), escape), { todo: "Exporter" });
+assert.deepEqual(buildChanges(rows, {}, new Map([["review", "Envoyer"]]), escape), { review: "Envoyer" });
+assert.deepEqual(buildChanges(rows, { todo: "Exporter" }, new Map(), escape), { todo: "Exporter" });
 
 // keepValidated : une clé disparue ou devenue ok est abandonnée
-assert.deepEqual([...keepValidated(rows, new Set(["review", "gone", "ok"]))], ["review"]);
+assert.deepEqual([...keepValidated(rows,
+  new Map([["review", "Envoyer"], ["gone", "x"], ["ok", "Exporter"]])).keys()], ["review"]);
+
+// keepValidated : une valeur changée dans le fichier depuis la validation (réimport IA,
+// rechargement après conflit) n'a jamais été vue : la validation est abandonnée
+assert.deepEqual([...keepValidated(rows, new Map([["review", "Envoyer (ancienne IA)"]])).keys()], []);
+// et une ligne validée sans changement garde sa valeur approuvée
+assert.equal(keepValidated(rows, new Map([["todo", "Export"]])).get("todo"), "Export");
+
+// buildChanges envoie la valeur approuvée, pas une autre
+assert.deepEqual(buildChanges([{ key: "review", state: "review", value: "Autre" }], {},
+  new Map([["review", "Envoyer"]]), escape), { review: "Envoyer" });
 
 // defaultFilter
 assert.equal(defaultFilter(rows), "review");

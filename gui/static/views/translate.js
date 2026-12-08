@@ -35,7 +35,7 @@ window.addEventListener("beforeunload", (event) => {
 export function renderTranslate(ctx, params) {
   const lang = params.lang;
   const st = {
-    rows: [], version: "", edits: {}, validated: new Set(), errors: {}, selected: null,
+    rows: [], version: "", edits: {}, validated: new Map(), errors: {}, selected: null,
     filter: "todo", query: "", message: null, loaded: false,
   };
   let saving = false;
@@ -262,7 +262,7 @@ export function renderTranslate(ctx, params) {
       refusal.hidden = false;
       return;
     }
-    if (!(row.key in st.edits) && row.state !== "ok") st.validated.add(row.key);
+    if (!(row.key in st.edits) && row.state !== "ok") st.validated.set(row.key, row.value);
     setUnsaved();
     drawToolbar();
     const next = nextTodo(row.key);
@@ -278,7 +278,8 @@ export function renderTranslate(ctx, params) {
   // qu'elles ne seront pas relues, la relecture humaine étant la garantie de l'import IA
   function validateMany(keys) {
     if (!window.confirm(fmt(t("tr.bulk.confirm"), { n: keys.length }))) return;
-    for (const key of keys) st.validated.add(key);
+    const byKey = new Map(st.rows.map((row) => [row.key, row]));
+    for (const key of keys) st.validated.set(key, byKey.get(key).value);
     setUnsaved();
     drawToolbar();
     drawTable();
@@ -287,6 +288,7 @@ export function renderTranslate(ctx, params) {
 
   function unvalidateRow(row) {
     st.validated.delete(row.key);
+    delete st.errors[row.key];
     setUnsaved();
     drawToolbar();
     drawPanel(true);
@@ -426,7 +428,7 @@ export function renderTranslate(ctx, params) {
     const sent = { ...st.edits };
     // Modifications, plus les lignes validées telles quelles ; valeurs telles qu'écrites
     // dans le fichier : les sauts de ligne deviennent \n
-    const changes = buildChanges(st.rows, sent, new Set(st.validated), escapeNewlines);
+    const changes = buildChanges(st.rows, sent, new Map(st.validated), escapeNewlines);
     try {
       const result = await post("/api/translations/" + encodeURIComponent(lang),
         { version: st.version, changes, force });

@@ -4,8 +4,9 @@
 // Règles pures de l'éditeur de traduction, sans DOM : état affiché d'une ligne (modifiée,
 // validée, à relire, à faire, OK), valeur validable, cibles de la validation en masse,
 // contenu envoyé à l'enregistrement, validations conservées au rechargement et filtre par
-// défaut. `edits` est un objet {clé: valeur saisie}, `validated` un Set de clés approuvées
-// sans modification.
+// défaut. `edits` est un objet {clé: valeur saisie}, `validated` une Map {clé: valeur
+// approuvée sans modification} : la valeur est retenue pour qu'une validation ne puisse
+// jamais approuver un texte arrivé ensuite (réimport, rechargement).
 //
 // Date : 2026-12-08
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -43,15 +44,19 @@ export function buildChanges(rows, edits, validated, escape) {
   const changes = {};
   for (const row of rows) {
     if (row.key in edits) changes[row.key] = escape(edits[row.key]);
-    else if (validated.has(row.key)) changes[row.key] = escape(row.value);
+    else if (validated.has(row.key)) changes[row.key] = escape(validated.get(row.key));
   }
   return changes;
 }
 
+// Après relecture du fichier : une validation n'est gardée que si la clé existe encore,
+// n'est pas déjà OK, et porte toujours la valeur approuvée
 export function keepValidated(rows, validated) {
-  const kept = new Set();
+  const kept = new Map();
   for (const row of rows) {
-    if (validated.has(row.key) && row.state !== "ok") kept.add(row.key);
+    if (validated.has(row.key) && row.state !== "ok" && row.value === validated.get(row.key)) {
+      kept.set(row.key, row.value);
+    }
   }
   return kept;
 }

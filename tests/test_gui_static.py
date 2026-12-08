@@ -73,6 +73,13 @@ def test_translate_view_can_validate_a_row():
     assert "buildChanges(" in source and "keepValidated(" in source
 
 
+def test_unvalidating_a_row_clears_its_save_error():
+    """Sinon le badge « Erreur » reste et « Enregistrer quand même » enregistre à vide."""
+    source = _read(os.path.join(STATIC, "views", "translate.js"))
+    body = source.split("function unvalidateRow(row) {", 1)[1].split("\n  }\n", 1)[0]
+    assert "delete st.errors[row.key]" in body
+
+
 def test_translate_view_bulk_validates_visible_review_rows():
     source = _read(os.path.join(STATIC, "views", "translate.js"))
     assert "bulkTargets(visibleRows()" in source
