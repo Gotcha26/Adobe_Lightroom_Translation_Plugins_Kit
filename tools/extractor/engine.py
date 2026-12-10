@@ -120,8 +120,8 @@ class MultiLineContext:
         """Retourne le contenu combiné de toutes les lignes."""
         return ' '.join(line.strip() for _, line in self.lines_with_numbers)
 
-    def find_literal_occurrence(self, search_text: str, occurrence: int = 0
-                                ) -> Tuple[int, Optional[int]]:
+    def find_literal_occurrence(self, search_text: str, occurrence: int = 0,
+                                quote: str = '"') -> Tuple[int, Optional[int]]:
         """
         Trouve la n-ième occurrence d'un littéral dans le bloc.
 
@@ -142,7 +142,7 @@ class MultiLineContext:
         # guillemets ne s'étend jamais sur deux lignes
         remaining = occurrence
         for line_num, line_content in self.lines_with_numbers:
-            positions = find_literal_positions(line_content, search_text)
+            positions = find_literal_positions(line_content, search_text, quote)
             if remaining < len(positions):
                 return line_num, positions[remaining]
             remaining -= len(positions)
@@ -402,11 +402,12 @@ class LocalizableStringExtractor:
 
         # Occurrences déjà rencontrées de chaque littéral : la n-ième occurrence
         # dans le contenu combiné est la n-ième dans les lignes du bloc
-        occurrences: Dict[str, int] = {}
+        occurrences: Dict[Tuple[str, str], int] = {}
 
         for original_text, start_pos, end_pos in non_localized:
-            occurrence = occurrences.get(original_text, 0)
-            occurrences[original_text] = occurrence + 1
+            quote = combined[start_pos]
+            occurrence = occurrences.get((original_text, quote), 0)
+            occurrences[(original_text, quote)] = occurrence + 1
 
             if len(original_text.strip()) < self.min_length:
                 continue
@@ -417,7 +418,7 @@ class LocalizableStringExtractor:
                 continue
 
             # Ligne réelle et position de cette occurrence du littéral
-            actual_line_num, position = ctx.find_literal_occurrence(original_text, occurrence)
+            actual_line_num, position = ctx.find_literal_occurrence(original_text, occurrence, quote)
 
             # line_content : la ligne source (sans indentation), pas la ligne de
             # code aux zones effacées. La colonne est celle du littéral dans la
@@ -433,7 +434,8 @@ class LocalizableStringExtractor:
 
             entry = self._create_entry(
                 original_text, actual_line_content, rel_path, file_name,
-                actual_line_num, pattern_name, is_concat=False, column=column
+                actual_line_num, pattern_name, is_concat=False, column=column,
+                quote=quote
             )
 
             if entry:
@@ -513,7 +515,8 @@ class LocalizableStringExtractor:
                 is_concat=(is_concat and len(valid_members) > 1),
                 member_idx=member_idx,
                 total_members=len(valid_members),
-                column=start_pos - indent
+                column=start_pos - indent,
+                quote=line[start_pos]
             )
 
         return len(valid_members) > 0
@@ -522,7 +525,8 @@ class LocalizableStringExtractor:
                       rel_path: str, file_name: str, line_num: int,
                       pattern_name: str, is_concat: bool = False,
                       member_idx: int = 0, total_members: int = 1,
-                      column: Optional[int] = None) -> Optional[ExtractedString]:
+                      column: Optional[int] = None,
+                      quote: str = '"') -> Optional[ExtractedString]:
         """
         Crée une entrée ExtractedString pour une chaîne.
 
@@ -583,7 +587,8 @@ class LocalizableStringExtractor:
             is_concat_member=is_concat,
             concat_member_index=member_idx,
             concat_total_members=total_members,
-            column=column
+            column=column,
+            quote=quote
         )
 
         self.extracted.append(entry)
