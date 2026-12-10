@@ -3,6 +3,8 @@
 Une clé réattribuée ferait afficher la traduction d'un texte à la place d'un autre.
 """
 
+import pytest
+
 from tools.extractor.engine import LocalizableStringExtractor
 
 
@@ -36,3 +38,14 @@ def test_key_only_in_a_comment_is_not_reserved(tmp_path):
 def test_loc_with_parentheses_is_an_existing_key(tmp_path):
     source = 'x.title = LOC("$$$/Test/UI/Version=Version ^1", v)\n'
     assert _keys(tmp_path, source) == {"Version ^1": "$$$/Test/UI/Version"}
+
+
+@pytest.mark.parametrize("call", ["LOC '", "LOC('"])
+def test_single_quoted_loc_keeps_its_key(tmp_path, call):
+    closing = "')" if '(' in call else "'"
+    source = ('f:static_text { title = "Album Summary!" }\n'
+              'f:static_text { title = ' + call + '$$$/Test/UI/AlbumSummary=Other text' + closing + ' }\n')
+    assert _keys(tmp_path, source) == {
+        "Other text": "$$$/Test/UI/AlbumSummary",
+        "Album Summary!": "$$$/Test/UI/AlbumSummary2",
+    }

@@ -532,7 +532,7 @@ def ui_slot(line: str, start: int) -> Tuple[str | None, int | None]:
     return None, None
 
 
-_BUTTON_PROPERTIES = {'actionVerb', 'cancelVerb', 'otherVerb'}
+_BUTTON_PROPERTIES = {'actionVerb', 'cancelVerb', 'otherVerb', 'title', 'label'}
 # LrDialogs.confirm(message, info, actionVerb, cancelVerb, otherVerb)
 _CONFIRM_BUTTON_ARGS = {2, 3, 4}
 

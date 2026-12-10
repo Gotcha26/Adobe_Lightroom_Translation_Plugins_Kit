@@ -42,9 +42,12 @@ from .utils import (
 
 
 # Appel LOC déjà posé, avec ou sans parenthèses : LOC "$$$/Clé=valeur" ou
-# LOC("$$$/Clé=valeur ^1", x). La valeur s'arrête au guillemet non échappé.
-_EXISTING_LOC_START = re.compile(r'\bLOC\s*\(?\s*"\$\$\$/')
-_EXISTING_LOC_PATTERN = re.compile(r'\bLOC\s*\(?\s*"(\$\$\$/[^=]+)=((?:[^"\\]|\\.)+)"')
+# LOC("$$$/Clé=valeur ^1", x), entre guillemets ou apostrophes. La valeur s'arrête
+# au premier délimiteur identique non échappé.
+# Groupes : 1 délimiteur, 2 clé, 3 valeur.
+_EXISTING_LOC_START = re.compile(r"""\bLOC\s*\(?\s*["']\$\$\$/""")
+_EXISTING_LOC_PATTERN = re.compile(
+    r"""\bLOC\s*\(?\s*(["'])(\$\$\$/[^=]+)=((?:\\.|(?!\1)[^\\])+)\1""")
 
 
 class MultiLineContext:
@@ -651,8 +654,8 @@ class LocalizableStringExtractor:
         if display_line is None:
             display_line = line
         for match in _EXISTING_LOC_PATTERN.finditer(line):
-            existing_key = match.group(1)
-            raw_value = match.group(2)  # forme source (échappée)
+            existing_key = match.group(2)
+            raw_value = match.group(3)  # forme source (échappée)
             existing_value = unescape_lua_string(raw_value)
 
             # Ignorer les clés techniques (headers HTTP, identifiants, etc.)
@@ -724,5 +727,5 @@ class LocalizableStringExtractor:
             for line in lines:
                 spans, block_state = non_code_spans(line, block_state)
                 for match in _EXISTING_LOC_PATTERN.finditer(blank_spans(line, spans)):
-                    self.used_keys.add(match.group(1))
-                    self.text_to_key.setdefault(unescape_lua_string(match.group(2)), match.group(1))
+                    self.used_keys.add(match.group(2))
+                    self.text_to_key.setdefault(unescape_lua_string(match.group(3)), match.group(2))

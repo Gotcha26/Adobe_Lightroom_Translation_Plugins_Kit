@@ -20,3 +20,11 @@ from tests.test_extractor_positions import _texts
 ])
 def test_button_labels(tmp_path, source, expected):
     assert _texts(tmp_path, source) == expected
+
+
+@pytest.mark.parametrize("source, expected", [
+    ('f:push_button { title = "Close" }\n', ["Close"]),
+    ('local verbs = { { label = "Cancel", verb = "cancel" } }\n', ["Cancel"]),
+])
+def test_standard_words_displayed_in_a_widget(tmp_path, source, expected):
+    assert _texts(tmp_path, source) == expected
