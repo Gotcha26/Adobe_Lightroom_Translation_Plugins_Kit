@@ -138,6 +138,8 @@ IGNORE_EXACT: Set[str] = {
     'info', 'warning', 'critical', 'error',
     # Identifiants techniques dans concaténations
     'boundary',
+    # Valeur SDK qui masque le bouton Annuler : traduite, il réapparaît
+    '< exclude >',
 }
 
 TECHNICAL_PATTERNS: List[re.Pattern] = [
@@ -157,6 +159,7 @@ TECHNICAL_PATTERNS: List[re.Pattern] = [
     re.compile(r'^[/\\]'),                # Chemins
     re.compile(r'^\d+$'),                 # Nombres purs
     re.compile(r'^[a-f0-9-]{36}$', re.IGNORECASE),  # UUIDs
+    re.compile(r'^<system(/\w+)*>$'),        # Polices du SDK (<system/small/bold>)
 ]
 
 # Patterns de contexte technique - si la ligne matche, ignorer les chaînes 'value'

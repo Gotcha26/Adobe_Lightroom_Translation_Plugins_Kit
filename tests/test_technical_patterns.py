@@ -2,6 +2,7 @@
 
 import pytest
 
+from tests.test_extractor_positions import _texts
 from tools.extractor.utils import is_technical_string
 
 
@@ -44,3 +45,12 @@ def test_identifiers_are_technical(text):
 ])
 def test_labels_stay_translatable(text):
     assert is_technical_string(text) is False
+
+
+@pytest.mark.parametrize("source", [
+    'f:static_text { title = pub, font = pubFont or "<system>" }\n',
+    'f:static_text { title = x, font = "<system/small/bold>" }\n',
+    'LrDialogs.presentModalDialog { title = x, cancelVerb = "< exclude >" }\n',
+])
+def test_sdk_sentinels_are_not_extracted(tmp_path, source):
+    assert _texts(tmp_path, source) == []
