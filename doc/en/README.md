@@ -399,8 +399,9 @@ python LocalizationToolKit.py
 Check:
 1. The `TranslatedStrings_xx.txt` file is at the root of the plugin
 2. The name matches your system language (ex: `TranslatedStrings_fr.txt` for French)
-3. Complete Lightroom restart (not just "Reload Plugin")
-4. The keys in the file match the code (search in `.lua` files)
+3. The plugin is **enabled** in the Plug-in Manager (a disabled plugin may show entirely in English)
+4. After enabling it, Lightroom was **quit completely** and reopened: "Reload Plug-in" is not enough
+5. The keys in the file match the code (search in `.lua` files)
 
 ### Can I manually edit the files?
 **Yes!** `TranslatedStrings_xx.txt` files are plain text. Edit them with any editor.

@@ -136,9 +136,11 @@ For accents (é, è, ê, ç, etc.), the file must be in UTF-8.
 
 2. Change your system language to French
 
-3. Restart Lightroom **completely** (not just "Reload Plugin")
+3. Check that the plugin is **enabled** (Plug-in Manager)
 
-4. Check that your translations appear
+4. Quit Lightroom **completely** and reopen it (not just "Reload Plug-in")
+
+5. Check that your translations appear
 
 ### If It Doesn't Work
 
