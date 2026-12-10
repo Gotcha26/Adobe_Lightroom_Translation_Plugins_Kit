@@ -532,6 +532,19 @@ def ui_slot(line: str, start: int) -> Tuple[str | None, int | None]:
     return None, None
 
 
+_BUTTON_PROPERTIES = {'actionVerb', 'cancelVerb', 'otherVerb'}
+# LrDialogs.confirm(message, info, actionVerb, cancelVerb, otherVerb)
+_CONFIRM_BUTTON_ARGS = {2, 3, 4}
+
+
+def is_button_label(line: str, start: int) -> bool:
+    """Vrai si le littéral commençant en start est le texte d'un bouton affiché."""
+    owner, arg = ui_slot(line, start)
+    if arg is None:
+        return owner in _BUTTON_PROPERTIES
+    return owner == 'LrDialogs.confirm' and arg in _CONFIRM_BUTTON_ARGS
+
+
 def _is_displayed_single_quoted(line: str, start: int) -> bool:
     """Vrai si le littéral '…' en start est lui-même un texte affiché."""
     owner, arg = ui_slot(line, start)

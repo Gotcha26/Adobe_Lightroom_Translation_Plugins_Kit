@@ -21,6 +21,7 @@ import os
 import sys
 import re
 from pathlib import Path
+from dataclasses import replace
 from typing import Dict, List, Tuple, Optional
 
 # Ajouter la racine du projet au path pour importer core
@@ -28,13 +29,14 @@ from typing import Dict, List, Tuple, Optional
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from core.i18n import _
 
-from .config import UI_CONTEXT_PATTERNS, load_plugin_rules
+from .config import IGNORE_EXACT, UI_CONTEXT_PATTERNS, load_plugin_rules
 from core.defaults import DEFAULT_PREFIX
 from .models import ExtractedString, ExtractionStats
 from .utils import (
     extract_spacing, extract_all_string_literals, is_line_concatenated,
     extract_suffix, is_technical_string, generate_loc_key, generate_replacement_code,
     is_in_technical_context, is_non_ui_position, unescape_lua_string, has_undecoded_escape,
+    is_button_label,
     find_literal_positions, log_call_spans, blank_spans, non_code_spans
 )
 
@@ -172,6 +174,11 @@ class LocalizableStringExtractor:
         self.exclude_files = set(exclude_files or [])
         self.exclude_files.add('JSON.lua')
         self.rules = load_plugin_rules(plugin_path)
+        # Libellé de bouton affiché : « Close » ou « Cancel » y sont du texte. Seules
+        # restent écartées la valeur SDK « < exclude > » et les règles du plugin
+        self.button_rules = replace(
+            self.rules,
+            ignore_exact=(self.rules.ignore_exact - IGNORE_EXACT) | {'< exclude >'})
 
         self.extracted: List[ExtractedString] = []
         self.stats = ExtractionStats()
@@ -202,7 +209,8 @@ class LocalizableStringExtractor:
         self.stats.log_lines_ignored += 1
         return blank_spans(text, spans), open_call
 
-    def _is_ignored_text(self, real_text: str, line_context: Optional[str]) -> bool:
+    def _is_ignored_text(self, real_text: str, line_context: Optional[str],
+                         button: bool = False) -> bool:
         """
         Vrai si une chaîne (texte réel) ne doit pas être extraite.
 
@@ -211,7 +219,8 @@ class LocalizableStringExtractor:
         un fichier texte UTF-8, elle reste en dur dans le source.
         """
         return (has_undecoded_escape(real_text)
-                or is_technical_string(real_text, line_context, self.rules))
+                or is_technical_string(real_text, line_context,
+                                       self.button_rules if button else self.rules))
 
     def _find_non_localized_strings(self, line: str) -> List[Tuple[str, int, int]]:
         """
@@ -413,7 +422,8 @@ class LocalizableStringExtractor:
                 continue
 
             if (is_non_ui_position(combined, start_pos, end_pos)
-                    or self._is_ignored_text(unescape_lua_string(original_text), combined)):
+                    or self._is_ignored_text(unescape_lua_string(original_text), combined,
+                                             is_button_label(combined, start_pos))):
                 self.stats.technical_ignored += 1
                 continue
 
@@ -493,7 +503,8 @@ class LocalizableStringExtractor:
 
             if (is_non_ui_position(line, start_pos, end_pos)
                     or self._is_ignored_text(unescape_lua_string(original_text),
-                                             line if is_tech_context else None)):
+                                             line if is_tech_context else None,
+                                             is_button_label(line, start_pos))):
                 self.stats.technical_ignored += 1
                 continue
 
