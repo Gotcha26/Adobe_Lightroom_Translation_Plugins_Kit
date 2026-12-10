@@ -39,6 +39,11 @@ from .utils import (
 )
 
 
+# Appel LOC déjà posé, avec ou sans parenthèses : LOC "$$$/Clé=valeur" ou
+# LOC("$$$/Clé=valeur ^1", x). La valeur s'arrête au guillemet non échappé.
+_EXISTING_LOC_START = re.compile(r'\bLOC\s*\(?\s*"\$\$\$/')
+_EXISTING_LOC_PATTERN = re.compile(r'\bLOC\s*\(?\s*"(\$\$\$/[^=]+)=((?:[^"\\]|\\.)+)"')
+
 
 class MultiLineContext:
     """
@@ -307,7 +312,7 @@ class LocalizableStringExtractor:
                 continue
 
             # EXTRACTION DES LOC EXISTANTS (même sans UI_CONTEXT_PATTERN)
-            has_existing_loc = 'LOC "$$$/' in code_line
+            has_existing_loc = _EXISTING_LOC_START.search(code_line) is not None
             if has_existing_loc:
                 self._extract_existing_loc(code_line, rel_path, file_name, line_num, line_stripped)
                 file_has_strings = True
@@ -382,9 +387,9 @@ class LocalizableStringExtractor:
         extracted_any = False
 
         # EXTRACTION DES LOC EXISTANTS dans le bloc multi-ligne
-        if 'LOC "$$$/' in combined:
+        if _EXISTING_LOC_START.search(combined):
             for line_num, line_content in ctx.lines_with_numbers:
-                if 'LOC "$$$/' in line_content:
+                if _EXISTING_LOC_START.search(line_content):
                     self._extract_existing_loc(line_content, rel_path, file_name, line_num,
                                                ctx.source_lines[line_num].strip())
                     extracted_any = True
@@ -454,7 +459,7 @@ class LocalizableStringExtractor:
             True si des chaînes ont été extraites
         """
         # TRAITEMENT SPÉCIAL: Lignes avec LOC existants - extraire UNIQUEMENT les chaînes non localisées
-        has_existing_loc = 'LOC "$$$/' in line
+        has_existing_loc = _EXISTING_LOC_START.search(line) is not None
 
         if has_existing_loc:
             # Extraire les clés LOC existantes pour référence
@@ -629,10 +634,7 @@ class LocalizableStringExtractor:
         """
         if display_line is None:
             display_line = line
-        # Capturer: LOC "$$$/Key=value" (valeur jusqu'au guillemet fermant non échappé)
-        loc_pattern = re.compile(r'LOC\s+"(\$\$\$/[^=]+)=((?:[^"\\]|\\.)+)"')
-
-        for match in loc_pattern.finditer(line):
+        for match in _EXISTING_LOC_PATTERN.finditer(line):
             existing_key = match.group(1)
             raw_value = match.group(2)  # forme source (échappée)
             existing_value = unescape_lua_string(raw_value)
@@ -680,11 +682,31 @@ class LocalizableStringExtractor:
 
     def extract_all(self):
         """Extrait les chaînes de tous les fichiers Lua."""
-        lua_files = list(Path(self.plugin_path).rglob('*.lua'))
+        lua_files = [f for f in sorted(Path(self.plugin_path).rglob('*.lua'))
+                     if f.name not in self.exclude_files]
+        self._reserve_existing_keys(lua_files)
 
-        for lua_file in sorted(lua_files):
-            if lua_file.name in self.exclude_files:
-                continue
+        for lua_file in lua_files:
             self.extract_from_file(str(lua_file))
 
         self.stats.unique_strings = len(self.used_keys)
+
+    def _reserve_existing_keys(self, lua_files: List[Path]) -> None:
+        """
+        Réserve les clés des LOC déjà posés avant toute génération.
+
+        Sans cela, une nouvelle chaîne lue plus haut qu'un LOC prendrait sa clé,
+        et la traduction de l'un s'afficherait à la place de l'autre.
+        """
+        for lua_file in lua_files:
+            try:
+                with open(lua_file, 'r', encoding='utf-8', errors='replace') as f:
+                    lines = f.readlines()
+            except OSError:
+                continue  # extract_from_file signale l'erreur
+            block_state = None
+            for line in lines:
+                spans, block_state = non_code_spans(line, block_state)
+                for match in _EXISTING_LOC_PATTERN.finditer(blank_spans(line, spans)):
+                    self.used_keys.add(match.group(1))
+                    self.text_to_key.setdefault(unescape_lua_string(match.group(2)), match.group(1))
