@@ -157,6 +157,7 @@ TECHNICAL_PATTERNS: List[re.Pattern] = [
     re.compile(r'^DEBUG'),                # Messages debug
     # Note: \\n est retiré car légitime dans les messages UI pour le formatage
     re.compile(r'^[/\\]'),                # Chemins
+    re.compile(r'^\.\.?[/\\]'),          # Chemins relatifs (../icons/x.png)
     re.compile(r'^\d+$'),                 # Nombres purs
     re.compile(r'^[a-f0-9-]{36}$', re.IGNORECASE),  # UUIDs
     re.compile(r'^<system(/\w+)*>$'),        # Polices du SDK (<system/small/bold>)

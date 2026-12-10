@@ -576,11 +576,7 @@ def extract_all_string_literals(line: str) -> List[Tuple[str, int, int]]:
     for match in _QUOTED_LITERAL_PATTERN.finditer(line):
         text = match.group(0)[1:-1]
 
-        if match.group(0)[0] == "'":
-            if not _is_displayed_single_quoted(line, match.start()):
-                continue
-        # Chaînes entre guillemets contenant '..' : écartées (comportement historique)
-        elif '..' in text:
+        if match.group(0)[0] == "'" and not _is_displayed_single_quoted(line, match.start()):
             continue
 
         results.append((text, match.start(), match.end()))
@@ -641,6 +637,24 @@ _TRAILING_COMPARISON = re.compile(r'[=~]=\s*$')
 _LEADING_COMPARISON = re.compile(r'^\s*[=~]=')
 
 
+_LUA_PATTERN_FUNCTIONS = {'gsub', 'match', 'gmatch', 'find'}
+
+
+def _is_lua_pattern_argument(line: str, start: int) -> bool:
+    """
+    Vrai si le littéral en start est le motif de gsub, match, gmatch ou find :
+    `s:gsub("%s+$", …)` ou `string.gsub(s, "%s+$", …)`.
+    """
+    owner, arg = ui_slot(line, start)
+    if arg is None:
+        return False
+    parts = re.split(r'[.:]', owner)
+    if parts[-1] not in _LUA_PATTERN_FUNCTIONS:
+        return False
+    # string.f(s, motif) : second argument ; s:f(motif) : premier
+    return arg == (1 if owner.startswith('string.') else 0)
+
+
 def is_non_ui_position(line: str, start: int, end: int) -> bool:
     """
     Vrai si le littéral line[start:end] (guillemets compris) n'est pas un texte
@@ -651,12 +665,13 @@ def is_non_ui_position(line: str, start: int, end: int) -> bool:
     - opérande d'une comparaison `==` / `~=` : comparé à une donnée, le traduire
       fausse le test ;
     - valeur d'un champ `value =` : identifiant enregistré ou paramètre
-      d'API (dans un élément de menu, seul `title` est affiché).
+      d'API (dans un élément de menu, seul `title` est affiché) ;
+    - motif Lua de gsub, match, gmatch ou find : le traduire fausse la recherche.
     """
     before = line[:start]
     if _TRAILING_COMPARISON.search(before) or _LEADING_COMPARISON.match(line[end:]):
         return True
-    if _TRAILING_VALUE_FIELD.search(before):
+    if _TRAILING_VALUE_FIELD.search(before) or _is_lua_pattern_argument(line, start):
         return True
     identifier = _TRAILING_IDENTIFIER.search(before)
     return bool(identifier) and identifier.group(1) not in _LUA_KEYWORDS_BEFORE_VALUE

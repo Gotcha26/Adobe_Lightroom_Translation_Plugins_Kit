@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extractor: displayed button labels are translated even when the word is skipped elsewhere (`actionVerb = "Close"`, buttons of `LrDialogs.confirm`)
 - Extractor: font names (`<system/bold>`) and the SDK value `< exclude >`, which hides the Cancel button, are never extracted
 - Extractor: existing keys are reserved before new ones are generated, and `LOC("…", value)` calls are recognised as existing keys
+- Extractor: strings containing `..` (progress messages such as `"Cloning Images..."`) are extracted; Lua patterns (`gsub`, `match`, `gmatch`, `find`) and relative paths are not
 - Extractor: the default technical patterns now also skip dotted identifiers (`pwg.images.getInfo`), single-word camelCase identifiers (`vtkGeneratePoster`) and snake_case array parameters (`image_ids[]`), which were extracted as strings to translate. Sentences, labels with spaces and PascalCase words are not affected (#47)
 
 ### Fixed
