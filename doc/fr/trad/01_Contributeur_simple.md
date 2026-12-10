@@ -208,8 +208,9 @@ Cordialement,
 
 1. Placez le fichier traduit dans le dossier du plugin
 2. Changez la langue de votre système
-3. Relancez Lightroom complètement
-4. Vérifiez l'affichage
+3. Vérifiez que le module est **activé** (Gestionnaire de modules externes)
+4. Quittez Lightroom complètement puis rouvrez-le (« Charger de nouveau le module ext. » ne suffit pas)
+5. Vérifiez l'affichage
 
 ### Je ne comprends pas le contexte d'une chaîne
 

@@ -21,6 +21,7 @@ import os
 import sys
 import re
 from pathlib import Path
+from dataclasses import replace
 from typing import Dict, List, Tuple, Optional
 
 # Ajouter la racine du projet au path pour importer core
@@ -28,16 +29,25 @@ from typing import Dict, List, Tuple, Optional
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from core.i18n import _
 
-from .config import UI_CONTEXT_PATTERNS, load_plugin_rules
+from .config import IGNORE_EXACT, UI_CONTEXT_PATTERNS, load_plugin_rules
 from core.defaults import DEFAULT_PREFIX
 from .models import ExtractedString, ExtractionStats
 from .utils import (
     extract_spacing, extract_all_string_literals, is_line_concatenated,
     extract_suffix, is_technical_string, generate_loc_key, generate_replacement_code,
     is_in_technical_context, is_non_ui_position, unescape_lua_string, has_undecoded_escape,
+    is_button_label,
     find_literal_positions, log_call_spans, blank_spans, non_code_spans
 )
 
+
+# Appel LOC déjà posé, avec ou sans parenthèses : LOC "$$$/Clé=valeur" ou
+# LOC("$$$/Clé=valeur ^1", x), entre guillemets ou apostrophes. La valeur s'arrête
+# au premier délimiteur identique non échappé.
+# Groupes : 1 délimiteur, 2 clé, 3 valeur.
+_EXISTING_LOC_START = re.compile(r"""\bLOC\s*\(?\s*["']\$\$\$/""")
+_EXISTING_LOC_PATTERN = re.compile(
+    r"""\bLOC\s*\(?\s*(["'])(\$\$\$/[^=]+)=((?:\\.|(?!\1)[^\\])+)\1""")
 
 
 class MultiLineContext:
@@ -115,8 +125,8 @@ class MultiLineContext:
         """Retourne le contenu combiné de toutes les lignes."""
         return ' '.join(line.strip() for _, line in self.lines_with_numbers)
 
-    def find_literal_occurrence(self, search_text: str, occurrence: int = 0
-                                ) -> Tuple[int, Optional[int]]:
+    def find_literal_occurrence(self, search_text: str, occurrence: int = 0,
+                                quote: str = '"') -> Tuple[int, Optional[int]]:
         """
         Trouve la n-ième occurrence d'un littéral dans le bloc.
 
@@ -137,7 +147,7 @@ class MultiLineContext:
         # guillemets ne s'étend jamais sur deux lignes
         remaining = occurrence
         for line_num, line_content in self.lines_with_numbers:
-            positions = find_literal_positions(line_content, search_text)
+            positions = find_literal_positions(line_content, search_text, quote)
             if remaining < len(positions):
                 return line_num, positions[remaining]
             remaining -= len(positions)
@@ -167,6 +177,11 @@ class LocalizableStringExtractor:
         self.exclude_files = set(exclude_files or [])
         self.exclude_files.add('JSON.lua')
         self.rules = load_plugin_rules(plugin_path)
+        # Libellé de bouton affiché : « Close » ou « Cancel » y sont du texte. Seules
+        # restent écartées la valeur SDK « < exclude > » et les règles du plugin
+        self.button_rules = replace(
+            self.rules,
+            ignore_exact=(self.rules.ignore_exact - IGNORE_EXACT) | {'< exclude >'})
 
         self.extracted: List[ExtractedString] = []
         self.stats = ExtractionStats()
@@ -197,7 +212,8 @@ class LocalizableStringExtractor:
         self.stats.log_lines_ignored += 1
         return blank_spans(text, spans), open_call
 
-    def _is_ignored_text(self, real_text: str, line_context: Optional[str]) -> bool:
+    def _is_ignored_text(self, real_text: str, line_context: Optional[str],
+                         button: bool = False) -> bool:
         """
         Vrai si une chaîne (texte réel) ne doit pas être extraite.
 
@@ -206,7 +222,8 @@ class LocalizableStringExtractor:
         un fichier texte UTF-8, elle reste en dur dans le source.
         """
         return (has_undecoded_escape(real_text)
-                or is_technical_string(real_text, line_context, self.rules))
+                or is_technical_string(real_text, line_context,
+                                       self.button_rules if button else self.rules))
 
     def _find_non_localized_strings(self, line: str) -> List[Tuple[str, int, int]]:
         """
@@ -307,7 +324,7 @@ class LocalizableStringExtractor:
                 continue
 
             # EXTRACTION DES LOC EXISTANTS (même sans UI_CONTEXT_PATTERN)
-            has_existing_loc = 'LOC "$$$/' in code_line
+            has_existing_loc = _EXISTING_LOC_START.search(code_line) is not None
             if has_existing_loc:
                 self._extract_existing_loc(code_line, rel_path, file_name, line_num, line_stripped)
                 file_has_strings = True
@@ -382,9 +399,9 @@ class LocalizableStringExtractor:
         extracted_any = False
 
         # EXTRACTION DES LOC EXISTANTS dans le bloc multi-ligne
-        if 'LOC "$$$/' in combined:
+        if _EXISTING_LOC_START.search(combined):
             for line_num, line_content in ctx.lines_with_numbers:
-                if 'LOC "$$$/' in line_content:
+                if _EXISTING_LOC_START.search(line_content):
                     self._extract_existing_loc(line_content, rel_path, file_name, line_num,
                                                ctx.source_lines[line_num].strip())
                     extracted_any = True
@@ -397,22 +414,24 @@ class LocalizableStringExtractor:
 
         # Occurrences déjà rencontrées de chaque littéral : la n-ième occurrence
         # dans le contenu combiné est la n-ième dans les lignes du bloc
-        occurrences: Dict[str, int] = {}
+        occurrences: Dict[Tuple[str, str], int] = {}
 
         for original_text, start_pos, end_pos in non_localized:
-            occurrence = occurrences.get(original_text, 0)
-            occurrences[original_text] = occurrence + 1
+            quote = combined[start_pos]
+            occurrence = occurrences.get((original_text, quote), 0)
+            occurrences[(original_text, quote)] = occurrence + 1
 
             if len(original_text.strip()) < self.min_length:
                 continue
 
             if (is_non_ui_position(combined, start_pos, end_pos)
-                    or self._is_ignored_text(unescape_lua_string(original_text), combined)):
+                    or self._is_ignored_text(unescape_lua_string(original_text), combined,
+                                             is_button_label(combined, start_pos))):
                 self.stats.technical_ignored += 1
                 continue
 
             # Ligne réelle et position de cette occurrence du littéral
-            actual_line_num, position = ctx.find_literal_occurrence(original_text, occurrence)
+            actual_line_num, position = ctx.find_literal_occurrence(original_text, occurrence, quote)
 
             # line_content : la ligne source (sans indentation), pas la ligne de
             # code aux zones effacées. La colonne est celle du littéral dans la
@@ -428,7 +447,8 @@ class LocalizableStringExtractor:
 
             entry = self._create_entry(
                 original_text, actual_line_content, rel_path, file_name,
-                actual_line_num, pattern_name, is_concat=False, column=column
+                actual_line_num, pattern_name, is_concat=False, column=column,
+                quote=quote
             )
 
             if entry:
@@ -454,7 +474,7 @@ class LocalizableStringExtractor:
             True si des chaînes ont été extraites
         """
         # TRAITEMENT SPÉCIAL: Lignes avec LOC existants - extraire UNIQUEMENT les chaînes non localisées
-        has_existing_loc = 'LOC "$$$/' in line
+        has_existing_loc = _EXISTING_LOC_START.search(line) is not None
 
         if has_existing_loc:
             # Extraire les clés LOC existantes pour référence
@@ -486,7 +506,8 @@ class LocalizableStringExtractor:
 
             if (is_non_ui_position(line, start_pos, end_pos)
                     or self._is_ignored_text(unescape_lua_string(original_text),
-                                             line if is_tech_context else None)):
+                                             line if is_tech_context else None,
+                                             is_button_label(line, start_pos))):
                 self.stats.technical_ignored += 1
                 continue
 
@@ -508,7 +529,8 @@ class LocalizableStringExtractor:
                 is_concat=(is_concat and len(valid_members) > 1),
                 member_idx=member_idx,
                 total_members=len(valid_members),
-                column=start_pos - indent
+                column=start_pos - indent,
+                quote=line[start_pos]
             )
 
         return len(valid_members) > 0
@@ -517,7 +539,8 @@ class LocalizableStringExtractor:
                       rel_path: str, file_name: str, line_num: int,
                       pattern_name: str, is_concat: bool = False,
                       member_idx: int = 0, total_members: int = 1,
-                      column: Optional[int] = None) -> Optional[ExtractedString]:
+                      column: Optional[int] = None,
+                      quote: str = '"') -> Optional[ExtractedString]:
         """
         Crée une entrée ExtractedString pour une chaîne.
 
@@ -578,7 +601,8 @@ class LocalizableStringExtractor:
             is_concat_member=is_concat,
             concat_member_index=member_idx,
             concat_total_members=total_members,
-            column=column
+            column=column,
+            quote=quote
         )
 
         self.extracted.append(entry)
@@ -629,12 +653,9 @@ class LocalizableStringExtractor:
         """
         if display_line is None:
             display_line = line
-        # Capturer: LOC "$$$/Key=value" (valeur jusqu'au guillemet fermant non échappé)
-        loc_pattern = re.compile(r'LOC\s+"(\$\$\$/[^=]+)=((?:[^"\\]|\\.)+)"')
-
-        for match in loc_pattern.finditer(line):
-            existing_key = match.group(1)
-            raw_value = match.group(2)  # forme source (échappée)
+        for match in _EXISTING_LOC_PATTERN.finditer(line):
+            existing_key = match.group(2)
+            raw_value = match.group(3)  # forme source (échappée)
             existing_value = unescape_lua_string(raw_value)
 
             # Ignorer les clés techniques (headers HTTP, identifiants, etc.)
@@ -680,11 +701,31 @@ class LocalizableStringExtractor:
 
     def extract_all(self):
         """Extrait les chaînes de tous les fichiers Lua."""
-        lua_files = list(Path(self.plugin_path).rglob('*.lua'))
+        lua_files = [f for f in sorted(Path(self.plugin_path).rglob('*.lua'))
+                     if f.name not in self.exclude_files]
+        self._reserve_existing_keys(lua_files)
 
-        for lua_file in sorted(lua_files):
-            if lua_file.name in self.exclude_files:
-                continue
+        for lua_file in lua_files:
             self.extract_from_file(str(lua_file))
 
         self.stats.unique_strings = len(self.used_keys)
+
+    def _reserve_existing_keys(self, lua_files: List[Path]) -> None:
+        """
+        Réserve les clés des LOC déjà posés avant toute génération.
+
+        Sans cela, une nouvelle chaîne lue plus haut qu'un LOC prendrait sa clé,
+        et la traduction de l'un s'afficherait à la place de l'autre.
+        """
+        for lua_file in lua_files:
+            try:
+                with open(lua_file, 'r', encoding='utf-8', errors='replace') as f:
+                    lines = f.readlines()
+            except OSError:
+                continue  # extract_from_file signale l'erreur
+            block_state = None
+            for line in lines:
+                spans, block_state = non_code_spans(line, block_state)
+                for match in _EXISTING_LOC_PATTERN.finditer(blank_spans(line, spans)):
+                    self.used_keys.add(match.group(2))
+                    self.text_to_key.setdefault(unescape_lua_string(match.group(3)), match.group(2))

@@ -265,14 +265,15 @@ def apply_replacements_to_line(line: str, members: List[Dict],
 
     for member in members:
         original_text = member['original_text']
-        # Guillemets doubles uniquement (conformément au SDK Adobe et à Extractor)
-        search_str = f'"{original_text}"'
+        # Délimiteur du source ; absent des replacements.json antérieurs
+        quote = member.get('quote', '"')
+        search_str = f'{quote}{original_text}{quote}'
         # Littéraux entiers seulement : jamais la fin d'un autre littéral. Le
         # littéral à la colonne relevée est préféré (même texte dans un appel
         # de log sur la même ligne, par exemple), sinon le premier libre (#34)
         column = member.get('column')
         preferred = indent + column if column is not None else None
-        pos = pick_literal_position(code_line, original_text, used_positions, preferred)
+        pos = pick_literal_position(code_line, original_text, used_positions, preferred, quote)
         if pos is not None:
             members_with_pos.append((pos, member, search_str))
 

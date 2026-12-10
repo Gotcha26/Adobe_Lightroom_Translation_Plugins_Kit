@@ -208,8 +208,9 @@ Best regards,
 
 1. Place the translated file in the plugin folder
 2. Change your system language
-3. Restart Lightroom completely
-4. Check the display
+3. Check that the plugin is **enabled** (Plug-in Manager)
+4. Quit Lightroom completely and reopen it ("Reload Plug-in" is not enough)
+5. Check the display
 
 ### I don't understand the context of a string
 

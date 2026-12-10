@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from .config import (
     COMMON_SUFFIXES, STOP_WORDS,
-    TECHNICAL_CONTEXT_PATTERNS, LUA_STRING_LITERAL_PATTERN, BLOCK_COMMENT_OPEN_PATTERN, LOG_LINE_REGEX,
+    TECHNICAL_CONTEXT_PATTERNS, BLOCK_COMMENT_OPEN_PATTERN, LOG_LINE_REGEX,
     PluginRules
 )
 
@@ -161,9 +161,9 @@ _ANY_LUA_LITERAL_PATTERN = re.compile(
 )
 
 
-def find_literal_positions(line: str, original_text: str) -> List[int]:
+def find_literal_positions(line: str, original_text: str, quote: str = '"') -> List[int]:
     """
-    Positions des littéraux entiers "…" de la ligne dont le contenu source
+    Positions des littéraux entiers "…" (ou '…' selon quote) de la ligne dont le contenu source
     (forme échappée) vaut original_text.
 
     La recherche est ancrée sur les bornes des littéraux énumérés : elle ne
@@ -173,7 +173,7 @@ def find_literal_positions(line: str, original_text: str) -> List[int]:
     Returns:
         Positions (guillemet ouvrant) par ordre croissant
     """
-    quoted = f'"{original_text}"'
+    quoted = f'{quote}{original_text}{quote}'
     return [match.start() for match in _ANY_LUA_LITERAL_PATTERN.finditer(line)
             if match.group(0) == quoted]
 
@@ -274,9 +274,9 @@ def blank_spans(line: str, spans: List[Tuple[int, int]]) -> str:
 
 
 def pick_literal_position(line: str, original_text: str, used: set,
-                          preferred: int | None = None) -> int | None:
+                          preferred: int | None = None, quote: str = '"') -> int | None:
     """
-    Choisit le littéral entier "original_text" à remplacer dans la ligne.
+    Choisit le littéral entier (délimiteur quote) à remplacer dans la ligne.
 
     Parmi les littéraux non encore utilisés (`used`), prend celui qui commence
     à `preferred` (colonne relevée par l'Extractor) s'il existe, sinon le
@@ -285,7 +285,7 @@ def pick_literal_position(line: str, original_text: str, used: set,
     Returns:
         Position du guillemet ouvrant, ou None si aucun littéral ne convient
     """
-    positions = [pos for pos in find_literal_positions(line, original_text) if pos not in used]
+    positions = [pos for pos in find_literal_positions(line, original_text, quote) if pos not in used]
     if not positions:
         return None
     position = preferred if preferred in positions else positions[0]
@@ -472,32 +472,111 @@ def extract_spacing(text: str) -> Tuple[str, int, int]:
     return clean, leading, trailing
 
 
+# Littéraux entre guillemets ou apostrophes, lus de gauche à droite : le
+# délimiteur de l'un, à l'intérieur de l'autre, n'ouvre rien
+_QUOTED_LITERAL_PATTERN = re.compile(r""""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'""")
+
+# Propriétés dont la valeur est affichée ; une chaîne entre apostrophes n'est
+# extraite que si elle est elle-même cette valeur (voir ui_slot)
+_UI_PROPERTIES = {
+    'title', 'tooltip', 'label', 'placeholder', 'actionVerb', 'cancelVerb',
+    'otherVerb', 'message', 'info', 'caption', 'statusMsg', 'LrPluginName',
+}
+_UI_FUNCTION_PREFIXES = ('LrDialogs.', 'LrErrors.')
+_CALLEE = re.compile(r'([A-Za-z_][A-Za-z0-9_]*(?:\s*[.:]\s*[A-Za-z_][A-Za-z0-9_]*)*)\s*$')
+
+
+def ui_slot(line: str, start: int) -> Tuple[str | None, int | None]:
+    """
+    Propriété ou argument auquel appartient le littéral commençant en start.
+
+    Remonte le code qui précède : `..`, `and`, `or` et les parenthèses de
+    groupement ne changent pas le propriétaire ; virgules, accolades et
+    parenthèses d'appel le bornent.
+
+    Returns:
+        (nom de propriété, None), (nom de fonction, rang de l'argument), ou
+        (None, None)
+    """
+    before = _mask_string_literals(line[:start])
+    depth = 0
+    commas = 0
+    index = len(before) - 1
+    while index >= 0:
+        char = before[index]
+        if char in ')}]':
+            depth += 1
+        elif char in '({[':
+            if depth:
+                depth -= 1
+            elif char != '(':
+                break
+            else:
+                callee = _CALLEE.search(before[:index])
+                if callee and callee.group(1) not in _LUA_KEYWORDS_BEFORE_VALUE:
+                    return re.sub(r'\s', '', callee.group(1)), commas
+        elif depth:
+            pass
+        elif char == ',':
+            commas += 1
+        elif char == ';':
+            break
+        elif char == '=':
+            if index and before[index - 1] in '=~<>':
+                index -= 2  # comparaison : pas une affectation
+                continue
+            if not commas:
+                name = _TRAILING_IDENTIFIER.search(before[:index])
+                return (name.group(1), None) if name else (None, None)
+        index -= 1
+    return None, None
+
+
+_BUTTON_PROPERTIES = {'actionVerb', 'cancelVerb', 'otherVerb', 'title', 'label'}
+# LrDialogs.confirm(message, info, actionVerb, cancelVerb, otherVerb)
+_CONFIRM_BUTTON_ARGS = {2, 3, 4}
+
+
+def is_button_label(line: str, start: int) -> bool:
+    """Vrai si le littéral commençant en start est le texte d'un bouton affiché."""
+    owner, arg = ui_slot(line, start)
+    if arg is None:
+        return owner in _BUTTON_PROPERTIES
+    return owner == 'LrDialogs.confirm' and arg in _CONFIRM_BUTTON_ARGS
+
+
+def _is_displayed_single_quoted(line: str, start: int) -> bool:
+    """Vrai si le littéral '…' en start est lui-même un texte affiché."""
+    owner, arg = ui_slot(line, start)
+    if owner is None:
+        return False
+    if arg is None:
+        return owner in _UI_PROPERTIES
+    return owner.startswith(_UI_FUNCTION_PREFIXES)
+
+
 def extract_all_string_literals(line: str) -> List[Tuple[str, int, int]]:
     """
-    Extrait TOUTES les chaines litterales d'une ligne (guillemets doubles uniquement).
+    Extrait les chaînes littérales d'une ligne.
 
-    Note: Les guillemets simples ne sont PAS supportés volontairement.
-    Le plugin doit utiliser des guillemets doubles conformément au SDK Adobe.
-    Les guillemets échappés (\\") font partie du littéral.
+    Les chaînes entre guillemets sont toutes retournées. Celles entre
+    apostrophes ne le sont que si elles sont affichées : les apostrophes
+    portent d'ordinaire des valeurs techniques ('left', 'string').
 
     Args:
         line: La ligne de code Lua
 
     Returns:
         Liste de (texte, position_debut, position_fin) ; le texte est la forme
-        source (échappée), à dés-échapper avec unescape_lua_string
+        source (échappée), à dés-échapper avec unescape_lua_string, et
+        line[position_debut] est le délimiteur
     """
     results = []
 
-    # Guillemets doubles uniquement, échappements tolérés
-    for match in LUA_STRING_LITERAL_PATTERN.finditer(line):
-        text = match.group(1)
+    for match in _QUOTED_LITERAL_PATTERN.finditer(line):
+        text = match.group(0)[1:-1]
 
-        # Filtrer les fausses captures qui contiennent du code Lua
-        # Exemple: 'boundary="' .. boundary .. '"' capture '"' .. boundary .. '"'
-        # Si la chaîne contient '..' c'est l'opérateur de concaténation Lua
-        if '..' in text:
-            # C'est probablement du code Lua capturé par erreur, pas une vraie chaîne
+        if match.group(0)[0] == "'" and not _is_displayed_single_quoted(line, match.start()):
             continue
 
         results.append((text, match.start(), match.end()))
@@ -558,6 +637,24 @@ _TRAILING_COMPARISON = re.compile(r'[=~]=\s*$')
 _LEADING_COMPARISON = re.compile(r'^\s*[=~]=')
 
 
+_LUA_PATTERN_FUNCTIONS = {'gsub', 'match', 'gmatch', 'find'}
+
+
+def _is_lua_pattern_argument(line: str, start: int) -> bool:
+    """
+    Vrai si le littéral en start est le motif de gsub, match, gmatch ou find :
+    `s:gsub("%s+$", …)` ou `string.gsub(s, "%s+$", …)`.
+    """
+    owner, arg = ui_slot(line, start)
+    if arg is None:
+        return False
+    parts = re.split(r'[.:]', owner)
+    if parts[-1] not in _LUA_PATTERN_FUNCTIONS:
+        return False
+    # string.f(s, motif) : second argument ; s:f(motif) : premier
+    return arg == (1 if owner.startswith('string.') else 0)
+
+
 def is_non_ui_position(line: str, start: int, end: int) -> bool:
     """
     Vrai si le littéral line[start:end] (guillemets compris) n'est pas un texte
@@ -568,12 +665,13 @@ def is_non_ui_position(line: str, start: int, end: int) -> bool:
     - opérande d'une comparaison `==` / `~=` : comparé à une donnée, le traduire
       fausse le test ;
     - valeur d'un champ `value =` : identifiant enregistré ou paramètre
-      d'API (dans un élément de menu, seul `title` est affiché).
+      d'API (dans un élément de menu, seul `title` est affiché) ;
+    - motif Lua de gsub, match, gmatch ou find : le traduire fausse la recherche.
     """
     before = line[:start]
     if _TRAILING_COMPARISON.search(before) or _LEADING_COMPARISON.match(line[end:]):
         return True
-    if _TRAILING_VALUE_FIELD.search(before):
+    if _TRAILING_VALUE_FIELD.search(before) or _is_lua_pattern_argument(line, start):
         return True
     identifier = _TRAILING_IDENTIFIER.search(before)
     return bool(identifier) and identifier.group(1) not in _LUA_KEYWORDS_BEFORE_VALUE

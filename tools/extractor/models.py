@@ -49,6 +49,7 @@ class ExtractedString:
     # indentation) ; None si inconnue (bloc multi-ligne). Permet à l'Applicator
     # de viser le bon littéral quand le même texte apparaît plusieurs fois.
     column: Optional[int] = None
+    quote: str = '"'  # Délimiteur du littéral dans le source
 
     def has_spacing(self) -> bool:
         return self.leading_spaces > 0 or self.trailing_spaces > 0

@@ -404,8 +404,9 @@ python LocalizationToolKit.py
 Vérifiez :
 1. Le fichier `TranslatedStrings_xx.txt` est à la racine du plugin
 2. Le nom correspond à votre langue système (ex: `TranslatedStrings_fr.txt` pour français)
-3. Redémarrage complet de Lightroom (pas juste "Relancer le plugin")
-4. Les clés du fichier correspondent au code (recherche dans les `.lua`)
+3. Le module est **activé** dans le Gestionnaire de modules externes (un module désactivé peut s'afficher entièrement en anglais)
+4. Après l'avoir activé, Lightroom a été **quitté complètement** puis rouvert : « Charger de nouveau le module ext. » ne suffit pas
+5. Les clés du fichier correspondent au code (recherche dans les `.lua`)
 
 ### Puis-je éditer manuellement les fichiers ?
 **Oui !** Les fichiers `TranslatedStrings_xx.txt` sont du texte pur. Éditez-les avec n'importe quel éditeur.

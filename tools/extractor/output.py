@@ -172,7 +172,8 @@ class OutputGenerator:
                         'suffix': entry.suffix,
                         'replacement': self._build_loc_call(entry),
                         # Colonne du littéral dans la ligne sans indentation (None si inconnue)
-                        'column': entry.column
+                        'column': entry.column,
+                        'quote': entry.quote
                     }
                     members.append(member_info)
 
@@ -235,7 +236,8 @@ class OutputGenerator:
         used_positions = set()
         positioned = []
         for entry in entries:
-            pos = pick_literal_position(original_line, entry.original_text, used_positions, entry.column)
+            pos = pick_literal_position(original_line, entry.original_text, used_positions,
+                                        entry.column, entry.quote)
             if pos is not None:
                 positioned.append((pos, entry))
 
