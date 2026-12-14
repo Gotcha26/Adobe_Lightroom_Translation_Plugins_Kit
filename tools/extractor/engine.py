@@ -35,7 +35,7 @@ from .config import (IGNORE_EXACT, UI_CONTEXT_PATTERNS, decision_matches, load_p
 from core.defaults import DEFAULT_PREFIX
 from .models import ExtractedString, ExtractionStats, ReviewItem
 from .utils import (
-    all_quoted_literals, literal_owner, is_table_index, is_safe_owner, is_technical_owner,
+    all_quoted_literals, literal_owner, mask_literals, is_table_index, is_safe_owner, is_technical_owner,
     extract_spacing, extract_all_string_literals, is_line_concatenated,
     extract_suffix, is_technical_string, generate_loc_key, generate_replacement_code,
     is_in_technical_context, is_non_ui_position, unescape_lua_string, has_undecoded_escape,
@@ -52,6 +52,10 @@ _EXISTING_LOC_START = re.compile(r"""\bLOC\s*\(?\s*["']\$\$\$/""")
 # Fenêtre de lignes lue autour d'un littéral pour son propriétaire et sa position
 _OWNER_WINDOW_BEFORE = 20
 _OWNER_WINDOW_AFTER = 2
+# Fin de ligne qui annonce la suite de l'instruction sur la ligne suivante
+_CONTINUES_NEXT_LINE = re.compile(r'(?:[,({\[=+\-*/%^<>~]|\.\.|\band|\bor|\bnot)\s*$')
+# Mot-clé qui ouvre une nouvelle instruction : le propriétaire n'est pas cherché avant
+_STATEMENT_KEYWORD = re.compile(r'\b(?:then|do|else|elseif|end|return|local|break|goto|repeat|until)\b')
 
 _EXISTING_LOC_PATTERN = re.compile(
     r"""\bLOC\s*\(?\s*(["'])(\$\$\$/[^=]+)=((?:\\.|(?!\1)[^\\])+)\1""")
@@ -478,11 +482,22 @@ class LocalizableStringExtractor:
                 self.stats.review_ignored += 1
                 continue
 
-            # Position et propriétaire lus dans une fenêtre de lignes autour du
-            # littéral : sur toute l'instruction, le coût serait quadratique (un
-            # withWriteAccessDo de centaines de lignes). Un propriétaire plus loin
-            # que la fenêtre n'est pas vu : le texte reste à vérifier.
-            w0 = offsets[max(0, index - _OWNER_WINDOW_BEFORE)]
+            # Position et propriétaire lus dans une fenêtre limitée à l'instruction
+            # Lua du littéral : la ligne du littéral, plus les lignes précédentes
+            # qui se continuent (`f(a,` puis `"texte")`), coupée au dernier mot-clé
+            # qui ouvre une instruction. Sinon un `return "x"` hériterait du
+            # `local synopsis =` de la ligne d'avant. Une fenêtre trop courte ne
+            # fait que perdre le propriétaire : le texte reste à vérifier.
+            first = index
+            while (first > 0 and index - first < _OWNER_WINDOW_BEFORE
+                   and _CONTINUES_NEXT_LINE.search(lines[first - 1][1])):
+                first -= 1
+            w0 = offsets[first]
+            keyword = None
+            for keyword in _STATEMENT_KEYWORD.finditer(mask_literals(combined[w0:start])):
+                pass
+            if keyword is not None:
+                w0 += keyword.end()
             after = index + 1 + _OWNER_WINDOW_AFTER
             w1 = offsets[after] if after < len(offsets) else len(combined)
             window, w_start, w_end = combined[w0:w1], start - w0, end - w0
@@ -495,8 +510,11 @@ class LocalizableStringExtractor:
             if pattern is None and decision_matches(self.rules.review_translate, real_text, rel):
                 pattern = 'review_translate'
             if pattern is not None:
+                # Une décision vise (texte, fichier) : ses autres occurrences en
+                # index de table ou en argument technique restent intouchées
                 if (len(original_text.strip()) < self.min_length
                         or is_non_ui_position(window, w_start, w_end)
+                        or is_table_index(window, w_start, w_end) or is_technical_owner(owner)
                         or self._is_ignored_text(real_text, tech_line)):
                     self.stats.technical_ignored += 1
                     continue

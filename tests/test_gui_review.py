@@ -112,10 +112,18 @@ def test_review_routes(server, plugin_dir):
     assert _call(server, "POST", "/api/review/rule",
                  {"kind": "function", "name": "mkInfoRow", "arg": 1, "remove": False})[0] == 200
     assert _call(server, "POST", "/api/review/rule", {"kind": "macro", "name": "x"})[0] == 400
+    # La lecture ne prend pas le verrou : une analyse ou un enregistrement en cours ne la bloque
+    # pas, et elle ne bloque rien ; seule une action qui tourne la refuse
     with server.jobs.exclusive():
-        assert _call(server, "GET", "/api/review")[0] == 409
+        assert _call(server, "GET", "/api/review")[0] == 200
         assert _call(server, "POST", "/api/review/decide",
                      {"text": CASE04, "file": None, "decision": "ignore"})[0] == 409
+    original = server.jobs.current
+    server.jobs.current = lambda: object()
+    try:
+        assert _call(server, "GET", "/api/review")[0] == 409
+    finally:
+        server.jobs.current = original
     with open(os.path.join(plugin_dir, RULES), "w", encoding="utf-8") as f:
         f.write("{ not json")
     assert _call(server, "POST", "/api/review/decide",

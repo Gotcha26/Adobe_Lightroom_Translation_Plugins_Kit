@@ -299,6 +299,11 @@ def _mask_string_literals(text: str) -> str:
     return _ANY_LUA_LITERAL_PATTERN.sub(lambda m: ' ' * len(m.group(0)), text)
 
 
+def mask_literals(text: str) -> str:
+    """Littéraux Lua remplacés par des espaces (même longueur) : code seul, colonnes gardées."""
+    return _mask_string_literals(text)
+
+
 def block_comment_close_end(line: str, open_level: str, start: int = 0) -> int | None:
     """
     Offset de fin d'un commentaire bloc de niveau open_level dans la ligne.

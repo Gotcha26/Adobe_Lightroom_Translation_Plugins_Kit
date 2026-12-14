@@ -193,6 +193,45 @@ def test_large_statement_is_fast(tmp_path):
     assert time.perf_counter() - started < 5
 
 
+# --- Relecture finale --------------------------------------------------------
+
+def test_owner_is_not_taken_from_a_previous_statement(tmp_path):
+    source = ("LrFunctionContext.callWithContext('showDialog', function(context)\n"
+              "    local message = buildMessage()\n"
+              "    local synopsis = compute()\n"
+              "    if status == 200 then\n"
+              "        return \"Not Modified Here\"\n"
+              "    end\n"
+              "    local x = 1\n"
+              "    return \"Rank Ascending Order\"\n"
+              "end)\n")
+    extractor = _run(tmp_path, {"UI.lua": source}, {"display_properties": ["message"]})
+    assert [e.base_text for e in extractor.extracted] == []
+    assert [(i.text, i.owner) for i in extractor.to_review] == [
+        ("Not Modified Here", None), ("Rank Ascending Order", None)]
+
+
+def test_owner_still_found_across_continuation_lines(tmp_path):
+    source = ("LrTasks.startAsyncTask(function()\n"
+              "    mkInfoRow(f,\n"
+              "        \"Server version\")\n"
+              "    local label =\n"
+              "        \"Some label text\"\n"
+              "end)\n")
+    extractor = _run(tmp_path, {"UI.lua": source})
+    assert [(i.text, i.owner, i.arg) for i in extractor.to_review] == [
+        ("Server version", "mkInfoRow", 1), ("Some label text", "label", None)]
+
+
+def test_translate_decision_keeps_index_and_technical_exclusions(tmp_path):
+    source = ('return "Display Name"\n'
+              'labels["Display Name"] = 1\n'
+              'local p = LrPathUtils.child(dir, "Display Name")\n')
+    rules = {"review": {"translate": [{"file": "UI.lua", "text": "Display Name"}]}}
+    extractor = _run(tmp_path, {"UI.lua": source}, rules)
+    assert [e.line_num for e in extractor.extracted] == [1]
+
+
 # --- Sorties (Tâche 5) -------------------------------------------------------
 
 def _extract_session(tmp_path, source):

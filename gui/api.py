@@ -545,7 +545,15 @@ class Api:
             return _error(422, str(e))
 
     def _review_get(self, query, body) -> Response:
-        return self._review_call(lambda plugin: review.compute_review(plugin, self.config))
+        # Lecture seule, sans le verrou : une extraction complète prend quelques secondes et
+        # bloquerait sinon analyses, enregistrements et lancements. Seule une action en cours
+        # (qui peut réécrire les fichiers Lua) la refuse.
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        if self.jobs.current() is not None:
+            return _error(409, str(Busy()))
+        return 200, review.compute_review(plugin, self.config)
 
     def _review_decide(self, query, body) -> Response:
         data = body or {}
