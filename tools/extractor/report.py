@@ -11,7 +11,7 @@ texte avec statistiques, légende des émojis, détails par fichier et chaînes 
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-14
+Date : 2026-12-15
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -94,8 +94,53 @@ class ReportGenerator:
                 f.write(_("      LIGNE        : {line}\n").format(line=item.line_content[:120]))
         f.write("\n")
 
+    @staticmethod
+    def auto_reason_text(reason: Dict) -> str:
+        """Raison lisible d'un écart d'office (voir tools/extractor/auto_ignore.py)."""
+        forms = {
+            "format": _("format sans mot"),
+            "identifier": _("identifiant technique"),
+            "path": _("chemin ou adresse"),
+            "mime": _("type de fichier"),
+            "command": _("ligne de commande"),
+            "template": _("gabarit"),
+            "sql": _("ordre de tri SQL"),
+        }
+        kind = reason.get("kind")
+        if kind in forms:
+            return forms[kind]
+        where = "{}:{}".format(reason.get("file"), reason.get("line"))
+        uses = {
+            "log": _("argument de {fn} : journal seulement ({where})"),
+            "compare": _("argument de {fn} : comparaison seulement ({where})"),
+            "unused": _("argument de {fn} : inutilisé ({where})"),
+        }
+        return uses.get(kind, "{fn}").format(fn=reason.get("function"), where=where)
+
+    @classmethod
+    def _write_auto_section(cls, f, auto_ignored: List[ReviewItem]) -> None:
+        """Section « ÉCARTÉS D'OFFICE » : textes à vérifier écartés comme techniques (#51)."""
+        f.write("=" * 80 + "\n")
+        f.write(_("ÉCARTÉS D'OFFICE ({n}) : textes techniques, laissés tels quels\n").format(
+            n=len(auto_ignored)))
+        f.write("=" * 80 + "\n")
+        f.write(_("Rattraper un texte : « Traduire » dans la page « À vérifier » (filtre "
+                  "« Écartés d'office »), ou review.translate dans .i18n_kit.json\n"))
+        by_file: Dict[str, List[ReviewItem]] = defaultdict(list)
+        for item in auto_ignored:
+            by_file[item.file_path].append(item)
+        for file_path in sorted(by_file):
+            f.write(f"\n{'-' * 80}\n")
+            f.write(_("Fichier: {file_path}\n").format(file_path=file_path))
+            f.write(f"{'-' * 80}\n")
+            for item in sorted(by_file[file_path], key=lambda i: (i.line_num, i.column or 0)):
+                f.write(f'  [{item.line_num}] "{_display_text(item.text)}"\n')
+                f.write(_("      Raison       : {reason}\n").format(reason=cls.auto_reason_text(item.reason or {})))
+        f.write("\n")
+
     def generate_report(self, extracted: List[ExtractedString], spacing_metadata: Dict[str, Dict],
-                       output_path: str, to_review: Optional[List[ReviewItem]] = None):
+                       output_path: str, to_review: Optional[List[ReviewItem]] = None,
+                       auto_ignored: Optional[List[ReviewItem]] = None):
         """Génère le rapport détaillé pour remplacement (et la section des textes à vérifier)."""
         # Grouper par fichier
         by_file: Dict[str, List[ExtractedString]] = defaultdict(list)
@@ -139,10 +184,13 @@ class ReportGenerator:
             existing_loc_count = sum(1 for e in extracted if e.pattern_name == "existing_loc")
             f.write(_("Clés LOC existantes        : {existing_loc_count} (déjà localisées, non modifiées)\n").format(existing_loc_count=existing_loc_count))
             f.write(_("Textes à vérifier          : {var0}\n").format(var0=self.stats.review_pending))
-            f.write(_("Ignorés par décision       : {var0}\n\n").format(var0=self.stats.review_ignored))
+            f.write(_("Ignorés par décision       : {var0}\n").format(var0=self.stats.review_ignored))
+            f.write(_("Écartés d'office           : {var0}\n\n").format(var0=self.stats.auto_ignored))
 
             if to_review:
                 self._write_review_section(f, to_review)
+            if auto_ignored:
+                self._write_auto_section(f, auto_ignored)
 
             # Patterns détectés
             f.write(_("PATTERNS DÉTECTÉS\n"))

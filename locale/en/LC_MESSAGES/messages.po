@@ -6979,10 +6979,6 @@ msgid "Textes à vérifier          : {var0}\n"
 msgstr "Texts to review            : {var0}\n"
 
 #: tools/extractor/report.py
-msgid "Ignorés par décision       : {var0}\n\n"
-msgstr "Ignored by decision        : {var0}\n\n"
-
-#: tools/extractor/report.py
 msgid "À VÉRIFIER ({n}) : textes peut-être affichés, laissés tels quels\n"
 msgstr "TO REVIEW ({n}): texts that may be displayed, left as they are\n"
 
@@ -7345,3 +7341,63 @@ msgstr "go to the search box"
 #: gui/api.py
 msgid "afficher / masquer cette aide"
 msgstr "show / hide this help"
+
+#: tools/extractor/report.py
+msgid "format sans mot"
+msgstr "format without words"
+
+#: tools/extractor/report.py
+msgid "identifiant technique"
+msgstr "technical identifier"
+
+#: tools/extractor/report.py
+msgid "chemin ou adresse"
+msgstr "path or address"
+
+#: tools/extractor/report.py
+msgid "type de fichier"
+msgstr "file type"
+
+#: tools/extractor/report.py
+msgid "ligne de commande"
+msgstr "command line"
+
+#: tools/extractor/report.py
+msgid "gabarit"
+msgstr "template"
+
+#: tools/extractor/report.py
+msgid "ordre de tri SQL"
+msgstr "SQL sort order"
+
+#: tools/extractor/report.py
+msgid "argument de {fn} : journal seulement ({where})"
+msgstr "argument of {fn}: log only ({where})"
+
+#: tools/extractor/report.py
+msgid "argument de {fn} : comparaison seulement ({where})"
+msgstr "argument of {fn}: comparison only ({where})"
+
+#: tools/extractor/report.py
+msgid "argument de {fn} : inutilisé ({where})"
+msgstr "argument of {fn}: unused ({where})"
+
+#: tools/extractor/report.py
+msgid "ÉCARTÉS D'OFFICE ({n}) : textes techniques, laissés tels quels\n"
+msgstr "AUTO-IGNORED ({n}): technical texts, left as they are\n"
+
+#: tools/extractor/report.py
+msgid "Rattraper un texte : « Traduire » dans la page « À vérifier » (filtre « Écartés d'office »), ou review.translate dans .i18n_kit.json\n"
+msgstr "To recover a text: \"Translate\" in the \"To review\" page (\"Auto-ignored\" filter), or review.translate in .i18n_kit.json\n"
+
+#: tools/extractor/report.py
+msgid "      Raison       : {reason}\n"
+msgstr "      Reason       : {reason}\n"
+
+#: tools/extractor/report.py
+msgid "Écartés d'office           : {var0}\n\n"
+msgstr "Auto-ignored               : {var0}\n\n"
+
+#: tools/extractor/report.py
+msgid "Ignorés par décision       : {var0}\n"
+msgstr "Ignored by decision        : {var0}\n"

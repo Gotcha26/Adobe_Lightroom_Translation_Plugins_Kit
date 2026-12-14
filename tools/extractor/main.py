@@ -24,7 +24,7 @@ Usage CLI :
         --min-length N        Longueur minimale (défaut: 3)
         --no-ignore-log       NE PAS ignorer les logs
 
-Date : 2026-12-14
+Date : 2026-12-15
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -109,7 +109,7 @@ def run_extraction(plugin_path: str, output_dir: str, prefix: str, lang: str,
     output_gen.generate_replacements_json(extractor.extracted, replacements_file, extractor.text_to_key)
     output_gen.generate_review_json(extractor.to_review, review_file)
     report_gen.generate_report(extractor.extracted, extractor.spacing_metadata, report_file,
-                               extractor.to_review)
+                               extractor.to_review, extractor.auto_ignored)
 
     # Préparer le résumé avec le formatteur
     formatter = OutputFormatter()

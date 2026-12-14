@@ -6598,10 +6598,6 @@ msgid "Textes à vérifier          : {var0}\n"
 msgstr ""
 
 #: tools/extractor/report.py
-msgid "Ignorés par décision       : {var0}\n\n"
-msgstr ""
-
-#: tools/extractor/report.py
 msgid "À VÉRIFIER ({n}) : textes peut-être affichés, laissés tels quels\n"
 msgstr ""
 
@@ -6963,4 +6959,64 @@ msgstr ""
 
 #: gui/api.py
 msgid "afficher / masquer cette aide"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "format sans mot"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "identifiant technique"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "chemin ou adresse"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "type de fichier"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "ligne de commande"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "gabarit"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "ordre de tri SQL"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "argument de {fn} : journal seulement ({where})"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "argument de {fn} : comparaison seulement ({where})"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "argument de {fn} : inutilisé ({where})"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "ÉCARTÉS D'OFFICE ({n}) : textes techniques, laissés tels quels\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Rattraper un texte : « Traduire » dans la page « À vérifier » (filtre « Écartés d'office »), ou review.translate dans .i18n_kit.json\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "      Raison       : {reason}\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Écartés d'office           : {var0}\n\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Ignorés par décision       : {var0}\n"
 msgstr ""

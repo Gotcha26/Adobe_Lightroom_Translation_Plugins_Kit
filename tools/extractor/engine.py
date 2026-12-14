@@ -11,7 +11,7 @@ qui analyse les fichiers Lua, gère les contextes multi-lignes, les concaténati
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-14
+Date : 2026-12-15
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -23,7 +23,7 @@ import re
 from bisect import bisect_right
 from pathlib import Path
 from dataclasses import replace
-from typing import Dict, List, Tuple, Optional
+from typing import Any, Dict, List, Tuple, Optional
 
 # Ajouter la racine du projet au path pour importer core
 # (remonter de 2 niveaux: tools/xxx/ -> tools/ -> racine)
@@ -33,6 +33,7 @@ from core.i18n import _
 from .config import (IGNORE_EXACT, UI_CONTEXT_PATTERNS, decision_matches, load_plugin_rules,
                      normalize_rel_path, owner_matches)
 from core.defaults import DEFAULT_PREFIX
+from .auto_ignore import FunctionIndex, form_reason
 from .models import ExtractedString, ExtractionStats, ReviewItem
 from .utils import (
     all_quoted_literals, literal_owner, mask_literals, is_table_index, is_safe_owner, is_technical_owner,
@@ -213,6 +214,11 @@ class LocalizableStringExtractor:
         self.to_review: List[ReviewItem] = []
         # Textes qu'une décision « Traduire » / « Ne pas traduire » a tranchés (decision renseigné)
         self.reviewed: List[ReviewItem] = []
+        # Textes à vérifier écartés d'office (forme technique, argument d'une fonction du plugin
+        # qui ne sert qu'au journal, à une comparaison ou à rien) : decision "auto", reason
+        self.auto_ignored: List[ReviewItem] = []
+        # Fonctions du plugin (construit par extract_all ; vide pour extract_from_file seul)
+        self.functions = FunctionIndex({})
 
         # Contexte multi-ligne
         self.multi_line_ctx = MultiLineContext()
@@ -449,6 +455,18 @@ class LocalizableStringExtractor:
         ctx.reset()
         return extracted
 
+    def _auto_reason(self, text: str, owner: Optional[str], arg: Optional[int]) -> Optional[Dict[str, Any]]:
+        """Raison d'un écart d'office (voir auto_ignore.py), ou None si le texte reste à vérifier."""
+        kind = form_reason(text)
+        if kind is not None:
+            return {"kind": kind, "function": None, "file": None, "line": None}
+        if owner and arg is not None:
+            verdict = self.functions.verdict(owner, arg)
+            if verdict.kind == "technical":
+                return {"kind": verdict.why, "function": verdict.function,
+                        "file": verdict.file, "line": verdict.line}
+        return None
+
     def _classify_statement(self, ctx: MultiLineContext, rel_path: str, file_name: str,
                             handled_lines: set) -> bool:
         """
@@ -557,7 +575,18 @@ class LocalizableStringExtractor:
                 self.stats.technical_ignored += 1
                 continue
 
-            # 5. À vérifier
+            # 5. Écart d'office : forme technique, ou argument qu'une fonction du plugin ne sert
+            # qu'au journal, à une comparaison ou à rien (#51). Visible et rattrapable
+            reason = self._auto_reason(real_text, owner, arg)
+            if reason is not None:
+                self.auto_ignored.append(ReviewItem(
+                    file_path=rel, line_num=line_num, column=column, quote=quote,
+                    original_text=original_text, text=real_text, line_content=source.strip(),
+                    owner=owner, arg=arg, decision="auto", reason=reason))
+                self.stats.auto_ignored += 1
+                continue
+
+            # 6. À vérifier
             self.to_review.append(ReviewItem(
                 file_path=rel, line_num=line_num, column=column, quote=quote,
                 original_text=original_text, text=real_text, line_content=source.strip(),
@@ -896,6 +925,7 @@ class LocalizableStringExtractor:
         lua_files = [f for f in sorted(Path(self.plugin_path).rglob('*.lua'))
                      if f.name not in self.exclude_files]
         self._reserve_existing_keys(lua_files)
+        self.functions = FunctionIndex.from_plugin(self.plugin_path, self.exclude_files)
 
         for lua_file in lua_files:
             self.extract_from_file(str(lua_file))

@@ -11,7 +11,7 @@ Fournit les modèles: ExtractedString, ExtractionStats, ReviewItem.
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-14
+Date : 2026-12-15
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -20,7 +20,7 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -95,6 +95,7 @@ class ExtractionStats:
     concat_members_total: int = 0   # Total des membres de concaténation
     review_pending: int = 0         # Textes à vérifier (ni extraits ni écartés d'office)
     review_ignored: int = 0         # Textes écartés par une décision « Ne pas traduire »
+    auto_ignored: int = 0           # Textes à vérifier écartés d'office (forme, fonction du plugin)
     patterns_found: Dict[str, int] = field(default_factory=dict)
 
 
@@ -110,4 +111,6 @@ class ReviewItem:
     line_content: str       # ligne source sans indentation
     owner: Optional[str]    # fonction ou propriété (ui_slot), None si aucune
     arg: Optional[int]      # rang d'argument, None pour une propriété
-    decision: Optional[str] = None  # "translate" / "ignore" si une décision l'a tranché
+    decision: Optional[str] = None  # "translate" / "ignore" (décision), "auto" (écarté d'office)
+    # Raison d'un écart d'office : {"kind", "function", "file", "line"} (voir auto_ignore.py)
+    reason: Optional[Dict[str, Any]] = None
