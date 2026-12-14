@@ -752,6 +752,10 @@ def is_in_technical_context(line: str, rules: PluginRules | None = None) -> bool
     return False
 
 
+# Mot fait de lettres minuscules seules (voir is_technical_string)
+_LOWERCASE_WORD = re.compile(r'^[a-z]+$')
+
+
 def is_technical_string(text: str, line_context: str | None = None,
                         rules: PluginRules | None = None) -> bool:
     """
@@ -773,6 +777,11 @@ def is_technical_string(text: str, line_context: str | None = None,
     # n'écarte pas le titre affiché "Error" (#51)
     if text_original in rules.ignore_exact:
         return True
+
+    # Mot en minuscules entouré d'espaces (`name .. " created"`) : morceau de phrase
+    # concaténé, pas un identifiant, qui n'a jamais d'espace autour (#51)
+    if text != text_original and _LOWERCASE_WORD.match(text_original):
+        return False
 
     # Patterns techniques
     for pattern in rules.technical_patterns:

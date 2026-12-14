@@ -275,6 +275,9 @@ def test_existing_keys_unchanged(toolkit_root):
         "$$$/Test/Dialog/ApiDialog", "$$$/Test/Dialog/DialogSubfolder",
         "$$$/Test/Export/CannotOpenFile", "$$$/Test/Export/CannotUpload",
         "$$$/Test/Export/CheckPath", "$$$/Test/Export/Existing",
-        "$$$/Test/Export/Export", "$$$/Test/Export/Starting",
+        "$$$/Test/Export/Export",
+        # " photos" de `"Uploaded " .. n .. " photos"` : mot concaténé, écarté à tort avant #51
+        "$$$/Test/Export/Photos",
+        "$$$/Test/Export/Starting",
         "$$$/Test/Export/Uploaded", "$$$/Test/Info/TestPlugin",
     ]
