@@ -6576,3 +6576,7 @@ msgstr ""
 #: gui/api.py
 msgid "Le texte de référence a changé depuis la traduction : elle est à refaire."
 msgstr ""
+
+#: tools/extractor/config.py
+msgid "AVERTISSEMENT: entrée invalide ignorée dans '{key}' ({value}) ({path})"
+msgstr ""

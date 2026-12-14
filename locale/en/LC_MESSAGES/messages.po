@@ -6960,3 +6960,7 @@ msgstr "Reference changed"
 #: gui/api.py
 msgid "Le texte de référence a changé depuis la traduction : elle est à refaire."
 msgstr "The reference text changed since it was translated: the translation must be redone."
+
+#: tools/extractor/config.py
+msgid "AVERTISSEMENT: entrée invalide ignorée dans '{key}' ({value}) ({path})"
+msgstr "WARNING: invalid entry ignored in '{key}' ({value}) ({path})"
