@@ -199,3 +199,32 @@ def test_analysis_reports_pending_count(server, plugin_dir):
             os.remove(os.path.join(plugin_dir, name))
     status, ana, _ = _call(server, "POST", "/api/actions/prepare/analyze")
     assert status == 200 and ana["review_pending"] == 1 and ana["allowed"]
+
+
+def test_review_export_import_routes(server, plugin_dir, tmp_path):
+    _add_lua(plugin_dir)
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    assert _call(server, "POST", "/api/review/export", {"chunk": -1})[0] == 400
+    status, body, _ = _call(server, "POST", "/api/review/export", {"chunk": 0})
+    assert status == 200 and len(body["files"]) == 1 and body["blocks"] == 1
+    path = os.path.join(body["dir"], body["files"][0])
+    with open(path, encoding="utf-8") as f:
+        text = f.read().replace("DECISION:", "DECISION: ignore")
+    # Collage
+    status, result, _ = _call(server, "POST", "/api/review/import", {"content": text})
+    assert status == 200 and result["applied"] == 1 and result["rejected"] == []
+    assert _rules(plugin_dir)["review"]["ignore"] == [{"file": "Review.lua", "text": CASE04}]
+    assert any(n.startswith("IMPORT_") for n in os.listdir(body["dir"]))
+    # Chemin de fichier
+    answer = tmp_path / "answer.ai.txt"
+    answer.write_text(text.replace("DECISION: ignore", "DECISION: translate"), encoding="utf-8")
+    status, result, _ = _call(server, "POST", "/api/review/import", {"paths": [str(answer)]})
+    assert status == 200 and _rules(plugin_dir)["review"]["translate"] == [{"file": "Review.lua", "text": CASE04}]
+    assert _call(server, "POST", "/api/review/import", {"paths": [str(tmp_path / "nope.txt")]})[0] == 400
+    assert _call(server, "POST", "/api/review/import", {})[0] == 400
+    assert _call(server, "POST", "/api/review/import", {"content": "no header"})[0] == 400
+    with server.jobs.exclusive():
+        assert _call(server, "POST", "/api/review/import", {"content": text})[0] == 409
+    with open(os.path.join(plugin_dir, RULES), "w", encoding="utf-8") as f:
+        f.write("{ not json")
+    assert _call(server, "POST", "/api/review/import", {"content": text})[0] == 422

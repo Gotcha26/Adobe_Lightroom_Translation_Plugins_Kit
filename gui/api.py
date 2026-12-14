@@ -29,12 +29,13 @@ import shutil
 import subprocess
 import sys
 import threading
+from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import core
 from core.i18n import _, get_current_language, get_supported_languages, set_language
 from core.paths import backup_once, fresh_backup_dir, get_i18n_kit_path, set_i18n_dir, validate_plugin_path
-from gui import actions, explorer, review, sources, translate_export
+from gui import actions, explorer, review, review_export, sources, translate_export
 from gui.actions import NotAllowed, is_prepared, list_backup_sources
 from gui.jobs import Busy, JobManager
 from gui.translations import (_CONTROL_RE, InvalidValue, StaleVersion, UnknownKey,
@@ -363,6 +364,8 @@ class Api:
             ("GET", "/api/review"): self._review_get,
             ("POST", "/api/review/decide"): self._review_decide,
             ("POST", "/api/review/rule"): self._review_rule,
+            ("POST", "/api/review/export"): self._review_export,
+            ("POST", "/api/review/import"): self._review_import,
         }
         # Routes paramétrées, essayées dans l'ordre après la table exacte
         self._patterns: List[Tuple[str, "re.Pattern[str]", Callable[..., Response]]] = [
@@ -588,6 +591,63 @@ class Api:
             review.set_rule(plugin, kind, name.strip(), arg if kind == "function" else None, remove, mode)
             return {"ok": True}
         return self._review_call(run)
+
+    def _review_export(self, query, body) -> Response:
+        """Écrit les fichiers de tri à donner à un agent IA."""
+        chunk = (body or {}).get("chunk", 150)
+        if isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 0:
+            return _error(400, _("Requête invalide"))
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        if self.jobs.current() is not None:
+            return _error(409, str(Busy()))
+        # Calcul sans le verrou (lecture seule, quelques secondes), écriture sous le verrou
+        data = review.compute_review(plugin, self.config)
+        try:
+            with self.jobs.exclusive():
+                return 200, review_export.write_review_export(plugin, data, chunk)
+        except Busy as e:
+            return _error(409, str(e))
+        except OSError as e:
+            return _error(500, str(e))
+
+    def _review_import(self, query, body) -> Response:
+        """Applique la réponse d'un agent IA : texte collé ou chemins de fichiers."""
+        data = body or {}
+        content, paths = data.get("content"), data.get("paths", [])
+        if (not isinstance(paths, list) or not all(isinstance(p, str) for p in paths)
+                or (content is not None and not isinstance(content, str))
+                or (not content and not paths)):
+            return _error(400, _("Requête invalide"))
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        try:
+            with self.jobs.exclusive():
+                texts = []
+                if content:
+                    # Le collage est tracé à côté des exports
+                    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                    kept = os.path.join(review_export.review_ai_dir(plugin), "IMPORT_%s.ai.txt" % stamp)
+                    with open(kept, "w", encoding="utf-8") as f:
+                        f.write(content)
+                    texts.append(content)
+                for path in paths:
+                    if not os.path.isfile(path):
+                        return _error(400, _("Fichier introuvable : {path}").format(path=path))
+                    with open(path, "r", encoding="utf-8", errors="replace") as f:
+                        texts.append(f.read())
+                parsed = review_export.read_review_import(plugin, texts)
+                return 200, review_export.apply_review_import(plugin, parsed)
+        except Busy as e:
+            return _error(409, str(e))
+        except review_export.ReviewImportError as e:
+            return _error(400, str(e))
+        except review.RulesFileError as e:
+            return _error(422, str(e))
+        except OSError as e:
+            return _error(400, str(e))
 
     # -- actions et jobs ------------------------------------------------
 
