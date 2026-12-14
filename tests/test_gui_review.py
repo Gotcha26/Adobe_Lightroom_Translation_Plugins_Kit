@@ -58,7 +58,8 @@ def test_everywhere_decision_and_bulk(plugin_dir):
     assert _rules(plugin_dir)["review"]["ignore"] == [{"text": "Shared text here"}]
     assert [i["text"] for i in compute_review(plugin_dir, {})["pending"]] == ["Other text here"]
     set_decisions(plugin_dir, [("Other text here", "A.lua")], "translate")
-    assert compute_review(plugin_dir, {})["counts"] == {"pending": 0, "translate": 1, "ignore": 1}
+    counts = compute_review(plugin_dir, {})["counts"]
+    assert (counts["pending"], counts["translate"], counts["ignore"]) == (0, 1, 1)
 
 
 def test_rules_function_and_property(plugin_dir):
@@ -89,6 +90,21 @@ def test_set_rule_ignore_mode(plugin_dir):
     assert result["decided"]["ignored_functions"] == {"mkInfoRow": [1]}
     set_rule(plugin_dir, "function", "mkInfoRow", 1, remove=True, mode="ignore")
     assert "mkInfoRow" not in _rules(plugin_dir).get("ignore_functions", {})
+
+
+def test_groups_by_function_and_by_text(plugin_dir):
+    _add_lua(plugin_dir, "A.lua", 'utils.handleError(a, "Err one here")\n'
+             'utils.handleError(a, "Err two here")\nreturn "Shared text"\n')
+    _add_lua(plugin_dir, "B.lua", 'return "Shared text"\n')
+    result = compute_review(plugin_dir, {})
+    assert [(f["name"], f["arg"], f["count"]) for f in result["functions"]] == [("utils.handleError", 1, 2)]
+    assert [e["text"] for e in result["functions"][0]["examples"]] == ["Err one here", "Err two here"]
+    texts = result["texts"]
+    assert [t["text"] for t in texts] == ["Err one here", "Err two here", "Shared text"]
+    assert [t["id"] for t in texts] == ["T1", "T2", "T3"]
+    assert [(p["file"], p["line"]) for p in texts[2]["places"]] == [("A.lua", 3), ("B.lua", 1)]
+    assert result["counts"]["texts"] == 3 and result["counts"]["functions"] == 1
+    assert result["counts"]["pending"] == 4
 
 
 def test_unreadable_rules_file_is_left_intact(plugin_dir):

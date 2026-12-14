@@ -72,9 +72,43 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
             "ignored_functions": {name: sorted(args) for name, args in sorted(rules.ignore_functions.items())},
             "properties": sorted(rules.display_properties),
         },
-        "counts": {"pending": len(pending), "translate": len(translate), "ignore": len(ignore)},
+        "functions": _function_groups(pending),
+        "texts": _text_groups(pending),
+        "counts": {"pending": len(pending), "texts": len({p["text"] for p in pending}),
+                   "functions": len({(p["owner"], p["arg"]) for p in pending if p["arg"] is not None}),
+                   "translate": len(translate), "ignore": len(ignore)},
         "prepared": is_prepared(plugin),
     }
+
+
+# Exemples montrés par groupe de fonction
+MAX_EXAMPLES = 5
+
+
+def _function_groups(pending: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Un groupe par (fonction, rang) recevant des textes : nombre de textes distincts, exemples."""
+    groups: Dict[Tuple[str, int], Dict[str, Any]] = {}
+    for place in pending:  # déjà triés par fichier puis ligne
+        if place["owner"] is None or place["arg"] is None:
+            continue
+        group = groups.setdefault((place["owner"], place["arg"]), {"texts": [], "examples": []})
+        if place["text"] not in group["texts"]:
+            group["texts"].append(place["text"])
+            if len(group["examples"]) < MAX_EXAMPLES:
+                group["examples"].append({"text": place["text"], "file": place["file"], "line": place["line"]})
+    result = [{"name": name, "arg": arg, "count": len(g["texts"]), "examples": g["examples"]}
+              for (name, arg), g in groups.items()]
+    return sorted(result, key=lambda g: (-g["count"], g["name"], g["arg"]))
+
+
+def _text_groups(pending: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Une entrée par texte distinct avec tous ses endroits, dans l'ordre du premier endroit."""
+    by_text: Dict[str, List[Dict[str, Any]]] = {}
+    for place in pending:
+        by_text.setdefault(place["text"], []).append(
+            {k: place[k] for k in ("file", "line", "column", "line_content", "owner", "arg")})
+    return [{"id": "T%d" % n, "text": text, "places": places}
+            for n, (text, places) in enumerate(by_text.items(), 1)]
 
 
 # -- écriture de .i18n_kit.json ----------------------------------------------
