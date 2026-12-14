@@ -19,8 +19,17 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
 """
 
+import os
 import re
-from typing import Optional
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, Iterable, List, Optional, Set, Tuple
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from .config import UI_CONTEXT_PATTERNS  # noqa: E402
+from .utils import blank_spans, log_call_spans, mask_literals, non_code_spans  # noqa: E402
 
 FORM_KINDS = ("format", "identifier", "path", "mime", "command", "template", "sql")
 
@@ -58,3 +67,205 @@ def form_reason(text: str) -> Optional[str]:
     if _SQL_ORDER.match(stripped):
         return "sql"
     return None
+
+
+# -- lecture des fonctions du plugin ---------------------------------------------
+
+@dataclass(frozen=True)
+class ArgVerdict:
+    """Ce que fait une fonction du plugin de son argument de rang donné."""
+    kind: str                 # "technical" | "ui" | "unknown"
+    why: str                  # "log" | "compare" | "unused" | "ui" | "nodef" | "other"
+    file: Optional[str]       # fichier (relatif, '/') de la preuve : usage décisif ou définition
+    line: Optional[int]
+    function: str             # fonction dont le paramètre décide (après transmission éventuelle)
+
+
+_DEF_FUNCTION = re.compile(r'^\s*(?:local\s+)?function\s+([A-Za-z_][\w.:]*)\s*\(([^)]*)\)')
+_DEF_ASSIGNED = re.compile(r'^\s*(?:local\s+)?([A-Za-z_][\w.]*)\s*=\s*function\s*\(([^)]*)\)')
+_OPENERS = re.compile(r'\b(function|if|do|repeat)\b')
+_CLOSERS = re.compile(r'\b(end|until)\b')
+_PRINT = re.compile(r'\bprint\s*\(')
+_LOC = re.compile(r'\bLOC\b')
+_CALLEE = re.compile(r'([A-Za-z_][\w.:]*)\s*$')
+# Appels transparents : on regarde l'appel qui les contient
+_TRANSPARENT = {"tostring"}
+_MAX_DEPTH = 2
+
+
+@dataclass
+class _Definition:
+    file: str
+    line: int                 # 1-based, ligne de la définition
+    params: List[str]
+    start_col: int            # colonne qui suit la liste des paramètres sur la ligne de définition
+
+
+def _code_lines(lines: List[str]) -> Tuple[List[str], List[str]]:
+    """(code sans commentaires, code sans commentaires ni littéraux) de chaque ligne."""
+    state = None
+    plain, masked = [], []
+    for line in lines:
+        spans, state = non_code_spans(line, state)
+        code = blank_spans(line, spans)
+        plain.append(code)
+        masked.append(mask_literals(code))
+    return plain, masked
+
+
+class FunctionIndex:
+    """Définitions des fonctions d'un plugin, et suivi d'un paramètre dans leur corps."""
+
+    def __init__(self, sources: Dict[str, List[str]]):
+        self._plain: Dict[str, List[str]] = {}
+        self._masked: Dict[str, List[str]] = {}
+        self._defs: Dict[str, List[_Definition]] = {}
+        self._cache: Dict[Tuple[str, int], ArgVerdict] = {}
+        for rel, lines in sources.items():
+            rel = rel.replace("\\", "/")
+            plain, masked = _code_lines(lines)
+            self._plain[rel], self._masked[rel] = plain, masked
+            for i, code in enumerate(masked):
+                m = _DEF_FUNCTION.match(code) or _DEF_ASSIGNED.match(code)
+                if not m:
+                    continue
+                name = m.group(1)
+                params = [p.strip() for p in m.group(2).split(",") if p.strip()]
+                if ":" in name:
+                    params = ["self"] + params
+                self._defs.setdefault(name, []).append(_Definition(rel, i + 1, params, m.end()))
+
+    @classmethod
+    def from_plugin(cls, plugin_path: str, exclude_files: Iterable[str] = ()) -> "FunctionIndex":
+        excluded = set(exclude_files)
+        sources = {}
+        for path in sorted(Path(plugin_path).rglob("*.lua")):
+            if path.name in excluded:
+                continue
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    sources[path.relative_to(plugin_path).as_posix()] = f.read().splitlines()
+            except OSError:
+                continue
+        return cls(sources)
+
+    def defined(self, owner: Optional[str]) -> bool:
+        """Vrai si le nom complet a exactement une définition dans le plugin."""
+        return bool(owner) and len(self._defs.get(owner, [])) == 1
+
+    def verdict(self, owner: str, arg: int) -> ArgVerdict:
+        """Verdict sur l'argument de rang arg (0 = premier) de owner, mis en cache."""
+        key = (owner, arg)
+        if key not in self._cache:
+            self._cache[key] = self._verdict(owner, arg, set(), 0)
+        return self._cache[key]
+
+    # -- interne -----------------------------------------------------------------
+
+    def _verdict(self, owner: str, arg: int, seen: Set[Tuple[str, int]], depth: int) -> ArgVerdict:
+        if not self.defined(owner):
+            return ArgVerdict("unknown", "nodef", None, None, owner)
+        d = self._defs[owner][0]
+        if (owner, arg) in seen or depth > _MAX_DEPTH:
+            return ArgVerdict("unknown", "other", d.file, d.line, owner)
+        seen = seen | {(owner, arg)}
+        rank = arg + (1 if ":" in owner else 0)
+        if rank >= len(d.params) or d.params[rank] == "...":
+            return ArgVerdict("unknown", "other", d.file, d.line, owner)
+        body = self._body(d)
+        if body is None:
+            return ArgVerdict("unknown", "other", d.file, d.line, owner)
+        name = d.params[rank]
+        word = re.compile(r'(?<![\w.:])' + re.escape(name) + r'\b')
+        # Paramètre réaffecté ou masqué (`nom = …`, `local nom`) : il ne porte plus forcément le
+        # texte. Un champ de table `nom = nom,` (virgule finale) n'est pas une réaffectation.
+        reassigned = re.compile(r'^\s*(?:local\s+' + re.escape(name) + r'\b|' + re.escape(name)
+                                + r'\s*=(?!=))')
+        for line_no, _col in body[1:]:
+            masked = self._masked[d.file][line_no - 1]
+            if reassigned.match(masked) and not masked.rstrip().endswith((",", ";")):
+                return ArgVerdict("unknown", "other", d.file, line_no, owner)
+        found: List[Tuple[str, Optional[ArgVerdict], int]] = []   # (classe, verdict transmis, ligne)
+        open_call = None
+        for line_no, start_col in body:
+            plain = self._plain[d.file][line_no - 1]
+            masked = self._masked[d.file][line_no - 1]
+            spans, open_call = log_call_spans(plain, open_call)
+            for m in word.finditer(masked, start_col):
+                found.append(self._classify(m.start(), m.end(), masked, spans, seen, depth) + (line_no,))
+        if not found:
+            return ArgVerdict("technical", "unused", d.file, d.line, owner)
+        for cls, sub, line_no in found:
+            if cls == "ui" or (sub and sub.kind == "ui"):
+                return sub if sub and sub.kind == "ui" else ArgVerdict("ui", "ui", d.file, line_no, owner)
+        unsure = [(cls, sub, n) for cls, sub, n in found
+                  if not (cls in ("log", "compare") or (sub and sub.kind == "technical"))]
+        if unsure:
+            _cls, sub, line_no = unsure[0]
+            return ArgVerdict("unknown", "other", d.file, line_no, owner)
+        cls, sub, line_no = found[0]
+        if sub:
+            return sub
+        why = "log" if any(c == "log" or (s and s.why == "log") for c, s, _n in found) else "compare"
+        first = next((n for c, _s, n in found if c == why), line_no)
+        return ArgVerdict("technical", why, d.file, first, owner)
+
+    def _body(self, d: _Definition) -> Optional[List[Tuple[int, int]]]:
+        """(n° de ligne, colonne de départ) du corps, jusqu'au end qui ferme ; None sans fin."""
+        masked = self._masked[d.file]
+        depth = 0
+        lines = []
+        for i in range(d.line - 1, len(masked)):
+            code = masked[i]
+            depth += len(_OPENERS.findall(code)) - len(_CLOSERS.findall(code))
+            lines.append((i + 1, d.start_col if i == d.line - 1 else 0))
+            if depth <= 0:
+                return lines
+        return None
+
+    def _classify(self, start: int, end: int, masked: str, spans: List[Tuple[int, int]],
+                  seen: Set[Tuple[str, int]], depth: int) -> Tuple[str, Optional[ArgVerdict]]:
+        """Classe un usage : (« log » | « compare » | « ui » | « call » | « other », verdict transmis)."""
+        if any(a <= start < b for a, b in spans) or _inside_call(masked, start, _PRINT):
+            return "log", None
+        before, after = masked[:start].rstrip(), masked[end:].lstrip()
+        if before.endswith(("==", "~=")) or after.startswith(("==", "~=")):
+            return "compare", None
+        if _LOC.search(masked) or any(pattern.search(masked) for _name, pattern in UI_CONTEXT_PATTERNS):
+            return "ui", None
+        call = _enclosing_call(masked, start)
+        while call and call[0] in _TRANSPARENT:
+            call = _enclosing_call(masked, call[2])
+        if call and self.defined(call[0]):
+            return "call", self._verdict(call[0], call[1], seen, depth + 1)
+        return "other", None
+
+
+def _enclosing_call(masked: str, pos: int) -> Optional[Tuple[str, int, int]]:
+    """(fonction appelée, rang de l'argument, position du nom) de l'appel qui contient pos."""
+    level, commas = 0, 0
+    for i in range(pos - 1, -1, -1):
+        ch = masked[i]
+        if ch in ")]}":
+            level += 1
+        elif ch in "([{":
+            if level == 0:
+                if ch != "(":
+                    return None
+                m = _CALLEE.search(masked[:i])
+                return (m.group(1), commas, m.start(1)) if m else None
+            level -= 1
+        elif ch == "," and level == 0:
+            commas += 1
+    return None
+
+
+def _inside_call(masked: str, pos: int, pattern: re.Pattern) -> bool:
+    """Vrai si pos est dans les parenthèses d'un appel repéré par pattern (ex. print)."""
+    for m in pattern.finditer(masked[:pos]):
+        level = 0
+        for ch in masked[m.end() - 1:pos]:
+            level += {"(": 1, ")": -1}.get(ch, 0)
+        if level > 0:
+            return True
+    return False
