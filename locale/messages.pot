@@ -6580,3 +6580,55 @@ msgstr ""
 #: tools/extractor/config.py
 msgid "AVERTISSEMENT: entrée invalide ignorée dans '{key}' ({value}) ({path})"
 msgstr ""
+
+#: tools/extractor/output.py
+msgid "✓ Textes à vérifier     : {path} ({n})"
+msgstr ""
+
+#: tools/extractor/main.py
+msgid "{n} textes"
+msgstr ""
+
+#: tools/extractor/main.py
+msgid "Textes à vérifier"
+msgstr ""
+
+#: tools/extractor/main.py
+msgid "Ignorés par décision"
+msgstr ""
+
+#: tools/extractor/main.py
+msgid "⚠ {n} textes à vérifier : voir extraction_report.txt ou la page « À vérifier » de la GUI"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Clés LOC existantes        : {existing_loc_count} (déjà localisées, non modifiées)\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Textes à vérifier          : {var0}\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Ignorés par décision       : {var0}\n\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "À VÉRIFIER ({n}) : textes peut-être affichés, laissés tels quels\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Trancher dans la page « À vérifier » de la GUI, ou dans .i18n_kit.json :\n  review.translate / review.ignore : [{\"file\": \"x.lua\", \"text\": \"…\"}]\n  display_functions : {\"maFonction\": [rang de l'argument affiché]}\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "{owner} (arg. {arg})"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "      Propriétaire : {owner}\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "      LIGNE        : {line}\n"
+msgstr ""

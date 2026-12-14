@@ -10,6 +10,7 @@ from tools.applicator.main import process_plugin_directory
 from tools.extractor.config import PluginRules
 from tools.extractor.engine import LocalizableStringExtractor
 from tools.extractor.main import run_extraction
+from tools.extractor.output import REVIEW_FILE_NAME
 from tools.extractor.utils import is_safe_owner, is_table_index, is_technical_owner
 
 ISSUE_51_CASES = '''table.insert(warnings, "Case01 table insert message")
@@ -190,6 +191,41 @@ def test_large_statement_is_fast(tmp_path):
     extractor = _run(tmp_path, {"UI.lua": source})
     assert len(extractor.to_review) == 2000
     assert time.perf_counter() - started < 5
+
+
+# --- Sorties (Tâche 5) -------------------------------------------------------
+
+def _extract_session(tmp_path, source):
+    plugin = _plugin(tmp_path, {"UI.lua": source})
+    out = tmp_path / "out"
+    extractor = run_extraction(str(plugin), str(out), "$$$/Test", "en", [], 3, True, silent=True)
+    return extractor, next(out.iterdir())
+
+
+def test_run_extraction_returns_extractor(tmp_path):
+    extractor, _session = _extract_session(tmp_path, 'return "Case04 returned status text"\n')
+    assert isinstance(extractor, LocalizableStringExtractor)
+    assert extractor.stats.review_pending == 1
+
+
+def test_review_json_written(tmp_path):
+    _extractor, session = _extract_session(tmp_path, 'local x = 1\nreturn "Case04 returned status text"\n')
+    with open(session / REVIEW_FILE_NAME, encoding="utf-8") as f:
+        data = json.load(f)
+    assert data["count"] == 1
+    item = data["items"][0]
+    assert (item["file"], item["line"], item["text"], item["quote"]) == (
+        "UI.lua", 2, "Case04 returned status text", '"')
+    assert item["owner"] is None and item["arg"] is None
+
+
+def test_report_has_review_section(tmp_path):
+    _extractor, session = _extract_session(
+        tmp_path, 'title = "Plain title text"\nreturn "Case04 returned status text"\n')
+    report = (session / "extraction_report.txt").read_text(encoding="utf-8")
+    review_line = report.index('return "Case04 returned status text"')
+    detail_line = report.index('"Plain title text"')  # premier rappel : détail par fichier
+    assert review_line < detail_line
 
 
 def test_existing_keys_unchanged(toolkit_root):

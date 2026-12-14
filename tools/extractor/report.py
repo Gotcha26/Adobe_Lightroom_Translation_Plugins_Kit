@@ -11,7 +11,7 @@ texte avec statistiques, légende des émojis, détails par fichier et chaînes 
 Usage CLI :
     Non pourvu
 
-Date : 2026-11-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -20,7 +20,7 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 import os
 import sys
 from datetime import datetime
-from typing import Dict, List
+from typing import Dict, List, Optional
 from collections import defaultdict
 
 # Ajouter la racine du projet au path pour importer core
@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from core.i18n import _
 from core.paths import display_relative
 
-from .models import ExtractedString, ExtractionStats
+from .models import ExtractedString, ExtractionStats, ReviewItem
 from .utils import escape_lua_string, unescape_lua_string
 
 # Forme affichée des caractères de contrôle : un champ reste sur une ligne
@@ -67,9 +67,36 @@ class ReportGenerator:
         """Raccourcit le chemin en chemin relatif au plugin."""
         return display_relative(full_path, plugin_path)
 
+    @staticmethod
+    def _write_review_section(f, to_review: List[ReviewItem]) -> None:
+        """Section « À VÉRIFIER » : textes ni extraits ni écartés d'office (#51)."""
+        f.write("=" * 80 + "\n")
+        f.write(_("À VÉRIFIER ({n}) : textes peut-être affichés, laissés tels quels\n").format(
+            n=len(to_review)))
+        f.write("=" * 80 + "\n")
+        f.write(_("Trancher dans la page « À vérifier » de la GUI, ou dans .i18n_kit.json :\n"
+                  "  review.translate / review.ignore : [{\"file\": \"x.lua\", \"text\": \"…\"}]\n"
+                  "  display_functions : {\"maFonction\": [rang de l'argument affiché]}\n"))
+        by_file: Dict[str, List[ReviewItem]] = defaultdict(list)
+        for item in to_review:
+            by_file[item.file_path].append(item)
+        for file_path in sorted(by_file):
+            f.write(f"\n{'-' * 80}\n")
+            f.write(_("Fichier: {file_path}\n").format(file_path=file_path))
+            f.write(f"{'-' * 80}\n")
+            for item in sorted(by_file[file_path], key=lambda i: (i.line_num, i.column or 0)):
+                f.write(f'  [{item.line_num}] "{_display_text(item.text)}"\n')
+                if item.owner is not None:
+                    owner = item.owner if item.arg is None else _("{owner} (arg. {arg})").format(
+                        owner=item.owner, arg=item.arg)
+                    f.write(_("      Propriétaire : {owner}\n").format(owner=owner))
+                # Code Lua affiché tel quel
+                f.write(_("      LIGNE        : {line}\n").format(line=item.line_content[:120]))
+        f.write("\n")
+
     def generate_report(self, extracted: List[ExtractedString], spacing_metadata: Dict[str, Dict],
-                       output_path: str):
-        """Génère le rapport détaillé pour remplacement."""
+                       output_path: str, to_review: Optional[List[ReviewItem]] = None):
+        """Génère le rapport détaillé pour remplacement (et la section des textes à vérifier)."""
         # Grouper par fichier
         by_file: Dict[str, List[ExtractedString]] = defaultdict(list)
         for entry in extracted:
@@ -110,7 +137,12 @@ class ReportGenerator:
 
             # Compter les clés existantes
             existing_loc_count = sum(1 for e in extracted if e.pattern_name == "existing_loc")
-            f.write(_("Clés LOC existantes        : {existing_loc_count} (déjà localisées, non modifiées)\n\n").format(existing_loc_count=existing_loc_count))
+            f.write(_("Clés LOC existantes        : {existing_loc_count} (déjà localisées, non modifiées)\n").format(existing_loc_count=existing_loc_count))
+            f.write(_("Textes à vérifier          : {var0}\n").format(var0=self.stats.review_pending))
+            f.write(_("Ignorés par décision       : {var0}\n\n").format(var0=self.stats.review_ignored))
+
+            if to_review:
+                self._write_review_section(f, to_review)
 
             # Patterns détectés
             f.write(_("PATTERNS DÉTECTÉS\n"))

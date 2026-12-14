@@ -24,7 +24,7 @@ Usage CLI :
         --min-length N        Longueur minimale (défaut: 3)
         --no-ignore-log       NE PAS ignorer les logs
 
-Date : 2026-11-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -45,7 +45,7 @@ from core.i18n import _
 from core.defaults import DEFAULT_PREFIX
 
 from .engine import LocalizableStringExtractor
-from .output import OutputGenerator
+from .output import REVIEW_FILE_NAME, OutputGenerator
 from .report import ReportGenerator
 from .menu import show_interactive_menu
 
@@ -56,6 +56,9 @@ def run_extraction(plugin_path: str, output_dir: str, prefix: str, lang: str,
 
     Args:
         silent: Si True, supprime tous les affichages (pour utilisation dans AUTO-SYNC)
+
+    Returns:
+        L'extracteur (chaînes extraites, textes à vérifier, statistiques)
     """
 
     # Vérifier le chemin du plugin (l'appelant décide de la sortie : CLI, AUTO-SYNC…)
@@ -94,6 +97,7 @@ def run_extraction(plugin_path: str, output_dir: str, prefix: str, lang: str,
     spacing_file = os.path.join(timestamped_output_dir, "spacing_metadata.json")
     replacements_file = os.path.join(timestamped_output_dir, "replacements.json")
     report_file = os.path.join(timestamped_output_dir, "extraction_report.txt")
+    review_file = os.path.join(timestamped_output_dir, REVIEW_FILE_NAME)
 
     # Générateurs
     output_gen = OutputGenerator(plugin_path, prefix, silent=silent)
@@ -103,7 +107,9 @@ def run_extraction(plugin_path: str, output_dir: str, prefix: str, lang: str,
     output_gen.generate_plugin_strings(extractor.extracted, strings_file, lang)
     output_gen.generate_spacing_metadata(extractor.spacing_metadata, extractor.text_to_key, spacing_file)
     output_gen.generate_replacements_json(extractor.extracted, replacements_file, extractor.text_to_key)
-    report_gen.generate_report(extractor.extracted, extractor.spacing_metadata, report_file)
+    output_gen.generate_review_json(extractor.to_review, review_file)
+    report_gen.generate_report(extractor.extracted, extractor.spacing_metadata, report_file,
+                               extractor.to_review)
 
     # Préparer le résumé avec le formatteur
     formatter = OutputFormatter()
@@ -125,6 +131,8 @@ def run_extraction(plugin_path: str, output_dir: str, prefix: str, lang: str,
         _("Chaînes avec suffixes"): extractor.stats.strings_with_suffix,
         _("Lignes concaténées"): extractor.stats.concatenated_lines,
         _("Membres de concaténation"): extractor.stats.concat_members_total,
+        _("Textes à vérifier"): extractor.stats.review_pending,
+        _("Ignorés par décision"): extractor.stats.review_ignored,
     }
 
     # Afficher le résumé formaté (sauf si silent)
@@ -146,9 +154,18 @@ def run_extraction(plugin_path: str, output_dir: str, prefix: str, lang: str,
             ("spacing_metadata.json", _("{n} entrées").format(n=len(extractor.spacing_metadata)), _("Métadonnées d'espaces/suffixes")),
             ("replacements.json", _("pour Applicator"), _("Remplacement des chaînes")),
             ("extraction_report.txt", _("rapport détaillé"), _("Analyse complète")),
+            (REVIEW_FILE_NAME, _("{n} textes").format(n=extractor.stats.review_pending),
+             _("Textes à vérifier")),
         ]
 
         formatter.print_files_generated(files_generated, timestamped_output_dir, plugin_path)
+
+    # Le résumé ne doit pas laisser croire à un plugin complet (#51)
+    if not silent and extractor.stats.review_pending:
+        print(_("⚠ {n} textes à vérifier : voir extraction_report.txt ou la page « À vérifier » "
+                "de la GUI").format(n=extractor.stats.review_pending))
+
+    return extractor
 
 
 def _build_parser() -> argparse.ArgumentParser:

@@ -6964,3 +6964,55 @@ msgstr "The reference text changed since it was translated: the translation must
 #: tools/extractor/config.py
 msgid "AVERTISSEMENT: entrée invalide ignorée dans '{key}' ({value}) ({path})"
 msgstr "WARNING: invalid entry ignored in '{key}' ({value}) ({path})"
+
+#: tools/extractor/output.py
+msgid "✓ Textes à vérifier     : {path} ({n})"
+msgstr "✓ Texts to review       : {path} ({n})"
+
+#: tools/extractor/main.py
+msgid "{n} textes"
+msgstr "{n} texts"
+
+#: tools/extractor/main.py
+msgid "Textes à vérifier"
+msgstr "Texts to review"
+
+#: tools/extractor/main.py
+msgid "Ignorés par décision"
+msgstr "Ignored by decision"
+
+#: tools/extractor/main.py
+msgid "⚠ {n} textes à vérifier : voir extraction_report.txt ou la page « À vérifier » de la GUI"
+msgstr "⚠ {n} texts to review: see extraction_report.txt or the GUI \"To review\" page"
+
+#: tools/extractor/report.py
+msgid "Clés LOC existantes        : {existing_loc_count} (déjà localisées, non modifiées)\n"
+msgstr "Existing LOC keys          : {existing_loc_count} (already localized, unchanged)\n"
+
+#: tools/extractor/report.py
+msgid "Textes à vérifier          : {var0}\n"
+msgstr "Texts to review            : {var0}\n"
+
+#: tools/extractor/report.py
+msgid "Ignorés par décision       : {var0}\n\n"
+msgstr "Ignored by decision        : {var0}\n\n"
+
+#: tools/extractor/report.py
+msgid "À VÉRIFIER ({n}) : textes peut-être affichés, laissés tels quels\n"
+msgstr "TO REVIEW ({n}): texts that may be displayed, left as they are\n"
+
+#: tools/extractor/report.py
+msgid "Trancher dans la page « À vérifier » de la GUI, ou dans .i18n_kit.json :\n  review.translate / review.ignore : [{\"file\": \"x.lua\", \"text\": \"…\"}]\n  display_functions : {\"maFonction\": [rang de l'argument affiché]}\n"
+msgstr "Decide in the GUI \"To review\" page, or in .i18n_kit.json:\n  review.translate / review.ignore : [{\"file\": \"x.lua\", \"text\": \"…\"}]\n  display_functions : {\"myFunction\": [index of the displayed argument]}\n"
+
+#: tools/extractor/report.py
+msgid "{owner} (arg. {arg})"
+msgstr "{owner} (arg. {arg})"
+
+#: tools/extractor/report.py
+msgid "      Propriétaire : {owner}\n"
+msgstr "      Owner        : {owner}\n"
+
+#: tools/extractor/report.py
+msgid "      LIGNE        : {line}\n"
+msgstr "      LINE         : {line}\n"
