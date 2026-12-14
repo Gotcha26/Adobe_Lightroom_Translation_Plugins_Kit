@@ -17,7 +17,7 @@ toujours `{"error": <message traduit>}`. Le flux SSE des jobs est servi par gui.
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -34,7 +34,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import core
 from core.i18n import _, get_current_language, get_supported_languages, set_language
 from core.paths import backup_once, fresh_backup_dir, get_i18n_kit_path, set_i18n_dir, validate_plugin_path
-from gui import actions, explorer, sources, translate_export
+from gui import actions, explorer, review, sources, translate_export
 from gui.actions import NotAllowed, is_prepared, list_backup_sources
 from gui.jobs import Busy, JobManager
 from gui.translations import (_CONTROL_RE, InvalidValue, StaleVersion, UnknownKey,
@@ -326,6 +326,9 @@ class Api:
             ("GET", "/api/backups"): self._backups,
             ("GET", "/api/revert"): self._revert_info,
             ("GET", "/api/source"): self._source,
+            ("GET", "/api/review"): self._review_get,
+            ("POST", "/api/review/decide"): self._review_decide,
+            ("POST", "/api/review/rule"): self._review_rule,
         }
         # Routes paramétrées, essayées dans l'ordre après la table exacte
         self._patterns: List[Tuple[str, "re.Pattern[str]", Callable[..., Response]]] = [
@@ -491,6 +494,56 @@ class Api:
         except sources.SourceRefused as e:
             return _error(e.status, e.message)
         return 200, {"path": rel.replace("\\", "/"), "text": text}
+
+    # -- textes à vérifier (#51) -----------------------------------------
+
+    def _review_call(self, operation: Callable[[str], Dict]) -> Response:
+        """Exécute une opération de revue sur le plugin configuré, sans action en cours."""
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        try:
+            with self.jobs.exclusive():
+                return 200, operation(plugin)
+        except Busy as e:
+            return _error(409, str(e))
+        except review.RulesFileError as e:
+            return _error(422, str(e))
+
+    def _review_get(self, query, body) -> Response:
+        return self._review_call(lambda plugin: review.compute_review(plugin, self.config))
+
+    def _review_decide(self, query, body) -> Response:
+        data = body or {}
+        decision = data.get("decision")
+        if "items" in data:
+            raw = data.get("items")
+            if not isinstance(raw, list) or not all(isinstance(i, dict) for i in raw):
+                return _error(400, _("Requête invalide"))
+            items = [(i.get("text"), i.get("file")) for i in raw]
+        else:
+            items = [(data.get("text"), data.get("file"))]
+        if (decision not in review.DECISIONS or not items
+                or not all(isinstance(t, str) and t and (f is None or isinstance(f, str)) for t, f in items)):
+            return _error(400, _("Requête invalide"))
+
+        def run(plugin: str) -> Dict:
+            review.set_decisions(plugin, items, decision)
+            return {"ok": True}
+        return self._review_call(run)
+
+    def _review_rule(self, query, body) -> Response:
+        data = body or {}
+        kind, name, arg, remove = data.get("kind"), data.get("name"), data.get("arg"), data.get("remove", False)
+        if (kind not in review.RULE_KINDS or not isinstance(name, str) or not name.strip()
+                or not isinstance(remove, bool)
+                or (kind == "function" and (not isinstance(arg, int) or isinstance(arg, bool) or arg < 0))):
+            return _error(400, _("Requête invalide"))
+
+        def run(plugin: str) -> Dict:
+            review.set_rule(plugin, kind, name.strip(), arg if kind == "function" else None, remove)
+            return {"ok": True}
+        return self._review_call(run)
 
     # -- actions et jobs ------------------------------------------------
 

@@ -16,7 +16,7 @@ Aucune fonction métier interactive (input) n'est appelée.
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -87,6 +87,22 @@ def _changed_files(report: Any, plugin_path: str) -> List[str]:
     return files
 
 
+def _review_pending(session: str) -> int:
+    """Nombre de textes à vérifier relevés par une session de l'Extractor (#51)."""
+    from tools.extractor.output import REVIEW_FILE_NAME
+
+    try:
+        with open(os.path.join(session, REVIEW_FILE_NAME), encoding="utf-8") as f:
+            return int(json.load(f).get("count", 0))
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
+def _review_line(count: int) -> List[str]:
+    """Ligne de l'analyse signalant les textes à vérifier (aucune s'il n'y en a pas)."""
+    return [_("{n} textes à vérifier (voir la page À vérifier)").format(n=count)] if count else []
+
+
 def _dry_run(plugin_path: str, compare: bool) -> Dict[str, Any]:
     """Extraction temporaire + Applicator à blanc ; ne laisse aucune session derrière elle."""
     from tools.applicator.main import process_plugin_directory
@@ -111,6 +127,7 @@ def _dry_run(plugin_path: str, compare: bool) -> Dict[str, Any]:
             "files": _changed_files(report, plugin_path),
             "replacements": report.stats["total_replacements"],
             "added": [], "changed": [],
+            "review_pending": _review_pending(session),
         }
         if compare:
             old_file = os.path.join(plugin_path, get_reference_filename())
@@ -141,9 +158,10 @@ def _analyze_prepare(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]
         _("{k} lignes recevront un appel LOC").format(k=data["replacements"]),
         _("Le fichier TranslatedStrings_{ref}.txt sera installé à la racine du plugin").format(
             ref=get_reference_lang()),
-    ]
+    ] + _review_line(data["review_pending"])
     return {"title": title, "lines": lines, "backup_dir": _backup_parent(plugin_path),
-            "details": {"files": data["files"], "added": [], "changed": []}, "allowed": True, "reason": None}
+            "details": {"files": data["files"], "added": [], "changed": []}, "allowed": True, "reason": None,
+            "review_pending": data["review_pending"]}
 
 
 def _analyze_autosync(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
@@ -163,10 +181,10 @@ def _analyze_autosync(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any
         _("{c} textes modifiés → marqués à relire").format(c=len(data["changed"])),
         _("{m} fichiers Lua recevront des appels LOC").format(m=len(data["files"])),
         _("Sauvegarde automatique dans {dir}").format(dir=backup_dir),
-    ]
+    ] + _review_line(data["review_pending"])
     return {"title": title, "lines": lines, "backup_dir": backup_dir,
             "details": {"files": data["files"], "added": data["added"], "changed": data["changed"]},
-            "allowed": True, "reason": None}
+            "allowed": True, "reason": None, "review_pending": data["review_pending"]}
 
 
 def _runner_prepare(plugin_path: str, params: Optional[Dict]) -> Callable[[JobContext], Dict]:

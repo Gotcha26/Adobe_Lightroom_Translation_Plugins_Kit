@@ -6632,3 +6632,15 @@ msgstr ""
 #: tools/extractor/report.py
 msgid "      LIGNE        : {line}\n"
 msgstr ""
+
+#: gui/review.py
+msgid "Impossible de lire {path} : {error}"
+msgstr ""
+
+#: gui/review.py
+msgid "{path} doit contenir un objet JSON"
+msgstr ""
+
+#: gui/actions.py
+msgid "{n} textes à vérifier (voir la page À vérifier)"
+msgstr ""

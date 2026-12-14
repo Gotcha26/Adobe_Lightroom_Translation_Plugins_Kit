@@ -7016,3 +7016,15 @@ msgstr "      Owner        : {owner}\n"
 #: tools/extractor/report.py
 msgid "      LIGNE        : {line}\n"
 msgstr "      LINE         : {line}\n"
+
+#: gui/review.py
+msgid "Impossible de lire {path} : {error}"
+msgstr "Cannot read {path}: {error}"
+
+#: gui/review.py
+msgid "{path} doit contenir un objet JSON"
+msgstr "{path} must contain a JSON object"
+
+#: gui/actions.py
+msgid "{n} textes à vérifier (voir la page À vérifier)"
+msgstr "{n} texts to review (see the To review page)"

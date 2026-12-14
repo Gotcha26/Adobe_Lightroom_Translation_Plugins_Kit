@@ -1,0 +1,134 @@
+"""Page « À vérifier » de la GUI (#51) : calcul en mémoire, décisions écrites dans
+.i18n_kit.json, routes /api/review*, compteur dans l'analyse de Préparer / Mettre à jour.
+"""
+
+import json
+import os
+
+import pytest
+
+from gui.review import RulesFileError, compute_review, set_decision, set_decisions, set_rule
+from tests.conftest import _call
+
+RULES = ".i18n_kit.json"
+CASE04 = "Case04 returned status text"
+
+
+def _add_lua(plugin, name="Review.lua", source='return "%s"\n' % CASE04):
+    with open(os.path.join(plugin, name), "w", encoding="utf-8") as f:
+        f.write(source)
+
+
+def _rules(plugin):
+    with open(os.path.join(plugin, RULES), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def test_compute_review_lists_pending_without_session(plugin_dir):
+    _add_lua(plugin_dir)
+    result = compute_review(plugin_dir, {})
+    assert result["counts"]["pending"] == 1
+    item = result["pending"][0]
+    assert (item["file"], item["line"], item["text"]) == ("Review.lua", 1, CASE04)
+    assert result["prepared"] is True
+    assert not os.path.exists(os.path.join(plugin_dir, "__i18n_tmp__"))
+
+
+def test_decision_round_trip_keeps_other_keys(plugin_dir):
+    _add_lua(plugin_dir)
+    before = list(_rules(plugin_dir))
+    set_decision(plugin_dir, CASE04, "Review.lua", "translate")
+    data = _rules(plugin_dir)
+    assert list(data)[:len(before)] == before
+    assert data["review"]["translate"] == [{"file": "Review.lua", "text": CASE04}]
+    result = compute_review(plugin_dir, {})
+    assert result["counts"]["pending"] == 0
+    assert result["decided"]["translate"] == [{"file": "Review.lua", "text": CASE04}]
+    # Changer d'avis remplace la décision, « undo » la retire
+    set_decision(plugin_dir, CASE04, "Review.lua", "ignore")
+    assert _rules(plugin_dir)["review"] == {"translate": [], "ignore": [{"file": "Review.lua", "text": CASE04}]}
+    set_decision(plugin_dir, CASE04, "Review.lua", "undo")
+    assert compute_review(plugin_dir, {})["counts"]["pending"] == 1
+
+
+def test_everywhere_decision_and_bulk(plugin_dir):
+    _add_lua(plugin_dir, "A.lua", 'return "Shared text here"\nreturn "Other text here"\n')
+    _add_lua(plugin_dir, "B.lua", 'return "Shared text here"\n')
+    set_decision(plugin_dir, "Shared text here", None, "ignore")
+    assert _rules(plugin_dir)["review"]["ignore"] == [{"text": "Shared text here"}]
+    assert [i["text"] for i in compute_review(plugin_dir, {})["pending"]] == ["Other text here"]
+    set_decisions(plugin_dir, [("Other text here", "A.lua")], "translate")
+    assert compute_review(plugin_dir, {})["counts"] == {"pending": 0, "translate": 1, "ignore": 1}
+
+
+def test_rules_function_and_property(plugin_dir):
+    _add_lua(plugin_dir, source='mkInfoRow(f, "Server version")\nhint = "Typed hint text"\n')
+    pending = compute_review(plugin_dir, {})["pending"]
+    assert {(i["owner"], i["arg"]) for i in pending} == {("mkInfoRow", 1), ("hint", None)}
+    set_rule(plugin_dir, "function", "mkInfoRow", 1, remove=False)
+    set_rule(plugin_dir, "property", "hint", None, remove=False)
+    data = _rules(plugin_dir)
+    assert data["display_functions"] == {"mkInfoRow": [1]}
+    assert data["display_properties"] == ["hint"]
+    result = compute_review(plugin_dir, {})
+    assert result["counts"]["pending"] == 0
+    assert result["decided"]["functions"] == {"mkInfoRow": [1]}
+    set_rule(plugin_dir, "function", "mkInfoRow", 1, remove=True)
+    assert "mkInfoRow" not in _rules(plugin_dir).get("display_functions", {})
+
+
+def test_unreadable_rules_file_is_left_intact(plugin_dir):
+    path = os.path.join(plugin_dir, RULES)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("{ not json")
+    with pytest.raises(RulesFileError):
+        set_decision(plugin_dir, CASE04, None, "ignore")
+    with open(path, encoding="utf-8") as f:
+        assert f.read() == "{ not json"
+
+
+def test_missing_rules_file_is_created(plugin_dir):
+    os.remove(os.path.join(plugin_dir, RULES))
+    set_decision(plugin_dir, CASE04, "Review.lua", "ignore")
+    assert _rules(plugin_dir) == {"review": {"translate": [], "ignore": [{"file": "Review.lua", "text": CASE04}]}}
+
+
+# --- Routes ------------------------------------------------------------------
+
+def test_review_routes(server, plugin_dir):
+    assert _call(server, "GET", "/api/review")[0] == 400
+    _add_lua(plugin_dir)
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    status, body, _ = _call(server, "GET", "/api/review")
+    assert status == 200 and body["counts"]["pending"] == 1
+    assert _call(server, "POST", "/api/review/decide", {"text": CASE04, "decision": "nope"})[0] == 400
+    assert _call(server, "POST", "/api/review/decide", {"decision": "ignore"})[0] == 400
+    status, body, _ = _call(server, "POST", "/api/review/decide",
+                            {"text": CASE04, "file": "Review.lua", "decision": "translate"})
+    assert status == 200 and body == {"ok": True}
+    status, _body, _ = _call(server, "POST", "/api/review/decide",
+                             {"items": [{"text": CASE04, "file": "Review.lua"}], "decision": "undo"})
+    assert status == 200
+    assert _call(server, "POST", "/api/review/rule",
+                 {"kind": "function", "name": "mkInfoRow", "arg": 1, "remove": False})[0] == 200
+    assert _call(server, "POST", "/api/review/rule", {"kind": "macro", "name": "x"})[0] == 400
+    with server.jobs.exclusive():
+        assert _call(server, "GET", "/api/review")[0] == 409
+        assert _call(server, "POST", "/api/review/decide",
+                     {"text": CASE04, "file": None, "decision": "ignore"})[0] == 409
+    with open(os.path.join(plugin_dir, RULES), "w", encoding="utf-8") as f:
+        f.write("{ not json")
+    assert _call(server, "POST", "/api/review/decide",
+                 {"text": CASE04, "file": None, "decision": "ignore"})[0] == 422
+
+
+def test_analysis_reports_pending_count(server, plugin_dir):
+    _add_lua(plugin_dir)
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    status, ana, _ = _call(server, "POST", "/api/actions/autosync/analyze")
+    assert status == 200 and ana["review_pending"] == 1 and ana["allowed"]
+    for name in os.listdir(plugin_dir):
+        if name.startswith("TranslatedStrings_"):
+            os.remove(os.path.join(plugin_dir, name))
+    status, ana, _ = _call(server, "POST", "/api/actions/prepare/analyze")
+    assert status == 200 and ana["review_pending"] == 1 and ana["allowed"]

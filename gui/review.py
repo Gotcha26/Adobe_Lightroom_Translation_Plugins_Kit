@@ -1,0 +1,175 @@
+"""
+Nom du fichier : review.py
+
+Dépendances : gui.actions, tools.extractor, core.defaults, core.i18n
+
+Description :
+Page « À vérifier » de l'interface web (#51). compute_review lance l'Extractor en mémoire
+(aucune session écrite) et renvoie les textes ni extraits ni écartés d'office, avec les
+décisions déjà prises. set_decision, set_decisions et set_rule écrivent ces décisions dans
+<plugin>/.i18n_kit.json, lu par la console comme par la GUI : les autres clés du fichier et
+leur ordre sont gardés, l'écriture est atomique, un fichier illisible n'est jamais réécrit
+(RulesFileError).
+
+Usage CLI :
+    Non pourvu
+
+Date : 2026-12-14
+GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
+Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
+
+"""
+
+import json
+import os
+import tempfile
+from typing import Any, Dict, List, Optional, Tuple
+
+from core.defaults import PLUGIN_RULES_FILE
+from core.i18n import _
+from gui.actions import is_prepared
+from tools.extractor.config import normalize_rel_path
+
+DECISIONS = ("translate", "ignore", "undo")
+RULE_KINDS = ("function", "property")
+
+
+class RulesFileError(Exception):
+    """Fichier .i18n_kit.json illisible ou qui ne contient pas un objet JSON."""
+
+
+def _decision_dict(text: str, file: Optional[str]) -> Dict[str, str]:
+    return {"file": file, "text": text} if file else {"text": text}
+
+
+def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
+    """Textes à vérifier et décisions prises, d'après une extraction en mémoire."""
+    from core.defaults import DEFAULT_PREFIX
+    from tools.extractor.engine import LocalizableStringExtractor
+
+    extractor = LocalizableStringExtractor(
+        plugin,
+        prefix=DEFAULT_PREFIX,
+        min_length=config.get("min_length", 3),
+        exclude_files=config.get("exclude_files") or [],
+        ignore_log=config.get("ignore_log", True),
+    )
+    extractor.extract_all()
+    rules = extractor.rules
+    pending = [{
+        "file": i.file_path, "line": i.line_num, "column": i.column, "quote": i.quote,
+        "text": i.text, "line_content": i.line_content, "owner": i.owner, "arg": i.arg,
+    } for i in sorted(extractor.to_review, key=lambda i: (i.file_path, i.line_num, i.column or 0))]
+    translate = [_decision_dict(d.text, d.file) for d in rules.review_translate]
+    ignore = [_decision_dict(d.text, d.file) for d in rules.review_ignore]
+    return {
+        "pending": pending,
+        "decided": {
+            "translate": translate,
+            "ignore": ignore,
+            "functions": {name: sorted(args) for name, args in sorted(rules.display_functions.items())},
+            "properties": sorted(rules.display_properties),
+        },
+        "counts": {"pending": len(pending), "translate": len(translate), "ignore": len(ignore)},
+        "prepared": is_prepared(plugin),
+    }
+
+
+# -- écriture de .i18n_kit.json ----------------------------------------------
+
+def _rules_path(plugin: str) -> str:
+    return os.path.join(plugin, PLUGIN_RULES_FILE)
+
+
+def _read_rules(plugin: str) -> Dict[str, Any]:
+    path = _rules_path(plugin)
+    if not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:
+        raise RulesFileError(_("Impossible de lire {path} : {error}").format(path=path, error=exc))
+    if not isinstance(data, dict):
+        raise RulesFileError(_("{path} doit contenir un objet JSON").format(path=path))
+    return data
+
+
+def _write_rules(plugin: str, data: Dict[str, Any]) -> None:
+    """Écriture atomique : fichier temporaire du même dossier, puis remplacement."""
+    path = _rules_path(plugin)
+    fd, tmp = tempfile.mkstemp(prefix=".i18n_kit.", suffix=".tmp", dir=plugin)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
+def _review_lists(data: Dict[str, Any]) -> Dict[str, List]:
+    """Objet review du fichier, avec ses deux listes (créées ou réparées si besoin)."""
+    review = data.get("review")
+    if not isinstance(review, dict):
+        review = {}
+        data["review"] = review
+    for kind in ("translate", "ignore"):
+        if not isinstance(review.get(kind), list):
+            review[kind] = []
+    return review
+
+
+def _apply(review: Dict[str, List], text: str, file: Optional[str], decision: str) -> None:
+    file = normalize_rel_path(file) if file else None
+    for kind in ("translate", "ignore"):
+        review[kind] = [entry for entry in review[kind] if not (
+            isinstance(entry, dict) and entry.get("text") == text
+            and (normalize_rel_path(entry["file"]) if entry.get("file") else None) == file)]
+    if decision != "undo":
+        review[decision].append(_decision_dict(text, file))
+
+
+def set_decisions(plugin: str, items: List[Tuple[str, Optional[str]]], decision: str) -> None:
+    """Applique une même décision à plusieurs textes (text, file) ; une seule écriture."""
+    if decision not in DECISIONS:
+        raise ValueError(decision)
+    data = _read_rules(plugin)
+    review = _review_lists(data)
+    for text, file in items:
+        _apply(review, text, file, decision)
+    _write_rules(plugin, data)
+
+
+def set_decision(plugin: str, text: str, file: Optional[str], decision: str) -> None:
+    """« translate », « ignore » ou « undo » pour un texte, dans un fichier ou tout le plugin."""
+    set_decisions(plugin, [(text, file)], decision)
+
+
+def set_rule(plugin: str, kind: str, name: str, arg: Optional[int], remove: bool) -> None:
+    """Ajoute ou retire une fonction affichée (nom + rang) ou une propriété affichée."""
+    if kind not in RULE_KINDS or not name or (kind == "function" and (
+            not isinstance(arg, int) or isinstance(arg, bool) or arg < 0)):
+        raise ValueError(kind)
+    data = _read_rules(plugin)
+    if kind == "function":
+        functions = data.get("display_functions")
+        if not isinstance(functions, dict):
+            functions = {}
+            data["display_functions"] = functions
+        args = [a for a in functions.get(name, []) if a != arg] if isinstance(functions.get(name), list) else []
+        if not remove:
+            args = sorted(args + [arg])
+        if args:
+            functions[name] = args
+        else:
+            functions.pop(name, None)
+    else:
+        properties = data.get("display_properties")
+        if not isinstance(properties, list):
+            properties = []
+            data["display_properties"] = properties
+        properties[:] = [p for p in properties if p != name] + ([] if remove else [name])
+    _write_rules(plugin, data)
