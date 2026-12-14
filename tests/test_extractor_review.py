@@ -2,8 +2,60 @@
 « à vérifier », jamais oublié sans bruit.
 """
 
+import json
+import os
+import time
+
+from tools.applicator.main import process_plugin_directory
 from tools.extractor.config import PluginRules
+from tools.extractor.engine import LocalizableStringExtractor
+from tools.extractor.main import run_extraction
 from tools.extractor.utils import is_safe_owner, is_table_index, is_technical_owner
+
+ISSUE_51_CASES = '''table.insert(warnings, "Case01 table insert message")
+progressScope:setCaption("Case02 caption method call")
+local reason = "Case03 local variable message"
+return "Case04 returned status text"
+addRow("Case05 helper label:", value)
+local LABELS = { "Case06 list entry one", "Case06 list entry two" }
+value_or = flag and "Case07 ternary text one" or "Case07 ternary text two"
+title = LrView.bind {
+    keys = { "a" },
+    operation = function()
+        return "Case08 inside bound title"
+    end,
+},
+LrDialogs.message(LOC "$$$/T/A=Title",
+    LOC "$$$/T/B=Body" .. " " .. count
+    .. " Case09 continuation starting with dots")
+x = { title = "Case10 plain title control" }
+local msg = string.format("Case11 format %d photos", n)
+f:static_text { title = "Case12 static text control" }
+tooltip = hint or "Case13 tooltip fallback control"
+'''
+
+
+def _plugin(tmp_path, files, rules=None):
+    plugin = tmp_path / "test.lrplugin"
+    plugin.mkdir(exist_ok=True)
+    for name, source in files.items():
+        (plugin / name).write_text(source, encoding="utf-8")
+    if rules is not None:
+        (plugin / ".i18n_kit.json").write_text(json.dumps(rules), encoding="utf-8")
+    return plugin
+
+
+def _run(tmp_path, files, rules=None):
+    extractor = LocalizableStringExtractor(str(_plugin(tmp_path, files, rules)), prefix="$$$/Test")
+    extractor.extract_all()
+    return extractor
+
+
+def _classify(tmp_path, source, rules=None, name="UI.lua"):
+    """(textes extraits triés, textes à vérifier triés) pour un fichier unique."""
+    extractor = _run(tmp_path, {name: source}, rules)
+    extracted = sorted(e.base_text for e in extractor.extracted if e.pattern_name != "existing_loc")
+    return extracted, sorted(item.text for item in extractor.to_review)
 
 
 def _span(line, literal):
@@ -43,3 +95,111 @@ def test_is_technical_owner():
     assert is_technical_owner("requireAll") is False
     assert is_technical_owner("addRow") is False
     assert is_technical_owner(None) is False
+
+
+# --- Classement dans le moteur (Tache 4) --------------------------------------
+
+def test_issue_cases(tmp_path):
+    extracted, review = _classify(tmp_path, ISSUE_51_CASES)
+    assert extracted == [
+        "Case02 caption method call",
+        "Case09 continuation starting with dots",
+        "Case10 plain title control",
+        "Case12 static text control",
+        "Case13 tooltip fallback control",
+    ]
+    assert review == sorted([
+        "Case01 table insert message",
+        "Case03 local variable message",
+        "Case04 returned status text",
+        "Case05 helper label:",
+        "Case06 list entry one", "Case06 list entry two",
+        "Case07 ternary text one", "Case07 ternary text two",
+        "Case08 inside bound title",
+        "Case11 format %d photos",
+    ])
+
+
+def test_display_function_rule(tmp_path):
+    source = 'addRow("Case05 helper label:", value)\n'
+    extracted, review = _classify(tmp_path, source, {"display_functions": {"addRow": [0]}})
+    assert extracted == ["Case05 helper label:"] and review == []
+
+
+def test_multiline_call_owner(tmp_path):
+    source = 'mkInfoRow(f,\n    "Server version")\n'
+    extracted, review = _classify(tmp_path, source, {"display_functions": {"mkInfoRow": [1]}})
+    assert extracted == ["Server version"] and review == []
+    extractor = _run(tmp_path, {"UI.lua": source}, {})
+    assert [(i.text, i.owner, i.arg, i.line_num) for i in extractor.to_review] == [
+        ("Server version", "mkInfoRow", 1, 2)]
+
+
+def test_write_access_name(tmp_path):
+    source = 'catalog:withWriteAccessDo("Update photo rating", function()\n  x = 1\nend)\n'
+    assert _classify(tmp_path, source) == (["Update photo rating"], [])
+
+
+def test_never_listed(tmp_path):
+    source = (
+        'local v = t["Some Key"]\n'
+        'local m = require("Some Module")\n'
+        'local p = LrPathUtils.child(dir, "Some File.txt")\n'
+        'if x == "Some text" then end\n'
+        'log:info("Some text here")\n'
+        'local s = s:gsub("%s+$", "")\n'
+        '-- "commented text"\n'
+    )
+    assert _classify(tmp_path, source) == ([], [])
+
+
+def test_ignore_decision_beats_safe_context(tmp_path):
+    files = {"A.lua": 'title = "Status"\n', "B.lua": 'title = "Status"\n'}
+    extractor = _run(tmp_path, files, {"review": {"ignore": [{"file": "A.lua", "text": "Status"}]}})
+    assert [e.file_path for e in extractor.extracted] == ["B.lua"]
+    assert extractor.stats.review_ignored == 1
+
+
+def test_translate_decision_is_applied(tmp_path):
+    plugin = _plugin(tmp_path, {"UI.lua": 'return "Case04 returned status text"\n'},
+                     {"review": {"translate": [{"text": "Case04 returned status text"}]}})
+    out = tmp_path / "out"
+    run_extraction(str(plugin), str(out), "$$$/Test", "en", [], 3, True, silent=True)
+    session = next(out.iterdir())
+    ok, report = process_plugin_directory(str(plugin), str(session), dry_run=False,
+                                          create_backup=False, silent=True)
+    assert ok and report.stats["total_replacements"] == 1
+    text = (plugin / "UI.lua").read_text(encoding="utf-8")
+    assert text.startswith('return LOC "$$$/Test/') and text.endswith('=Case04 returned status text"\n')
+
+
+def test_ui_block_inside_open_call(tmp_path):
+    source = ('catalog:withWriteAccessDo("Do it", function()\n'
+              '    LrDialogs.message("First line",\n'
+              '        "Second line")\n'
+              'end)\n')
+    extractor = _run(tmp_path, {"UI.lua": source})
+    assert sorted(e.base_text for e in extractor.extracted) == ["Do it", "First line", "Second line"]
+    assert extractor.to_review == []
+
+
+def test_large_statement_is_fast(tmp_path):
+    body = ''.join('    local s = "Line text %d"\n' % i for i in range(2000))
+    source = 'catalog:withWriteAccessDo("Big job", function()\n' + body + 'end)\n'
+    started = time.perf_counter()
+    extractor = _run(tmp_path, {"UI.lua": source})
+    assert len(extractor.to_review) == 2000
+    assert time.perf_counter() - started < 5
+
+
+def test_existing_keys_unchanged(toolkit_root):
+    plugin = os.path.join(toolkit_root, "tests", "fixtures", "plugin.lrplugin")
+    extractor = LocalizableStringExtractor(plugin, prefix="$$$/Test")
+    extractor.extract_all()
+    assert sorted({e.suggested_key for e in extractor.extracted}) == [
+        "$$$/Test/Dialog/ApiDialog", "$$$/Test/Dialog/DialogSubfolder",
+        "$$$/Test/Export/CannotOpenFile", "$$$/Test/Export/CannotUpload",
+        "$$$/Test/Export/CheckPath", "$$$/Test/Export/Existing",
+        "$$$/Test/Export/Export", "$$$/Test/Export/Starting",
+        "$$$/Test/Export/Uploaded", "$$$/Test/Info/TestPlugin",
+    ]

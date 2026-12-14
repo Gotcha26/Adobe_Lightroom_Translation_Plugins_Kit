@@ -11,7 +11,7 @@ qui analyse les fichiers Lua, gère les contextes multi-lignes, les concaténati
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -20,6 +20,7 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 import os
 import sys
 import re
+from bisect import bisect_right
 from pathlib import Path
 from dataclasses import replace
 from typing import Dict, List, Tuple, Optional
@@ -29,10 +30,12 @@ from typing import Dict, List, Tuple, Optional
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from core.i18n import _
 
-from .config import IGNORE_EXACT, UI_CONTEXT_PATTERNS, load_plugin_rules
+from .config import (IGNORE_EXACT, UI_CONTEXT_PATTERNS, decision_matches, load_plugin_rules,
+                     normalize_rel_path)
 from core.defaults import DEFAULT_PREFIX
-from .models import ExtractedString, ExtractionStats
+from .models import ExtractedString, ExtractionStats, ReviewItem
 from .utils import (
+    all_quoted_literals, literal_owner, is_table_index, is_safe_owner, is_technical_owner,
     extract_spacing, extract_all_string_literals, is_line_concatenated,
     extract_suffix, is_technical_string, generate_loc_key, generate_replacement_code,
     is_in_technical_context, is_non_ui_position, unescape_lua_string, has_undecoded_escape,
@@ -46,6 +49,10 @@ from .utils import (
 # au premier délimiteur identique non échappé.
 # Groupes : 1 délimiteur, 2 clé, 3 valeur.
 _EXISTING_LOC_START = re.compile(r"""\bLOC\s*\(?\s*["']\$\$\$/""")
+# Fenêtre de lignes lue autour d'un littéral pour son propriétaire et sa position
+_OWNER_WINDOW_BEFORE = 20
+_OWNER_WINDOW_AFTER = 2
+
 _EXISTING_LOC_PATTERN = re.compile(
     r"""\bLOC\s*\(?\s*(["'])(\$\$\$/[^=]+)=((?:\\.|(?!\1)[^\\])+)\1""")
 
@@ -192,8 +199,13 @@ class LocalizableStringExtractor:
         # Avertissements de l'analyse (déjà affichés), ex. appel de log jamais refermé
         self.warnings: List[str] = []
 
+        # Textes ni extraits ni écartés d'office : à vérifier par l'utilisateur (#51)
+        self.to_review: List[ReviewItem] = []
+
         # Contexte multi-ligne
         self.multi_line_ctx = MultiLineContext()
+        # Instruction en cours (parenthèses suivies) pour le classement des littéraux
+        self.stmt_ctx = MultiLineContext()
 
     def _blank_log_calls(self, text: str, open_call: Optional[Tuple[str, int]] = None
                          ) -> Tuple[str, Optional[Tuple[str, int]]]:
@@ -224,6 +236,15 @@ class LocalizableStringExtractor:
         return (has_undecoded_escape(real_text)
                 or is_technical_string(real_text, line_context,
                                        self.button_rules if button else self.rules))
+
+    def _decided_ignore(self, original_text: str, rel_path: str) -> bool:
+        """Vrai (et compté) si une décision « Ne pas traduire » vise ce littéral (forme source)."""
+        if not self.rules.review_ignore:
+            return False
+        if decision_matches(self.rules.review_ignore, unescape_lua_string(original_text), rel_path):
+            self.stats.review_ignored += 1
+            return True
+        return False
 
     def _find_non_localized_strings(self, line: str) -> List[Tuple[str, int, int]]:
         """
@@ -275,6 +296,9 @@ class LocalizableStringExtractor:
 
         file_has_strings = False
         self.multi_line_ctx.reset()
+        self.stmt_ctx.reset()
+        # Lignes traitées par le chemin des contextes sûrs
+        handled_lines: set = set()
         # Commentaire bloc ou chaîne longue ouvert en fin de ligne précédente
         # (voir non_code_spans), None hors de ces blocs
         block_state = None
@@ -309,54 +333,17 @@ class LocalizableStringExtractor:
             if not code_line.strip():
                 continue  # Ligne vide, entièrement en commentaire ou dans un log
 
-            # Gestion du contexte multi-ligne en cours
-            if self.multi_line_ctx.active:
-                is_complete = self.multi_line_ctx.add_line(line_num, code_line, line)
-                if is_complete:
-                    # Traiter le bloc complet
-                    # Extraire les chaînes du bloc combiné avec le contexte pour retrouver les lignes
-                    extracted_from_block = self._extract_from_combined_block(
-                        self.multi_line_ctx, rel_path, file_name
-                    )
-                    self.multi_line_ctx.reset()
-                    if extracted_from_block:
-                        file_has_strings = True
-                continue
-
-            # EXTRACTION DES LOC EXISTANTS (même sans UI_CONTEXT_PATTERN)
-            has_existing_loc = _EXISTING_LOC_START.search(code_line) is not None
-            if has_existing_loc:
-                self._extract_existing_loc(code_line, rel_path, file_name, line_num, line_stripped)
+            # Contextes sûrs (chemin historique) ; les lignes qu'il traite sont
+            # exclues du classement des autres littéraux
+            handled, extracted = self._handle_ui_line(
+                code_line, line, line_stripped, rel_path, file_name, line_num)
+            if handled:
+                handled_lines.add(line_num)
+            if extracted:
                 file_has_strings = True
 
-            # Vérifier si la ligne contient un contexte UI
-            matched_pattern = None
-            for pattern_name, pattern_re in UI_CONTEXT_PATTERNS:
-                if pattern_re.search(code_line):
-                    matched_pattern = pattern_name
-                    break
-
-            if not matched_pattern:
-                continue
-
-            # Calculer l'équilibre des parenthèses et détecter les concaténations
-            paren_balance = code_line.count('(') - code_line.count(')')
-            ends_with_concat = code_line.rstrip().endswith('..')
-
-            # Détecter si c'est un appel/assignation multi-ligne
-            # Cas 1: Parenthèses non fermées (paren_balance > 0)
-            # Cas 2: Ligne se terminant par ".." (concaténation qui continue)
-            if paren_balance > 0 or ends_with_concat:
-                # Début d'un bloc multi-ligne
-                self.multi_line_ctx.start(matched_pattern, line_num, code_line, line)
-                continue
-
-            # Traitement standard (ligne simple complète)
-            extracted_from_line = self._process_single_line(
-                code_line, line_stripped, rel_path, file_name, line_num, matched_pattern,
-                indent=len(line) - len(line.lstrip())
-            )
-            if extracted_from_line:
+            # Classement des autres littéraux, instruction par instruction (#51)
+            if self._feed_statement(line_num, code_line, line, rel_path, file_name, handled_lines):
                 file_has_strings = True
 
         # Gérer le cas où le fichier se termine avec un contexte multi-ligne non fermé
@@ -367,6 +354,11 @@ class LocalizableStringExtractor:
             self.multi_line_ctx.reset()
             if extracted_from_block:
                 file_has_strings = True
+        # ... ou avec une instruction restée ouverte : la classer telle quelle
+        if self.stmt_ctx.active:
+            if self._classify_statement(self.stmt_ctx, rel_path, file_name, handled_lines):
+                file_has_strings = True
+            self.stmt_ctx.reset()
 
         # Appel de log jamais refermé : tout ce qui le suit a été effacé. Le
         # signaler, les chaînes de cette fin de fichier ne sont pas extraites.
@@ -378,6 +370,158 @@ class LocalizableStringExtractor:
 
         if file_has_strings:
             self.stats.files_with_strings += 1
+
+    def _handle_ui_line(self, code_line: str, line: str, line_stripped: str,
+                        rel_path: str, file_name: str, line_num: int) -> Tuple[bool, bool]:
+        """
+        Chemin des contextes sûrs (UI_CONTEXT_PATTERNS, blocs multi-lignes, LOC existants).
+
+        Returns:
+            (ligne traitée par ce chemin, au moins une chaîne enregistrée)
+        """
+        # Gestion du contexte multi-ligne en cours
+        if self.multi_line_ctx.active:
+            extracted = False
+            if self.multi_line_ctx.add_line(line_num, code_line, line):
+                # Bloc complet : extraire avec le contexte pour retrouver les lignes
+                extracted = self._extract_from_combined_block(self.multi_line_ctx, rel_path, file_name)
+                self.multi_line_ctx.reset()
+            return True, extracted
+
+        # EXTRACTION DES LOC EXISTANTS (même sans UI_CONTEXT_PATTERN)
+        extracted = False
+        if _EXISTING_LOC_START.search(code_line) is not None:
+            self._extract_existing_loc(code_line, rel_path, file_name, line_num, line_stripped)
+            extracted = True
+
+        # Vérifier si la ligne contient un contexte UI
+        matched_pattern = None
+        for pattern_name, pattern_re in UI_CONTEXT_PATTERNS:
+            if pattern_re.search(code_line):
+                matched_pattern = pattern_name
+                break
+        if not matched_pattern:
+            return False, extracted
+
+        # Appel/assignation multi-ligne : parenthèses non fermées, ou ligne se
+        # terminant par ".." (concaténation qui continue)
+        paren_balance = code_line.count('(') - code_line.count(')')
+        if paren_balance > 0 or code_line.rstrip().endswith('..'):
+            self.multi_line_ctx.start(matched_pattern, line_num, code_line, line)
+            return True, extracted
+
+        # Traitement standard (ligne simple complète)
+        if self._process_single_line(code_line, line_stripped, rel_path, file_name, line_num,
+                                     matched_pattern, indent=len(line) - len(line.lstrip())):
+            extracted = True
+        return True, extracted
+
+    def _feed_statement(self, line_num: int, code_line: str, line: str, rel_path: str,
+                        file_name: str, handled_lines: set) -> bool:
+        """
+        Ajoute une ligne de code à l'instruction en cours ; la classe quand elle est complète.
+
+        Une instruction s'étend tant que des parenthèses restent ouvertes (pas
+        d'accolades : un `f:column { … }` resterait sinon un seul bloc).
+
+        Returns:
+            True si des chaînes ont été extraites
+        """
+        ctx = self.stmt_ctx
+        if ctx.active:
+            ctx.add_line(line_num, code_line, line)
+        else:
+            ctx.start('statement', line_num, code_line, line)
+        if ctx.paren_depth > 0:
+            return False
+        extracted = self._classify_statement(ctx, rel_path, file_name, handled_lines)
+        ctx.reset()
+        return extracted
+
+    def _classify_statement(self, ctx: MultiLineContext, rel_path: str, file_name: str,
+                            handled_lines: set) -> bool:
+        """
+        Classe chaque littéral d'une instruction hors des lignes déjà traitées :
+        extrait (contexte sûr, règle ou décision), ignoré, ou à vérifier (#51).
+
+        Returns:
+            True si des chaînes ont été extraites
+        """
+        lines = ctx.lines_with_numbers
+        combined = ctx.get_combined_content()
+        # Début de chaque ligne dans le contenu combiné (lignes jointes par une espace)
+        offsets = []
+        offset = 0
+        for _num, code in lines:
+            offsets.append(offset)
+            offset += len(code.strip()) + 1
+
+        rel = normalize_rel_path(rel_path)
+        extracted_any = False
+        for original_text, start, end in all_quoted_literals(combined):
+            index = bisect_right(offsets, start) - 1
+            line_num, code = lines[index]
+            if line_num in handled_lines or original_text.startswith('$$$/'):
+                continue
+            real_text = unescape_lua_string(original_text)
+            if not real_text.strip():
+                continue
+
+            # Ligne et colonne du littéral (relative à la ligne source sans indentation)
+            source = ctx.source_lines[line_num]
+            position = start - offsets[index] + (len(code) - len(code.lstrip()))
+            column = position - (len(source) - len(source.lstrip()))
+            quote = combined[start]
+
+            # 1. Décision « Ne pas traduire » : l'emporte sur tout
+            if decision_matches(self.rules.review_ignore, real_text, rel):
+                self.stats.review_ignored += 1
+                continue
+
+            # Position et propriétaire lus dans une fenêtre de lignes autour du
+            # littéral : sur toute l'instruction, le coût serait quadratique (un
+            # withWriteAccessDo de centaines de lignes). Un propriétaire plus loin
+            # que la fenêtre n'est pas vu : le texte reste à vérifier.
+            w0 = offsets[max(0, index - _OWNER_WINDOW_BEFORE)]
+            after = index + 1 + _OWNER_WINDOW_AFTER
+            w1 = offsets[after] if after < len(offsets) else len(combined)
+            window, w_start, w_end = combined[w0:w1], start - w0, end - w0
+
+            owner, arg = literal_owner(window, w_start)
+            tech_line = code if is_in_technical_context(code, self.rules) else None
+
+            # 2. Contexte sûr, règle du plugin ou décision « Traduire » : extraction
+            pattern = is_safe_owner(owner, arg, self.rules)
+            if pattern is None and decision_matches(self.rules.review_translate, real_text, rel):
+                pattern = 'review_translate'
+            if pattern is not None:
+                if (len(original_text.strip()) < self.min_length
+                        or is_non_ui_position(window, w_start, w_end)
+                        or self._is_ignored_text(real_text, tech_line)):
+                    self.stats.technical_ignored += 1
+                    continue
+                if self._create_entry(original_text, source.strip(), rel_path, file_name,
+                                      line_num, pattern, column=column, quote=quote):
+                    extracted_any = True
+                continue
+
+            # 3. Position, index de table, fonction technique, contexte HTTP : ignoré
+            # 4. Chaîne technique, trop courte ou sans lettre : ignorée
+            if (is_non_ui_position(window, w_start, w_end) or is_table_index(window, w_start, w_end)
+                    or is_technical_owner(owner) or tech_line is not None
+                    or self._is_ignored_text(real_text, None)
+                    or len(real_text.strip()) < self.min_length
+                    or not any(ch.isalpha() for ch in real_text)):
+                self.stats.technical_ignored += 1
+                continue
+
+            # 5. À vérifier
+            self.to_review.append(ReviewItem(
+                file_path=rel, line_num=line_num, column=column, quote=quote,
+                original_text=original_text, text=real_text, line_content=source.strip(),
+                owner=owner, arg=arg))
+            self.stats.review_pending += 1
+        return extracted_any
 
     def _extract_from_combined_block(self, ctx: MultiLineContext, rel_path: str,
                                       file_name: str) -> bool:
@@ -422,6 +566,9 @@ class LocalizableStringExtractor:
             occurrences[(original_text, quote)] = occurrence + 1
 
             if len(original_text.strip()) < self.min_length:
+                continue
+
+            if self._decided_ignore(original_text, rel_path):
                 continue
 
             if (is_non_ui_position(combined, start_pos, end_pos)
@@ -502,6 +649,9 @@ class LocalizableStringExtractor:
         valid_members = []
         for original_text, start_pos, end_pos in non_localized:
             if len(original_text.strip()) < self.min_length:
+                continue
+
+            if self._decided_ignore(original_text, rel_path):
                 continue
 
             if (is_non_ui_position(line, start_pos, end_pos)

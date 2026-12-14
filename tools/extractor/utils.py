@@ -622,6 +622,17 @@ def extract_all_string_literals(line: str) -> List[Tuple[str, int, int]]:
     return results
 
 
+def all_quoted_literals(text: str) -> List[Tuple[str, int, int]]:
+    """
+    Tous les littéraux entre guillemets ou apostrophes, affichés ou non (#51).
+
+    Returns:
+        Liste de (texte source échappé, position_debut, position_fin) ;
+        text[position_debut] est le délimiteur
+    """
+    return [(m.group(0)[1:-1], m.start(), m.end()) for m in _QUOTED_LITERAL_PATTERN.finditer(text)]
+
+
 def is_line_concatenated(line: str) -> bool:
     """
     Vérifie si une ligne contient des concaténations avec ..
