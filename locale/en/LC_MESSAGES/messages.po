@@ -7249,3 +7249,15 @@ msgstr "to translate"
 #: gui/api.py
 msgid "à ne pas traduire"
 msgstr "not to translate"
+
+#: gui/api.py
+msgid "Texte"
+msgstr "Text"
+
+#: gui/api.py
+msgid "Endroit"
+msgstr "Place"
+
+#: gui/api.py
+msgid "Décision"
+msgstr "Decision"

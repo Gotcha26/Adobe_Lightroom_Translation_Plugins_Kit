@@ -306,9 +306,26 @@ pre.rv-code {
 .rv-ai-result:empty { display: none; }
 .rv-examples, .rv-places, .rv-rejected { margin: 4px 0; padding-left: 20px; }
 .rv-places > li { margin: 6px 0; }
-.rv-fn-text { margin: 4px 0; }
 .rv-actions.inline { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; }
 .rv-done { opacity: 0.55; }
 .rv-done .rv-actions button { opacity: 1; }
 .rv-state { font-style: italic; color: var(--muted); margin-right: 6px; }
 .rv-head .rv-actions.inline { margin-left: auto; }
+/* Textes d'une fonction : tableau à trois colonnes (texte, endroit, décision) */
+.rv-grid { list-style: none; padding: 0; margin: 6px 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.rv-fn-text {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, 16rem) 16rem; gap: 12px;
+  align-items: center; padding: 5px 10px; border-top: 1px solid var(--border);
+}
+.rv-fn-text:nth-child(even) { background: var(--surface-2); }
+.rv-grid-head { border-top: 0; font-size: 0.85rem; color: var(--muted); font-weight: 600; background: var(--surface); }
+.rv-col-text { overflow-wrap: anywhere; }
+.rv-col-where { font-size: 0.9rem; overflow-wrap: anywhere; }
+.rv-more { display: block; font-size: 0.85rem; }
+.rv-col-actions { justify-self: end; display: flex; gap: 6px; align-items: center; }
+.rv-col-actions .rv-actions.inline { margin: 0; }
+@media (max-width: 800px) {
+  .rv-fn-text { grid-template-columns: 1fr; gap: 4px; }
+  .rv-col-actions { justify-self: start; }
+  .rv-grid-head { display: none; }
+}

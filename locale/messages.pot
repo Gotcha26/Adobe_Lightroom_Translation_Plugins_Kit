@@ -6868,3 +6868,15 @@ msgstr ""
 #: gui/api.py
 msgid "à ne pas traduire"
 msgstr ""
+
+#: gui/api.py
+msgid "Texte"
+msgstr ""
+
+#: gui/api.py
+msgid "Endroit"
+msgstr ""
+
+#: gui/api.py
+msgid "Décision"
+msgstr ""

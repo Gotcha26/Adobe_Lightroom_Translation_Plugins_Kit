@@ -343,11 +343,12 @@ export function renderReview(ctx) {
           }, t("review.ignore")));
       }
       // h() ignore les enfants false / null
+      // Trois colonnes alignées : texte, endroit, décision
       return h("li", { class: entry && entry.decision ? "rv-fn-text rv-done" : "rv-fn-text" },
-        h("q", {}, item.text), " ",
-        h("span", { class: "muted" }, `${item.file}:${item.line}`),
-        others > 0 && h("span", { class: "muted" }, " ", fmt(t("review.places_more"), { n: others })),
-        actions);
+        h("span", { class: "rv-col-text" }, h("q", {}, item.text)),
+        h("span", { class: "rv-col-where muted" }, `${item.file}:${item.line}`,
+          others > 0 && h("span", { class: "rv-more" }, fmt(t("review.places_more"), { n: others }))),
+        h("span", { class: "rv-col-actions" }, actions));
     };
     // Boutons de la fonction sur sa ligne de titre, avec le nombre de textes qu'ils règlent
     return h("ul", { class: "rv-items" }, ...groups.map((group) => h("li", {
@@ -367,7 +368,11 @@ export function renderReview(ctx) {
           }, fmt(t("review.fn.never_n"), { n: group.count })))),
       remembered(`fn:${group.name}:${group.arg}`, { class: "rv-snippet" },
         h("summary", {}, fmt(t("review.fn.texts"), { n: group.total })),
-        h("ul", { class: "rv-examples" }, ...group.items.map(itemRow))))));
+        h("ul", { class: "rv-examples rv-grid" },
+          h("li", { class: "rv-fn-text rv-grid-head", "aria-hidden": "true" },
+            h("span", {}, t("review.col.text")), h("span", {}, t("review.col.where")),
+            h("span", { class: "rv-col-actions" }, t("review.col.decision"))),
+          ...group.items.map(itemRow))))));
   }
 
   function textRow(entry) {
