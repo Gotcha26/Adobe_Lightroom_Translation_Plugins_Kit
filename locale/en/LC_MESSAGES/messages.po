@@ -7148,3 +7148,27 @@ msgstr "Undo this choice"
 #: gui/review.py
 msgid "Impossible d'écrire {path} : {error}"
 msgstr "Cannot write {path}: {error}"
+
+#: gui/review_export.py
+msgid "Réponse sans en-tête « {tag}… » : ce n'est pas un export de tri"
+msgstr "Answer without a \"{tag}…\" header: this is not a review export"
+
+#: gui/review_export.py
+msgid "Export {stamp} introuvable dans {dir}"
+msgstr "Export {stamp} not found in {dir}"
+
+#: gui/review_export.py
+msgid "ligne DECISION absente"
+msgstr "DECISION line missing"
+
+#: gui/review_export.py
+msgid "décision inconnue : {decision}"
+msgstr "unknown decision: {decision}"
+
+#: gui/review_export.py
+msgid "texte modifié"
+msgstr "text changed"
+
+#: gui/review_export.py
+msgid "identifiant inconnu"
+msgstr "unknown identifier"

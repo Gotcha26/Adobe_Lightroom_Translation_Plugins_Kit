@@ -6764,3 +6764,27 @@ msgstr ""
 #: gui/review.py
 msgid "Impossible d'écrire {path} : {error}"
 msgstr ""
+
+#: gui/review_export.py
+msgid "Réponse sans en-tête « {tag}… » : ce n'est pas un export de tri"
+msgstr ""
+
+#: gui/review_export.py
+msgid "Export {stamp} introuvable dans {dir}"
+msgstr ""
+
+#: gui/review_export.py
+msgid "ligne DECISION absente"
+msgstr ""
+
+#: gui/review_export.py
+msgid "décision inconnue : {decision}"
+msgstr ""
+
+#: gui/review_export.py
+msgid "texte modifié"
+msgstr ""
+
+#: gui/review_export.py
+msgid "identifiant inconnu"
+msgstr ""

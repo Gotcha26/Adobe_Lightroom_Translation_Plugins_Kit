@@ -510,8 +510,10 @@ class LocalizableStringExtractor:
             owner, arg = literal_owner(window, w_start)
             tech_line = code if is_in_technical_context(code, self.rules) else None
 
-            # Fonction déclarée « jamais traduite » : l'emporte sur display_functions
-            if owner_matches(self.rules.ignore_functions, owner, arg):
+            # Fonction déclarée « jamais traduite » : l'emporte sur display_functions, pas
+            # sur une décision « Traduire » prise pour ce texte
+            if (owner_matches(self.rules.ignore_functions, owner, arg)
+                    and not decision_matches(self.rules.review_translate, real_text, rel)):
                 self.stats.technical_ignored += 1
                 continue
 
