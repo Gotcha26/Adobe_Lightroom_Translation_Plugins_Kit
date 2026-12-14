@@ -14,7 +14,7 @@ leur ordre sont gardés, l'écriture est atomique, un fichier illisible n'est ja
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-14
+Date : 2026-12-15
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -60,15 +60,22 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
     def place(i) -> Dict[str, Any]:
         return {"file": i.file_path, "line": i.line_num, "column": i.column, "quote": i.quote,
                 "text": i.text, "line_content": i.line_content, "owner": i.owner, "arg": i.arg,
-                "decision": i.decision}
+                "decision": i.decision, "reason": i.reason}
 
     def order(i):
         return (i.file_path, i.line_num, i.column or 0)
 
     pending = [place(i) for i in sorted(extractor.to_review, key=order)]
-    # Endroits à décider et endroits déjà décidés : la page montre les seconds grisés
-    places = [place(i) for i in sorted(extractor.to_review + extractor.reviewed, key=order)]
+    # Endroits à décider, déjà décidés et écartés d'office (« auto ») : la page montre les
+    # deux derniers grisés, les écartés sous leur propre filtre
+    places = [place(i) for i in sorted(extractor.to_review + extractor.reviewed + extractor.auto_ignored,
+                                       key=order)]
     texts = _text_groups(places)
+    functions = _function_groups(places, {t["text"]: t for t in texts})
+    for group in functions:
+        verdict = extractor.functions.verdict(group["name"], group["arg"])
+        group["defined"] = extractor.functions.defined(group["name"])
+        group["usage"] = {"kind": verdict.kind, "why": verdict.why, "file": verdict.file, "line": verdict.line}
     translate = [_decision_dict(d.text, d.file) for d in rules.review_translate]
     ignore = [_decision_dict(d.text, d.file) for d in rules.review_ignore]
     return {
@@ -80,11 +87,12 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
             "ignored_functions": {name: sorted(args) for name, args in sorted(rules.ignore_functions.items())},
             "properties": sorted(rules.display_properties),
         },
-        "functions": _function_groups(places, {t["text"]: t for t in texts}),
+        "functions": functions,
         "texts": texts,
         "counts": {"pending": len(pending), "texts": len({p["text"] for p in pending}),
                    "functions": len({(p["owner"], p["arg"]) for p in pending if p["arg"] is not None}),
-                   "translate": len(translate), "ignore": len(ignore)},
+                   "translate": len(translate), "ignore": len(ignore),
+                   "auto_ignored": sum(1 for t in texts if t["decision"] == "auto")},
         "prepared": is_prepared(plugin),
     }
 
@@ -115,17 +123,19 @@ def _function_groups(places: List[Dict[str, Any]], entries: Dict[str, Dict[str, 
 def _text_groups(places: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     Une entrée par texte distinct avec tous ses endroits, dans l'ordre du premier endroit.
-    decision : None tant qu'un endroit reste à décider, sinon la décision prise.
+    decision : None tant qu'un endroit reste à décider, sinon la décision prise (une décision
+    explicite passe avant « auto », écarté d'office). reason : raison du premier écart d'office.
     """
     by_text: Dict[str, List[Dict[str, Any]]] = {}
     for spot in places:
         by_text.setdefault(spot["text"], []).append(
-            {k: spot[k] for k in ("file", "line", "column", "line_content", "owner", "arg", "decision")})
+            {k: spot[k] for k in ("file", "line", "column", "line_content", "owner", "arg", "decision", "reason")})
     result = []
     for n, (text, spots) in enumerate(by_text.items(), 1):
         decisions = [s["decision"] for s in spots]
-        decision = None if None in decisions else decisions[0]
-        result.append({"id": "T%d" % n, "text": text, "places": spots, "decision": decision})
+        decision = None if None in decisions else next((d for d in decisions if d != "auto"), "auto")
+        reason = next((s["reason"] for s in spots if s["decision"] == "auto"), None)
+        result.append({"id": "T%d" % n, "text": text, "places": spots, "decision": decision, "reason": reason})
     return result
 
 
