@@ -222,3 +222,10 @@ def test_read_export_accepts_an_indented_paste():
     text = "  [KEY] $$$/A\n  [FR] → Fermer\n"
     assert translate_export.read_export(text, "fr") == {"$$$/A": "Fermer"}
     assert translate_export.count_entries(text) == 1
+
+
+def test_read_export_accepts_a_byte_order_mark():
+    """Bloc-notes et d'autres éditeurs Windows enregistrent « UTF-8 avec BOM »."""
+    text = "\ufeff[KEY] $$$/A\n[FR] → Fermer\n"
+    assert translate_export.read_export(text, "fr") == {"$$$/A": "Fermer"}
+    assert translate_export.count_entries(text) == 1

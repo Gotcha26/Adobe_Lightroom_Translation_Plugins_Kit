@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../../gui/static/views/review_rules.js", import.meta.url), "utf-8");
-const { decisionItems, filterFunctions, filterTexts } =
+const { chunkValue, decisionItems, filterFunctions, filterTexts } =
   await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
 const shared = {
@@ -44,5 +44,13 @@ assert.equal(filterTexts(texts, "  ").length, 3);
 assert.deepEqual(filterFunctions(functions, "handle").map((f) => f.name), ["utils.handleError"]);
 assert.deepEqual(filterFunctions(functions, "server").map((f) => f.name), ["mkInfoRow"]);
 assert.equal(filterFunctions(functions, "").length, 2);
+
+// chunkValue : entier >= 0 tiré de la saisie (1.5 → 1, vide ou négatif → 0 = tout)
+assert.equal(chunkValue("150"), 150);
+assert.equal(chunkValue("1.5"), 1);
+assert.equal(chunkValue("1,9"), 1);
+assert.equal(chunkValue(""), 0);
+assert.equal(chunkValue("-3"), 0);
+assert.equal(chunkValue("abc"), 0);
 
 console.log("review rules: ok");

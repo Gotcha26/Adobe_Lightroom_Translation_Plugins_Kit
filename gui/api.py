@@ -29,7 +29,6 @@ import shutil
 import subprocess
 import sys
 import threading
-from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import core
@@ -642,10 +641,7 @@ class Api:
                 texts = []
                 if content:
                     # Le collage est tracé à côté des exports
-                    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                    kept = os.path.join(review_export.review_ai_dir(plugin), "IMPORT_%s.ai.txt" % stamp)
-                    with open(kept, "w", encoding="utf-8") as f:
-                        f.write(content)
+                    review_export.store_pasted(plugin, content)
                     texts.append(content)
                 for path in paths:
                     if not os.path.isfile(path):

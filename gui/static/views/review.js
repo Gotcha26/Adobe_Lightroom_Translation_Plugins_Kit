@@ -16,7 +16,7 @@ import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 import { normalizeNewlines, splitLines, tokenizeLua } from "../lua.js";
-import { decisionItems, filterFunctions, filterTexts } from "./review_rules.js";
+import { chunkValue, decisionItems, filterFunctions, filterTexts } from "./review_rules.js";
 
 // Lignes de code montrées avant et après un endroit
 const CONTEXT_BEFORE = 3;
@@ -139,7 +139,7 @@ export function renderReview(ctx) {
       onclick: async () => {
         sendButton.disabled = true;
         try {
-          const data = await post("/api/review/export", { chunk: Number(chunk.value) || 0 });
+          const data = await post("/api/review/export", { chunk: chunkValue(chunk.value) });
           const path = h("input", { type: "text", class: "input", readonly: true, value: data.dir });
           result.replaceChildren(
             h("p", {}, fmt(t("review.export.done"), { n: data.files.length, blocks: data.blocks })),

@@ -373,6 +373,7 @@ def read_export(text: str, lang: str) -> Dict[str, str]:
     cette substitution rend indistinguables « l'IA n'a pas répondu » et « la traduction est
     légitimement identique à l'anglais » (OK, Email, Piwigo), et ferait perdre la seconde.
     """
+    text = text.lstrip("\ufeff")  # « UTF-8 avec BOM »
     target = _target_re(lang)
     found: Dict[str, str] = {}
     key: Optional[str] = None
@@ -396,7 +397,7 @@ def read_export(text: str, lang: str) -> Dict[str, str]:
 
 def count_entries(text: str) -> int:
     """Nombre de blocs `[KEY]` d'un fichier revenu, cibles vides comprises."""
-    return sum(1 for line in text.splitlines() if line.strip().startswith(TRANSLATE_KEY))
+    return sum(1 for line in text.lstrip("\ufeff").splitlines() if line.strip().startswith(TRANSLATE_KEY))
 
 
 def ai_dir(plugin_path: str) -> str:

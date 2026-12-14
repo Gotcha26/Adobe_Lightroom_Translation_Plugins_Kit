@@ -60,6 +60,7 @@ INSTRUCTIONS = """\
 
 _BLOCK_START = re.compile(r"^### (\S+)", re.M)
 _FUNCTION_HEADER = re.compile(r"^### (\S+) (\S+) arg (\d+)\b")
+_STAMP = re.compile(r"^[0-9_-]+$")
 _EXPORT_HEADER = re.compile(r"^" + re.escape(EXPORT_HEADER_TAG) + r"\S+", re.M)
 
 
@@ -75,8 +76,9 @@ def review_ai_dir(plugin: str) -> str:
 
 
 def _function_block(block_id: str, group: Dict[str, Any]) -> str:
-    lines = ["### {id} {name} arg {arg} ({count} texts)".format(
-        id=block_id, name=group["name"], arg=group["arg"], count=group["count"])]
+    lines = ["### {id} {name} arg {arg} ({count} {unit})".format(
+        id=block_id, name=group["name"], arg=group["arg"], count=group["count"],
+        unit="text" if group["count"] == 1 else "texts")]
     for example in group["examples"]:
         lines.append("- {text}  {file}:{line}".format(
             text=json.dumps(example["text"], ensure_ascii=False), file=example["file"], line=example["line"]))
@@ -87,7 +89,8 @@ def _function_block(block_id: str, group: Dict[str, Any]) -> str:
 
 
 def _text_block(entry: Dict[str, Any]) -> str:
-    lines = ["### {id} ({n} places)".format(id=entry["id"], n=len(entry["places"])),
+    n = len(entry["places"])
+    lines = ["### {id} ({n} {unit})".format(id=entry["id"], n=n, unit="place" if n == 1 else "places"),
              "TEXT: " + json.dumps(entry["text"], ensure_ascii=False)]
     for place in entry["places"]:
         lines.append("- {file}:{line}  {code}".format(
@@ -149,18 +152,52 @@ def write_review_export(plugin: str, review: Dict[str, Any], chunk: int = 150) -
     return {"dir": out_dir, "files": names, "blocks": len(blocks)}
 
 
+def store_pasted(plugin: str, content: str) -> str:
+    """Garde trace d'une réponse collée à côté des exports ; jamais écrasée."""
+    out_dir = review_ai_dir(plugin)
+    base = datetime.now().strftime("%Y%m%d_%H%M%S")
+    path, n = os.path.join(out_dir, "IMPORT_%s.ai.txt" % base), 1
+    while os.path.exists(path):
+        n += 1
+        path = os.path.join(out_dir, "IMPORT_%s-%d.ai.txt" % (base, n))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return path
+
+
 def _manifest(plugin: str, text: str) -> Dict[str, Any]:
     match = re.search(r"^" + re.escape(EXPORT_HEADER_TAG) + r"(\S+)", text, re.M)
     if not match:
         raise ReviewImportError(_("Réponse sans en-tête « {tag}… » : ce n'est pas un export de tri").format(
             tag=EXPORT_HEADER_TAG.strip()))
-    path = os.path.join(review_ai_dir(plugin), "review_%s.json" % match.group(1))
+    stamp = match.group(1)
+    missing = ReviewImportError(_("Export {stamp} introuvable dans {dir}").format(
+        stamp=stamp, dir=review_ai_dir(plugin)))
+    # Tampon écrit par _new_stamp : chiffres, _ et -. Tout autre (« ../x ») viserait un autre fichier
+    if not _STAMP.match(stamp):
+        raise missing
     try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
+        with open(os.path.join(review_ai_dir(plugin), "review_%s.json" % stamp), encoding="utf-8") as f:
+            manifest = json.load(f)
     except (OSError, ValueError):
-        raise ReviewImportError(_("Export {stamp} introuvable dans {dir}").format(
-            stamp=match.group(1), dir=review_ai_dir(plugin)))
+        raise missing
+    if (not isinstance(manifest, dict) or not isinstance(manifest.get("functions"), dict)
+            or not isinstance(manifest.get("texts"), dict)):
+        raise missing
+    return manifest
+
+
+def _valid_function_target(target: Any) -> bool:
+    """Entrée F du manifeste exploitable : nom non vide, rang entier >= 0."""
+    return (isinstance(target, dict) and isinstance(target.get("name"), str) and bool(target["name"])
+            and isinstance(target.get("arg"), int) and not isinstance(target["arg"], bool)
+            and target["arg"] >= 0)
+
+
+def _valid_text_target(target: Any) -> bool:
+    """Entrée T du manifeste exploitable : texte non vide, fichiers en liste de chaînes."""
+    return (isinstance(target, dict) and isinstance(target.get("text"), str) and bool(target["text"])
+            and isinstance(target.get("files"), list) and all(isinstance(f, str) for f in target["files"]))
 
 
 def _segments(texts: List[str]) -> List[str]:
@@ -172,6 +209,8 @@ def _segments(texts: List[str]) -> List[str]:
     """
     segments = []
     for text in texts:
+        # « UTF-8 avec BOM » (Bloc-notes et autres éditeurs Windows)
+        text = text.lstrip("\ufeff")
         starts = [m.start() for m in _EXPORT_HEADER.finditer(text)]
         if not starts:
             segments.append(text)
@@ -215,6 +254,9 @@ def read_review_import(plugin: str, texts: List[str]) -> Dict[str, Any]:
             decision = decision.lower()
             if block_id in manifest["functions"]:
                 target = manifest["functions"][block_id]
+                if not _valid_function_target(target):
+                    rejected[key] = _("manifeste invalide")
+                    continue
                 # Nom et rang recopiés dans l'en-tête : un bloc renuméroté ou permuté par
                 # l'agent ne doit pas viser une autre fonction
                 header = _FUNCTION_HEADER.match(block)
@@ -228,6 +270,9 @@ def read_review_import(plugin: str, texts: List[str]) -> Dict[str, Any]:
                     rejected[key] = _("décision inconnue : {decision}").format(decision=decision)
             elif block_id in manifest["texts"]:
                 target = manifest["texts"][block_id]
+                if not _valid_text_target(target):
+                    rejected[key] = _("manifeste invalide")
+                    continue
                 raw = _field(block, "TEXT")
                 try:
                     same = raw is not None and json.loads(raw) == target["text"]

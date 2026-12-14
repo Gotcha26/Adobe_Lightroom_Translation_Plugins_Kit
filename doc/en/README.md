@@ -421,7 +421,7 @@ Start with the "By function" tab: one decision there often settles dozens of tex
 | Key | Effect |
 | --- | --- |
 | `display_functions` | Function → indexes of the displayed arguments, counted from 0 over every written argument: in `mkInfoRow(f, "Version")`, the text is argument `1`. A name without `.` or `:` also covers `self:mkInfoRow` |
-| `ignore_functions` | Same shape: arguments never displayed. Wins over `display_functions` for the same argument, not over a `review.translate` decision |
+| `ignore_functions` | Same shape: arguments never displayed. The name is compared as written: `addRow` does not cover `ui.addRow`. Wins over `display_functions` for the same argument, not over a `review.translate` decision |
 | `display_properties` | Properties whose value is displayed (`hint = "…"`) |
 | `review.translate` | Texts to extract: `text` is the text as displayed, `file` (optional) the file relative to the plugin |
 | `review.ignore` | Texts never to extract, even in a safe context |

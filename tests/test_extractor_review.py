@@ -306,3 +306,10 @@ def test_existing_keys_unchanged(toolkit_root):
         "$$$/Test/Export/Starting",
         "$$$/Test/Export/Uploaded", "$$$/Test/Info/TestPlugin",
     ]
+
+
+def test_never_rule_on_a_bare_name_does_not_cover_methods(tmp_path):
+    # « jamais » sur addRow (fonction locale) ne supprime pas les textes de ui.addRow
+    source = 'addRow("Local label text")\nui.addRow("Method label text")\n'
+    rules = {"ignore_functions": {"addRow": [0]}, "display_functions": {"ui.addRow": [0]}}
+    assert _classify(tmp_path, source, rules) == (["Method label text"], [])

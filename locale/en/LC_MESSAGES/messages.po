@@ -2814,17 +2814,6 @@ msgstr "Concatenated lines         : {var0}\n"
 msgid "Membres de concaténation   : {var0}\n"
 msgstr "Concatenation members      : {var0}\n"
 
-#: tools/extractor/report.py:113
-#, python-brace-format
-msgid ""
-"Clés LOC existantes        : {existing_loc_count} (déjà localisées, non "
-"modifiées)\n"
-"\n"
-msgstr ""
-"Existing LOC keys           : {existing_loc_count} (already localized, not "
-"modified)\n"
-"\n"
-
 #: tools/extractor/report.py:116
 msgid "PATTERNS DÉTECTÉS\n"
 msgstr "PATTERNS DETECTED\n"
@@ -6810,10 +6799,6 @@ msgid "Aucune extraction exploitable : export sans rôle ni ligne de code"
 msgstr "No usable extraction: export without role or source line"
 
 #: gui/api.py
-msgid "Collez ici le fichier revenu de l'IA"
-msgstr "Paste the file returned by the AI here"
-
-#: gui/api.py
 msgid "Entrées par fichier (0 = tout)"
 msgstr "Entries per file (0 = all)"
 
@@ -7066,10 +7051,6 @@ msgid "Filtrer par texte ou par fichier"
 msgstr "Filter by text or file"
 
 #: gui/api.py
-msgid "En attente ({n})"
-msgstr "Pending ({n})"
-
-#: gui/api.py
 msgid "Décidés"
 msgstr "Decided"
 
@@ -7078,28 +7059,12 @@ msgid "{name} (arg. {arg})"
 msgstr "{name} (arg. {arg})"
 
 #: gui/api.py
-msgid "Voir le code"
-msgstr "Show the code"
-
-#: gui/api.py
 msgid "Ne pas traduire"
 msgstr "Do not translate"
 
 #: gui/api.py
-msgid "Toujours traduire pour {name}"
-msgstr "Always translate for {name}"
-
-#: gui/api.py
 msgid "dans tout le plugin"
 msgstr "in the whole plugin"
-
-#: gui/api.py
-msgid "Tout traduire dans ce fichier"
-msgstr "Translate all in this file"
-
-#: gui/api.py
-msgid "Ne rien traduire dans ce fichier"
-msgstr "Translate nothing in this file"
 
 #: gui/api.py
 msgid "Décision enregistrée"
@@ -7240,3 +7205,7 @@ msgstr "{id}: {reason}"
 #: gui/review_export.py
 msgid "fonction modifiée"
 msgstr "function changed"
+
+#: gui/review_export.py
+msgid "manifeste invalide"
+msgstr "invalid manifest"

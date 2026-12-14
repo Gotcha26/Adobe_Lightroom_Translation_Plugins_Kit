@@ -87,6 +87,17 @@ def test_every_code_msgid_is_in_po(toolkit_root):
     assert missing == [], "{} msgid absents du .po : {}".format(len(missing), missing[:20])
 
 
+def test_every_po_msgid_is_used_in_code(toolkit_root):
+    """Pas de msgid orphelin : un libellé retiré du code sort aussi du catalogue (#51)."""
+    extractor = _load_extractor(toolkit_root)
+    code_ids = extractor.extract_messages(
+        [os.path.join(toolkit_root, p) for p in SCANNED_PATHS]
+    )
+    entries = _parse_po(os.path.join(toolkit_root, PO_RELATIVE))
+    orphans = sorted(e["msgid"] for e in entries if e["msgid"] and e["msgid"] not in code_ids)
+    assert orphans == [], "{} msgid orphelins dans le .po : {}".format(len(orphans), orphans[:20])
+
+
 def test_error_prefix_is_translated_in_english(toolkit_root):
     env = dict(os.environ, TOOLKIT_LANG="en", PYTHONIOENCODING="utf-8")
     code = "from core.colors import c; print(c.error('x')); print(c.warning('y'))"

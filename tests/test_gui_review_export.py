@@ -166,3 +166,48 @@ def test_two_exports_pasted_together_use_their_own_manifest(plugin):
     parsed = read_review_import(plugin, [pasted])
     assert sorted(parsed["functions"]) == [("logIt", 1, "ignore"), ("utils.handleError", 1, "display")]
     assert parsed["rejected"] == []
+
+
+# --- Mineurs de la relecture finale ------------------------------------------
+
+def test_bom_at_start_of_answer_is_accepted(plugin):
+    _result, (text,) = _export(plugin)
+    shared = _block_id(text, '"Shared text"')
+    parsed = read_review_import(plugin, ["\ufeff" + _decide(text, shared, "ignore")])
+    assert parsed["texts"] == [("Shared text", ["A.lua", "B.lua"], "ignore")]
+
+
+@pytest.mark.parametrize("stamp", ["../../x", "x/../../x"])
+def test_header_stamp_must_be_a_plain_name(plugin, stamp):
+    # Un tampon détourné viserait un .json hors du manifeste attendu : ici un faux manifeste valide
+    with open(os.path.join(review_ai_dir(plugin), "x.json"), "w", encoding="utf-8") as f:
+        json.dump({"stamp": "x", "functions": {}, "texts": {"T1": {"text": "x", "files": ["A.lua"]}}}, f)
+    with pytest.raises(ReviewImportError):
+        read_review_import(plugin, ["# review export " + stamp + "\n### T1 (1 place)\nTEXT: \"x\"\nDECISION: ignore\n"])
+
+
+def test_malformed_manifest_is_refused_cleanly(plugin):
+    result, (text,) = _export(plugin)
+    stamp = result["files"][0][len("REVIEW_"):-len(".ai.txt")]
+    manifest = os.path.join(result["dir"], "review_%s.json" % stamp)
+    with open(manifest, "w", encoding="utf-8") as f:
+        json.dump({"stamp": stamp}, f)
+    with pytest.raises(ReviewImportError):
+        read_review_import(plugin, [text])
+    with open(manifest, "w", encoding="utf-8") as f:
+        json.dump({"stamp": stamp, "functions": {"F1": {"name": "", "arg": -1}}, "texts": {}}, f)
+    parsed = read_review_import(plugin, [_decide(text, "F1", "never")])
+    assert parsed["functions"] == [] and "F1" in [r["id"] for r in parsed["rejected"]]
+
+
+def test_singular_counts_in_headers(plugin):
+    _result, (text,) = _export(plugin)
+    assert "(2 texts)" in text and "(1 place)" in text and "(2 places)" in text
+    assert "(1 places)" not in text
+
+
+def test_pasted_answers_never_overwrite_each_other(plugin):
+    from gui.review_export import store_pasted
+    first, second = store_pasted(plugin, "one"), store_pasted(plugin, "two")
+    assert first != second
+    assert open(first, encoding="utf-8").read() == "one" and open(second, encoding="utf-8").read() == "two"

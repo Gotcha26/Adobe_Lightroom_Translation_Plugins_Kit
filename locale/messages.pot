@@ -2763,14 +2763,6 @@ msgstr ""
 msgid "Membres de concaténation   : {var0}\n"
 msgstr ""
 
-#: tools/extractor/report.py:113
-#, python-brace-format
-msgid ""
-"Clés LOC existantes        : {existing_loc_count} (déjà localisées, non "
-"modifiées)\n"
-"\n"
-msgstr ""
-
 #: tools/extractor/report.py:116
 msgid "PATTERNS DÉTECTÉS\n"
 msgstr ""
@@ -6426,10 +6418,6 @@ msgid "Aucune extraction exploitable : export sans rôle ni ligne de code"
 msgstr ""
 
 #: gui/api.py
-msgid "Collez ici le fichier revenu de l'IA"
-msgstr ""
-
-#: gui/api.py
 msgid "Entrées par fichier (0 = tout)"
 msgstr ""
 
@@ -6682,10 +6670,6 @@ msgid "Filtrer par texte ou par fichier"
 msgstr ""
 
 #: gui/api.py
-msgid "En attente ({n})"
-msgstr ""
-
-#: gui/api.py
 msgid "Décidés"
 msgstr ""
 
@@ -6694,27 +6678,11 @@ msgid "{name} (arg. {arg})"
 msgstr ""
 
 #: gui/api.py
-msgid "Voir le code"
-msgstr ""
-
-#: gui/api.py
 msgid "Ne pas traduire"
 msgstr ""
 
 #: gui/api.py
-msgid "Toujours traduire pour {name}"
-msgstr ""
-
-#: gui/api.py
 msgid "dans tout le plugin"
-msgstr ""
-
-#: gui/api.py
-msgid "Tout traduire dans ce fichier"
-msgstr ""
-
-#: gui/api.py
-msgid "Ne rien traduire dans ce fichier"
 msgstr ""
 
 #: gui/api.py
@@ -6855,4 +6823,8 @@ msgstr ""
 
 #: gui/review_export.py
 msgid "fonction modifiée"
+msgstr ""
+
+#: gui/review_export.py
+msgid "manifeste invalide"
 msgstr ""

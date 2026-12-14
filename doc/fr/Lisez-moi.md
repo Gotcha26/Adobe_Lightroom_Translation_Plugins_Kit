@@ -426,7 +426,7 @@ Commencez par l'onglet « Par fonction » : une décision y règle souvent des d
 | Clé | Effet |
 | --- | --- |
 | `display_functions` | Fonction → rangs des arguments affichés, comptés à partir de 0 avec tous les arguments écrits : dans `mkInfoRow(f, "Version")`, le texte est l'argument `1`. Un nom sans `.` ni `:` vaut aussi pour `self:mkInfoRow` |
-| `ignore_functions` | Même forme : arguments jamais affichés. L'emporte sur `display_functions` pour un même argument, pas sur une décision `review.translate` |
+| `ignore_functions` | Même forme : arguments jamais affichés. Le nom est comparé tel quel : `addRow` ne vise pas `ui.addRow`. L'emporte sur `display_functions` pour un même argument, pas sur une décision `review.translate` |
 | `display_properties` | Propriétés dont la valeur est affichée (`hint = "…"`) |
 | `review.translate` | Textes à extraire : `text` est le texte tel qu'affiché, `file` (facultatif) le fichier relatif au plugin |
 | `review.ignore` | Textes à ne jamais extraire, même dans un contexte sûr |

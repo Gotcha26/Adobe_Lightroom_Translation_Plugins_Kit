@@ -261,12 +261,13 @@ def decision_matches(decisions: List[ReviewDecision], text: str, rel_path: str) 
 
 
 def owner_matches(display_functions: Dict[str, Set[int]], owner: Optional[str],
-                  arg: Optional[int]) -> bool:
+                  arg: Optional[int], exact: bool = False) -> bool:
     """
-    Vrai si l'argument de rang arg de la fonction owner est déclaré affiché.
+    Vrai si l'argument de rang arg de la fonction owner figure dans la règle.
 
     Correspondance sur le nom complet, ou sur le dernier segment quand la clé
-    n'a ni '.' ni ':' (`mkInfoRow` vise aussi `self:mkInfoRow`).
+    n'a ni '.' ni ':' (`mkInfoRow` vise aussi `self:mkInfoRow`). exact : nom
+    complet seul (règle qui supprime des textes : `addRow` ne vise pas `ui.addRow`).
     """
     if owner is None or arg is None:
         return False
@@ -274,7 +275,7 @@ def owner_matches(display_functions: Dict[str, Set[int]], owner: Optional[str],
     for name, args in display_functions.items():
         if arg not in args:
             continue
-        if name == owner or ('.' not in name and ':' not in name and name == last):
+        if name == owner or (not exact and '.' not in name and ':' not in name and name == last):
             return True
     return False
 

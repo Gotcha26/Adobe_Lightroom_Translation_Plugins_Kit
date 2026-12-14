@@ -512,7 +512,7 @@ class LocalizableStringExtractor:
 
             # Fonction déclarée « jamais traduite » : l'emporte sur display_functions, pas
             # sur une décision « Traduire » prise pour ce texte
-            if (owner_matches(self.rules.ignore_functions, owner, arg)
+            if (owner_matches(self.rules.ignore_functions, owner, arg, exact=True)
                     and not decision_matches(self.rules.review_translate, real_text, rel)):
                 self.stats.technical_ignored += 1
                 continue

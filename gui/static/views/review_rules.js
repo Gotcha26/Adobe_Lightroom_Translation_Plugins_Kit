@@ -39,3 +39,10 @@ export function filterFunctions(functions, query) {
   return functions.filter((group) => group.name.toLowerCase().includes(needle)
     || group.examples.some((example) => example.text.toLowerCase().includes(needle)));
 }
+
+// Blocs par fichier tirés de la saisie : entier >= 0 (partie entière ; vide, négatif ou
+// illisible → 0, un seul fichier) — le serveur refuse tout autre nombre
+export function chunkValue(text) {
+  const value = Number.parseInt(String(text), 10);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
