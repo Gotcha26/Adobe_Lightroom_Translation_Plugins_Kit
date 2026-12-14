@@ -337,6 +337,10 @@ pre.rv-code {
 .rv-rules h3 { margin: 8px 0 4px; font-size: 0.95rem; }
 .rv-rules ul { margin: 0 0 8px; padding-left: 20px; }
 .rv-rules li { margin: 4px 0; }
+/* Écartés d'office : raison sous le texte ; preuve d'affichage d'une fonction */
+.rv-reason { display: block; font-size: 0.8rem; color: var(--muted); }
+.rv-proof { margin-left: 8px; font-size: 0.85rem; color: var(--success); font-weight: normal; }
+.rv-auto-note { margin: 0 0 8px; }
 /* Clavier : ligne active, aide */
 .rv-table tr.rv-active > td { background: var(--surface-2); }
 .rv-table tr.rv-row { scroll-margin-top: calc(var(--rv-top, 0px) + 2.6rem); }

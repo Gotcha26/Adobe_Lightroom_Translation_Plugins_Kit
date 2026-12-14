@@ -20,7 +20,7 @@ import { t } from "../i18n.js";
 import { normalizeNewlines, splitLines, tokenizeLua } from "../lua.js";
 import {
   chunkValue, decisionRequests, fileOptions, filterRows, fnOptions, groupRows, keptOption, keyAction, moveIndex,
-  openRows, rowsOf, sortRows,
+  openRows, restoreValue, rowsOf, sameDecision, sortRows,
 } from "./review_rules.js";
 
 // Lignes de code montrées avant et après un endroit
@@ -29,6 +29,15 @@ const CONTEXT_AFTER = 2;
 
 // Colonnes du tableau : ☐, texte, fonction, endroit, décision, détail
 const COLUMNS = 6;
+
+// Raison lisible d'un écart d'office (mêmes libellés que le rapport d'extraction)
+function reasonText(reason) {
+  const where = `${reason.file}:${reason.line}`;
+  if (["log", "compare", "unused"].includes(reason.kind)) {
+    return fmt(t(`review.reason.${reason.kind}`), { fn: reason.function, where });
+  }
+  return t(`review.reason.${reason.kind}`);
+}
 
 function functionLabel(name, arg) {
   return fmt(t("review.owner_fn"), { name, arg });
@@ -52,7 +61,7 @@ export function renderReview(ctx) {
     // Groupes repliés à la main ; lignes dont les endroits et le code sont dépliés
     closed: new Set(), open: new Set(),
     // Lignes cochées ; décision proposée par défaut aux textes non tranchés affichés
-    selected: new Set(), fallback: "translate",
+    selected: new Set(), fallback: "ignore",
     // Dernière action (libellé + annulation), montrée dans le bandeau collant
     last: null,
     // Clavier : ligne active (clé), lignes parcourues dans l'ordre affiché, aide visible
@@ -83,6 +92,7 @@ export function renderReview(ctx) {
   // Barres d'action au-dessus du tableau : sélection, décision par défaut
   const actionsBox = h("div", { class: "rv-bars" });
   const helpBox = h("div", { class: "rv-help", hidden: true });
+  const autoNote = h("p", { class: "note rv-auto-note", hidden: true });
   const helpButton = h("button", {
     type: "button", class: "btn small", "aria-expanded": "false", onclick: () => toggleHelp(),
   }, t("review.keys.button"));
@@ -163,8 +173,8 @@ export function renderReview(ctx) {
   // remet la décision d'avant.
   async function decideRow(row, decision) {
     if (busy()) return false;
-    if ((row.decision || null) === (decision || null)) return true;
-    const before = row.decision || null;
+    if (sameDecision(row, decision)) return true;
+    const before = restoreValue(row);
     st.keep.add(row.key);
     const label = fmt(t(decision === "translate" ? "review.last.translate"
       : decision === "ignore" ? "review.last.ignore" : "review.last.reset"), { text: row.text });
@@ -179,7 +189,7 @@ export function renderReview(ctx) {
   // l'état d'avant, et seulement les lignes touchées. La sélection n'est vidée qu'après succès.
   async function decideRows(rows, value) {
     if (busy()) return;
-    const touched = rows.filter((row) => (row.decision || null) !== value);
+    const touched = rows.filter((row) => !sameDecision(row, value));
     if (!touched.length) return;
     for (const row of touched) st.keep.add(row.key);
     const key = value === "translate" ? "review.last.bulk_translate"
@@ -187,7 +197,7 @@ export function renderReview(ctx) {
     const last = {
       label: fmt(t(key), { n: touched.length }),
       undo: () => write(DECIDE, [null, "translate", "ignore"].flatMap((before) => {
-        const group = touched.filter((row) => (row.decision || null) === before);
+        const group = touched.filter((row) => restoreValue(row) === before);
         return group.length ? decisionRequests(group, before, st.data.decided) : [];
       }), false, null),
     };
@@ -420,6 +430,7 @@ export function renderReview(ctx) {
         ["pending", t("review.opt.pending")],
         ["translate", t("review.decided.translate")],
         ["ignore", t("review.decided.ignore")],
+        ["auto", t("review.opt.auto")],
         ["all", t("review.opt.all")],
       ], (value) => {
         st.decision = value;
@@ -446,6 +457,21 @@ export function renderReview(ctx) {
   }
 
   // -- bandeau ----------------------------------------------------------------
+
+  // Nombre d'écartés d'office, avec un accès direct à leur filtre (masqué s'il n'y en a pas)
+  function drawAutoNote() {
+    const n = st.data ? st.data.counts.auto_ignored || 0 : 0;
+    autoNote.hidden = !n;
+    autoNote.replaceChildren(fmt(t("review.auto.count"), { n }), " ",
+      h("button", {
+        type: "button", class: "btn small",
+        onclick: () => {
+          st.decision = "auto";
+          st.keep.clear();
+          draw();
+        },
+      }, t("review.auto.show")));
+  }
 
   function drawBanner() {
     if (!st.data) {
@@ -486,11 +512,13 @@ export function renderReview(ctx) {
       }, label, active ? (st.sort.dir === 1 ? " ▲" : " ▼") : ""));
   }
 
-  // Sélecteur à trois positions : – (à décider) / Traduire / Non
+  // Sélecteur à trois positions : – (à décider) / Traduire / Non. Écarté d'office : « Non »
+  // est l'état, seul « Traduire » (rattrapage) reste cliquable
   function decisionSwitch(row, disabled) {
+    const auto = row.decision === "auto";
     const option = (value, text, label) => h("button", {
-      type: "button", class: "rv-seg-btn", disabled,
-      "aria-pressed": String((row.decision || null) === value), "aria-label": label,
+      type: "button", class: "rv-seg-btn", disabled: disabled || (auto && value !== "translate"),
+      "aria-pressed": String(sameDecision(row, value) && (value !== null || !auto)), "aria-label": label,
       onclick: () => decideRow(row, value),
     }, text);
     return h("span", { class: "rv-seg", role: "group", "aria-label": t("review.col.decision") },
@@ -516,7 +544,8 @@ export function renderReview(ctx) {
           drawList();
         },
       })),
-      h("td", { class: "rv-c-text" }, h("q", {}, row.text)),
+      h("td", { class: "rv-c-text" }, h("q", {}, row.text),
+        row.decision === "auto" && row.reason && h("span", { class: "rv-reason" }, reasonText(row.reason))),
       h("td", { class: "rv-c-fn" }, owner && h("code", {}, owner)),
       h("td", { class: "rv-c-where muted" }, `${row.file}:${row.line}`,
         row.others > 0 && h("span", { class: "rv-more" }, fmt(t("review.places_more"), { n: row.others }))),
@@ -533,6 +562,22 @@ export function renderReview(ctx) {
         }, open ? "▾ " : "▸ ", t("review.code"))));
     if (!open) return [line];
     return [line, h("tr", { class: "rv-detail" }, h("td", { colspan: String(COLUMNS) }, placesList(row.entry)))];
+  }
+
+  // Règles d'une fonction. Prudence : pour une fonction du plugin, « Ne jamais traduire » est le
+  // bouton principal ; pour une fonction de Lua ou du SDK (string.format…), aucun bouton n'est
+  // mis en avant : une règle y viserait d'un coup des dizaines de vrais messages
+  function ruleButtons(fnRule, ids, disabled) {
+    const off = disabled || !fnRule.pending;
+    const never = h("button", {
+      type: "button", class: fnRule.defined ? "btn small primary" : "btn small", disabled: off,
+      onclick: () => rule("function", fnRule.name, fnRule.arg, "ignore", false, ids),
+    }, fmt(t("review.fn.never_n"), { n: fnRule.pending }));
+    const always = h("button", {
+      type: "button", class: "btn small", disabled: off,
+      onclick: () => rule("function", fnRule.name, fnRule.arg, "display", false, ids),
+    }, fmt(t("review.fn.always_n"), { n: fnRule.pending }));
+    return h("span", { class: "rv-actions inline" }, ...(fnRule.defined ? [never, always] : [always, never]));
   }
 
   function groupLines(group, disabled) {
@@ -553,15 +598,9 @@ export function renderReview(ctx) {
           },
         }, closed ? "▸ " : "▾ ", st.group === "fn" && group.rule ? h("code", {}, label) : label),
         h("span", { class: "muted" }, " — ", fmt(t("review.fn.progress"), { n: group.pending, total: group.total })),
-        fnRule && h("span", { class: "rv-actions inline" },
-          h("button", {
-            type: "button", class: "btn small primary", disabled: disabled || !fnRule.pending,
-            onclick: () => rule("function", fnRule.name, fnRule.arg, "display", false, ids),
-          }, fmt(t("review.fn.always_n"), { n: fnRule.pending })),
-          h("button", {
-            type: "button", class: "btn small", disabled: disabled || !fnRule.pending,
-            onclick: () => rule("function", fnRule.name, fnRule.arg, "ignore", false, ids),
-          }, fmt(t("review.fn.never_n"), { n: fnRule.pending })))));
+        fnRule && fnRule.usage && fnRule.usage.kind === "ui" && h("span", { class: "rv-proof" },
+          fmt(t("review.fn.shown"), { where: `${fnRule.usage.file}:${fnRule.usage.line}` })),
+        fnRule && ruleButtons(fnRule, ids, disabled)));
     if (closed) return [head];
     return [head, ...group.rows.flatMap((row) => rowLines(row, disabled))];
   }
@@ -604,8 +643,9 @@ export function renderReview(ctx) {
         st.fallback = event.target.value;
       },
     },
-    h("option", { value: "translate", selected: st.fallback === "translate" }, t("review.translate")),
-    h("option", { value: "ignore", selected: st.fallback === "ignore" }, t("review.ignore")));
+    // Prudence : « Ne pas traduire » proposé en premier et par défaut
+    h("option", { value: "ignore", selected: st.fallback === "ignore" }, t("review.ignore")),
+    h("option", { value: "translate", selected: st.fallback === "translate" }, t("review.translate")));
     return h("div", { class: "rv-bar" },
       h("label", { for: "rv-fallback" }, fmt(t("review.default.label"), { n: open.length })),
       select,
@@ -651,6 +691,7 @@ export function renderReview(ctx) {
       return;
     }
     drawBanner();
+    drawAutoNote();
     if (!st.rows.length) {
       actionsBox.replaceChildren();
       listBox.replaceChildren(h("p", { class: "note" }, t("review.none")));
@@ -777,6 +818,7 @@ export function renderReview(ctx) {
       h("button", { type: "button", class: "btn small", onclick: () => ctx.goHome() }, t("back")),
       h("h1", {}, t("review.title"))),
     h("p", { class: "muted" }, t("review.intro")),
+    autoNote,
     ctx.state.busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
     h("div", { class: "rv-toolbar" }, search, filtersBox, rulesButton, helpButton, exportButton, importButton),
     helpBox,

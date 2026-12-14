@@ -7020,3 +7020,19 @@ msgstr ""
 #: tools/extractor/report.py
 msgid "Ignorés par décision       : {var0}\n"
 msgstr ""
+
+#: gui/api.py
+msgid "Écartés d'office"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) écarté(s) d'office (techniques)."
+msgstr ""
+
+#: gui/api.py
+msgid "Voir"
+msgstr ""
+
+#: gui/api.py
+msgid "affiché ({where})"
+msgstr ""

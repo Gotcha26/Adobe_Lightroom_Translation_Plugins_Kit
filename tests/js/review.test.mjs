@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 const source = readFileSync(new URL("../../gui/static/views/review_rules.js", import.meta.url), "utf-8");
 const {
   bulkItems, chunkValue, decisionItems, decisionRequests, filterRows, fileOptions, fnOptions, groupRows,
-  keyAction, keptOption, moveIndex, openRows, rowsOf, selectionItems, sortRows, undoItems,
+  keyAction, keptOption, moveIndex, openRows, restoreValue, rowsOf, sameDecision, selectionItems, sortRows, undoItems,
 } = await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
 const shared = {
@@ -91,7 +91,10 @@ const byFn = groupRows(rows, "fn", data.functions);
 assert.deepEqual(byFn.map((g) => g.key), ["LrDialogs.message·1", "mkInfoRow·0", ""]);
 assert.deepEqual(ids(byFn[1].rows), ["T1", "T5"]);
 assert.deepEqual([byFn[1].pending, byFn[1].total], [2, 2]);
-assert.deepEqual(byFn[1].rule, { name: "mkInfoRow", arg: 0, pending: 3 });
+assert.deepEqual(byFn[1].rule, { name: "mkInfoRow", arg: 0, pending: 3, defined: false, usage: null });
+// defined et usage viennent du groupe serveur
+const withUsage = groupRows(rows, "fn", [{ ...data.functions[0], defined: true, usage: { kind: "ui", why: "ui", file: "A.lua", line: 9 } }]);
+assert.deepEqual([withUsage[1].rule.defined, withUsage[1].rule.usage.line], [true, 9]);
 assert.deepEqual([byFn[2].pending, byFn[2].total, byFn[2].rule], [1, 2, null]);
 const byFile = groupRows(rows, "file", data.functions);
 assert.deepEqual(byFile.map((g) => [g.key, g.label, ids(g.rows), g.rule]),
@@ -155,6 +158,35 @@ assert.equal(keptOption("", []), "");
 // openRows : lignes des groupes dépliés seulement (un groupe replié n'est pas « affiché »)
 assert.deepEqual(ids(openRows(byFn, new Set(["mkInfoRow·0"]), "fn")), ["T3", "T2", "T4"]);
 assert.deepEqual(ids(openRows(none, new Set(["*"]), "none")), ["T1", "T2", "T3", "T4", "T5"]);
+
+// Écartés d'office (decision « auto », raison) : filtre dédié, jamais « à décider »
+const autoData = {
+  texts: [
+    ...data.texts,
+    { id: "T6", text: "%.1f", decision: "auto", reason: { kind: "format", function: null, file: null, line: null },
+      places: [p("A.lua", 30, "string.format", 0)] },
+  ],
+  functions: data.functions,
+};
+const autoRows = rowsOf(autoData);
+assert.deepEqual(autoRows[5].reason, { kind: "format", function: null, file: null, line: null });
+assert.equal(autoRows[0].reason, null);
+assert.deepEqual(ids(filterRows(autoRows, { ...all, decision: "auto" }, new Set())), ["T6"]);
+assert.deepEqual(ids(filterRows(autoRows, { ...all, decision: "pending" }, new Set())), ["T1", "T2", "T3", "T5"]);
+assert.equal(filterRows(autoRows, all, new Set()).length, 6);
+assert.deepEqual(ids(sortRows(autoRows, { key: "decision", dir: 1 })), ["T1", "T2", "T3", "T5", "T4", "T6"]);
+assert.deepEqual(bulkItems([autoRows[5].entry]), []);
+
+// sameDecision / restoreValue : un écarté d'office vaut « Non » (rien à écrire pour Non ou –),
+// et « Annuler » le ramène à « aucune décision » (il redevient écarté d'office)
+const autoRow = autoRows[5];
+assert.equal(sameDecision(autoRow, "ignore"), true);
+assert.equal(sameDecision(autoRow, null), true);
+assert.equal(sameDecision(autoRow, "translate"), false);
+assert.equal(sameDecision(autoRows[3], "translate"), true);
+assert.equal(sameDecision(autoRows[0], null), true);
+assert.equal(restoreValue(autoRow), null);
+assert.equal(restoreValue(autoRows[3]), "translate");
 
 // moveIndex : borné, -1 sur une liste vide
 assert.equal(moveIndex(0, -1, 3), 0);

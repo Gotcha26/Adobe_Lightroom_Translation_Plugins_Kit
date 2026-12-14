@@ -42,7 +42,7 @@ export function rowsOf(data) {
       id: entry.id, key: entry.text, text: entry.text, decision: entry.decision || null,
       owner: owned ? owned.owner : null, arg: owned ? owned.arg : null, fn: owned ? fnOf(owned) : "",
       file: first.file || "", line: first.line || 0,
-      others: Math.max(entry.places.length - 1, 0), entry,
+      others: Math.max(entry.places.length - 1, 0), reason: entry.reason || null, entry,
     };
   });
 }
@@ -66,7 +66,7 @@ export function filterRows(rows, filters, keep) {
   });
 }
 
-const DECISION_RANK = { translate: 1, ignore: 2 };
+const DECISION_RANK = { translate: 1, ignore: 2, auto: 3 };
 
 // Tri stable sur une copie : texte, fonction, endroit (fichier puis ligne) ou décision
 export function sortRows(rows, sort) {
@@ -101,7 +101,10 @@ export function groupRows(rows, by, functions) {
     if (by === "fn" && key) {
       const { owner, arg } = list[0];
       const server = (functions || []).find((group) => group.name === owner && group.arg === arg);
-      rule = { name: owner, arg, pending: server ? server.count : pendingOf(list) };
+      rule = {
+        name: owner, arg, pending: server ? server.count : pendingOf(list),
+        defined: Boolean(server && server.defined), usage: (server && server.usage) || null,
+      };
     }
     return { key, label: key, rows: list, pending: pendingOf(list), total: list.length, rule };
   });
@@ -140,6 +143,19 @@ export function decisionRequests(rows, value, decided) {
     .map((entry) => ({ text: entry.text, file: null }));
   const items = rows.flatMap((row) => decisionItems(row.entry, false));
   return [...(wide.length ? [{ items: wide, decision: "undo" }] : []), { items, decision: value }];
+}
+
+// Vrai si écrire value (null = à décider) ne changerait rien pour la ligne. Un écarté d'office
+// (« auto ») vaut déjà « Non » : ni « Non » ni « – » ne s'y écrivent, seul « Traduire »
+export function sameDecision(row, value) {
+  if (row.decision === "auto") return value === "ignore" || value === null;
+  return (row.decision || null) === (value || null);
+}
+
+// Décision à remettre pour annuler : un écarté d'office revient à « aucune décision », ce qui
+// le fait de nouveau écarter d'office à la relecture
+export function restoreValue(row) {
+  return row.decision === "auto" ? null : row.decision || null;
 }
 
 // Valeur d'un filtre gardée seulement si elle figure encore parmi les options ("" = tous)

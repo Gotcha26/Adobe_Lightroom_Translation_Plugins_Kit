@@ -7401,3 +7401,19 @@ msgstr "Auto-ignored               : {var0}\n\n"
 #: tools/extractor/report.py
 msgid "Ignorés par décision       : {var0}\n"
 msgstr "Ignored by decision        : {var0}\n"
+
+#: gui/api.py
+msgid "Écartés d'office"
+msgstr "Auto-ignored"
+
+#: gui/api.py
+msgid "{n} texte(s) écarté(s) d'office (techniques)."
+msgstr "{n} text(s) auto-ignored (technical)."
+
+#: gui/api.py
+msgid "Voir"
+msgstr "Show"
+
+#: gui/api.py
+msgid "affiché ({where})"
+msgstr "shown ({where})"
