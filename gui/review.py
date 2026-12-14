@@ -98,16 +98,19 @@ def _read_rules(plugin: str) -> Dict[str, Any]:
 def _write_rules(plugin: str, data: Dict[str, Any]) -> None:
     """Écriture atomique : fichier temporaire du même dossier, puis remplacement."""
     path = _rules_path(plugin)
-    fd, tmp = tempfile.mkstemp(prefix=".i18n_kit.", suffix=".tmp", dir=plugin)
+    tmp = None
     try:
+        fd, tmp = tempfile.mkstemp(prefix=".i18n_kit.", suffix=".tmp", dir=plugin)
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
             f.write("\n")
         os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
+    except OSError as exc:
+        # Ex. sous Windows : fichier gardé ouvert par un éditeur
+        raise RulesFileError(_("Impossible d'écrire {path} : {error}").format(path=path, error=exc))
+    finally:
+        if tmp is not None and os.path.exists(tmp):
             os.remove(tmp)
-        raise
 
 
 def _review_lists(data: Dict[str, Any]) -> Dict[str, List]:
@@ -122,12 +125,21 @@ def _review_lists(data: Dict[str, Any]) -> Dict[str, List]:
     return review
 
 
+def _same_decision(entry: Any, text: str, file: Optional[str]) -> bool:
+    """Vrai si l'entrée du fichier vise (text, file) ; une entrée invalide écrite à la main
+    (ignorée au chargement) ne vise rien et reste telle quelle."""
+    if not isinstance(entry, dict) or entry.get("text") != text:
+        return False
+    entry_file = entry.get("file")
+    if entry_file is not None and not isinstance(entry_file, str):
+        return False
+    return (normalize_rel_path(entry_file) if entry_file else None) == file
+
+
 def _apply(review: Dict[str, List], text: str, file: Optional[str], decision: str) -> None:
     file = normalize_rel_path(file) if file else None
     for kind in ("translate", "ignore"):
-        review[kind] = [entry for entry in review[kind] if not (
-            isinstance(entry, dict) and entry.get("text") == text
-            and (normalize_rel_path(entry["file"]) if entry.get("file") else None) == file)]
+        review[kind] = [entry for entry in review[kind] if not _same_decision(entry, text, file)]
     if decision != "undo":
         review[decision].append(_decision_dict(text, file))
 

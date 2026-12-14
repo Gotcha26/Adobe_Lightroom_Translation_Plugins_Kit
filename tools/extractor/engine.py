@@ -61,6 +61,12 @@ _EXISTING_LOC_PATTERN = re.compile(
     r"""\bLOC\s*\(?\s*(["'])(\$\$\$/[^=]+)=((?:\\.|(?!\1)[^\\])+)\1""")
 
 
+def _paren_balance(line: str) -> int:
+    """Parenthèses ouvertes moins fermées, hors littéraux : "Size (MB" n'ouvre rien."""
+    code = mask_literals(line)
+    return code.count('(') - code.count(')')
+
+
 class MultiLineContext:
     """
     Gère le contexte pour les appels multi-lignes (LrDialogs, LrErrors, statusMsg, etc.).
@@ -90,7 +96,7 @@ class MultiLineContext:
         self.active = True
         self.pattern_name = pattern_name
         self.start_line = line_num
-        self.paren_depth = line.count('(') - line.count(')')
+        self.paren_depth = _paren_balance(line)
         self.lines_with_numbers = [(line_num, line)]
         self.source_lines = {line_num: line if source is None else source}
         self.is_concatenation = line.rstrip().endswith('..')
@@ -112,7 +118,7 @@ class MultiLineContext:
 
         self.lines_with_numbers.append((line_num, line))
         self.source_lines[line_num] = line if source is None else source
-        self.paren_depth += line.count('(') - line.count(')')
+        self.paren_depth += _paren_balance(line)
 
         line_stripped = line.rstrip()
         self.is_concatenation = line_stripped.endswith('..')
@@ -409,8 +415,7 @@ class LocalizableStringExtractor:
 
         # Appel/assignation multi-ligne : parenthèses non fermées, ou ligne se
         # terminant par ".." (concaténation qui continue)
-        paren_balance = code_line.count('(') - code_line.count(')')
-        if paren_balance > 0 or code_line.rstrip().endswith('..'):
+        if _paren_balance(code_line) > 0 or code_line.rstrip().endswith('..'):
             self.multi_line_ctx.start(matched_pattern, line_num, code_line, line)
             return True, extracted
 

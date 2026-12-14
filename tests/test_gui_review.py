@@ -87,6 +87,30 @@ def test_unreadable_rules_file_is_left_intact(plugin_dir):
         assert f.read() == "{ not json"
 
 
+def test_hand_written_entry_with_bad_file_is_kept(plugin_dir):
+    with open(os.path.join(plugin_dir, RULES), "w", encoding="utf-8") as f:
+        json.dump({"review": {"ignore": [{"text": CASE04, "file": 5}]}}, f)
+    set_decision(plugin_dir, CASE04, "Review.lua", "translate")
+    review = _rules(plugin_dir)["review"]
+    assert review["ignore"] == [{"text": CASE04, "file": 5}]
+    assert review["translate"] == [{"file": "Review.lua", "text": CASE04}]
+
+
+def test_locked_rules_file_is_refused_clearly(plugin_dir, monkeypatch):
+    path = os.path.join(plugin_dir, RULES)
+    with open(path, encoding="utf-8") as f:
+        before = f.read()
+
+    def locked(src, dst):
+        raise PermissionError(13, "locked")
+    monkeypatch.setattr(os, "replace", locked)
+    with pytest.raises(RulesFileError):
+        set_decision(plugin_dir, CASE04, None, "ignore")
+    with open(path, encoding="utf-8") as f:
+        assert f.read() == before
+    assert [n for n in os.listdir(plugin_dir) if n.endswith(".tmp")] == []
+
+
 def test_missing_rules_file_is_created(plugin_dir):
     os.remove(os.path.join(plugin_dir, RULES))
     set_decision(plugin_dir, CASE04, "Review.lua", "ignore")

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GUI: "To review" page and dashboard tile with the pending count: texts grouped by file with the surrounding code, Translate / Do not translate / Always translate for a function, bulk actions per file, a Decided tab to undo; the Prepare and Update analyses show the pending count with a link to the page (#51)
 
 ### Changed
+- Extractor: a parenthesis inside a string (`title = "Size (MB"`) no longer opens a multi-line block that swallowed the following lines and extracted their strings as if they were titles; snake_case identifiers with digits (`key_12`, `image_2x`) are skipped as technical (#51)
 - Extractor: a lowercase word surrounded by spaces in a concatenation (`name .. " created"`, `" of " .. n .. " images"`) is a sentence fragment and is now extracted; it was skipped as an identifier by the short lowercase word pattern (#51)
 - Extractor: `ignore_exact` (default list and plugin rules) is now case-sensitive: `error`, the type argument of `LrDialogs.message`, no longer skips the displayed title `"Error"` (#51)
 - Extractor: single-quoted strings are now extracted when they are themselves the displayed value (`title = 'Import Albums'`, arguments of `LrDialogs.*` / `LrErrors.*`); other single-quoted literals (`'left'`, `'string'`) are left alone. The Applicator finds them back through the new `quote` field of `replacements.json`

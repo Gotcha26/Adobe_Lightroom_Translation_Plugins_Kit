@@ -22,6 +22,10 @@ from tools.extractor.utils import is_technical_string
     # snake_case suivi de la notation tableau PHP
     "image_ids[]",
     "categories[]",
+    # snake_case avec chiffres
+    "key_12",
+    "image_2x",
+    "size_1024[]",
 ])
 def test_identifiers_are_technical(text):
     assert is_technical_string(text) is True

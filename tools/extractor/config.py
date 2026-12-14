@@ -167,6 +167,7 @@ TECHNICAL_PATTERNS: List[re.Pattern] = [
     re.compile(r'^text/'),                # MIME types text/*
     re.compile(r'^image/'),               # MIME types image/*
     re.compile(r'^[a-z_]+(\[\])?$'),      # snake_case pur, ou paramètre tableau PHP (image_ids[])
+    re.compile(r'^[a-z][a-z0-9]*(_[a-z0-9]+)+(\[\])?$'),  # snake_case avec chiffres (key_12, image_2x)
     re.compile(r'^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$'),  # Identifiant à points (pwg.images.getInfo)
     re.compile(r'^[a-z]+[A-Z][A-Za-z0-9]*$'),         # camelCase sans espace (vtkGeneratePoster)
     re.compile(r'^[a-z]{3,15}$'),         # Mots courts minuscules = variables (boundary, length, etc.)

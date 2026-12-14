@@ -232,6 +232,20 @@ def test_translate_decision_keeps_index_and_technical_exclusions(tmp_path):
     assert [e.line_num for e in extractor.extracted] == [1]
 
 
+def test_parenthesis_inside_a_literal_opens_no_block(tmp_path):
+    # Avant : "(" compté dans le texte ouvrait un bloc « title » qui avalait la ligne suivante
+    source = ('f:static_text { title = "Size (MB" }\n'
+              'local id = "internal identifier here"\n')
+    assert _classify(tmp_path, source) == (["Size (MB"], ["internal identifier here"])
+
+
+def test_parenthesis_inside_a_literal_keeps_statements_apart(tmp_path):
+    extractor = _run(tmp_path, {"UI.lua": 'local a = "Size (MB"\n'})
+    extractor.stmt_ctx.reset()
+    extractor._feed_statement(1, 'local a = "Size (MB"\n', 'local a = "Size (MB"\n', "UI.lua", "UI.lua", set())
+    assert extractor.stmt_ctx.active is False
+
+
 # --- Sorties (Tâche 5) -------------------------------------------------------
 
 def _extract_session(tmp_path, source):

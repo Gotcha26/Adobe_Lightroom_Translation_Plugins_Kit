@@ -6760,3 +6760,7 @@ msgstr ""
 #: gui/api.py
 msgid "Revenir sur ce choix"
 msgstr ""
+
+#: gui/review.py
+msgid "Impossible d'écrire {path} : {error}"
+msgstr ""

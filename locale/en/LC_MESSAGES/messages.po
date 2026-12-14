@@ -7144,3 +7144,7 @@ msgstr "whole plugin"
 #: gui/api.py
 msgid "Revenir sur ce choix"
 msgstr "Undo this choice"
+
+#: gui/review.py
+msgid "Impossible d'écrire {path} : {error}"
+msgstr "Cannot write {path}: {error}"
