@@ -455,13 +455,14 @@ class LocalizableStringExtractor:
         ctx.reset()
         return extracted
 
-    def _auto_reason(self, text: str, owner: Optional[str], arg: Optional[int]) -> Optional[Dict[str, Any]]:
+    def _auto_reason(self, text: str, owner: Optional[str], arg: Optional[int],
+                     rel_path: str) -> Optional[Dict[str, Any]]:
         """Raison d'un écart d'office (voir auto_ignore.py), ou None si le texte reste à vérifier."""
         kind = form_reason(text)
         if kind is not None:
             return {"kind": kind, "function": None, "file": None, "line": None}
         if owner and arg is not None:
-            verdict = self.functions.verdict(owner, arg)
+            verdict = self.functions.verdict(owner, arg, rel_path)
             if verdict.kind == "technical":
                 return {"kind": verdict.why, "function": verdict.function,
                         "file": verdict.file, "line": verdict.line}
@@ -577,7 +578,7 @@ class LocalizableStringExtractor:
 
             # 5. Écart d'office : forme technique, ou argument qu'une fonction du plugin ne sert
             # qu'au journal, à une comparaison ou à rien (#51). Visible et rattrapable
-            reason = self._auto_reason(real_text, owner, arg)
+            reason = self._auto_reason(real_text, owner, arg, rel)
             if reason is not None:
                 self.auto_ignored.append(ReviewItem(
                     file_path=rel, line_num=line_num, column=column, quote=quote,

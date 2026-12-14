@@ -87,3 +87,13 @@ def test_report_lists_auto_ignored(tmp_path):
     assert len(extractor.auto_ignored) == 2
     assert '"remove image "' in report and '"%.1f"' in report
     assert "M.retry" in report and "UI.lua:2" in report
+
+
+def test_local_function_of_another_file_does_not_decide(tmp_path):
+    # Relecture finale : une local function notify de A.lua ne décide pas pour le notify de B.lua
+    plugin = _plugin(tmp_path, {"A.lua": "local function notify(msg)\n    log:info(msg)\nend\nnotify('Debug only')\n",
+                                "B.lua": "local notify = require 'Notifier'.show\nnotify('Upload finished successfully')\n"})
+    extractor = LocalizableStringExtractor(str(plugin), prefix="$$$/Test")
+    extractor.extract_all()
+    assert _texts(extractor.to_review) == ["Upload finished successfully"]
+    assert _texts(extractor.auto_ignored) == ["Debug only"]

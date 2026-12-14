@@ -25,6 +25,9 @@ UI_TEXTS = [
     "Dimensions", "On/Off", "Long Edge", "%d photo(s) removed from the album", " (id ", " MB)",
     "Error: Cannot connect to Piwigo server.", "Small (480p)", "Version:", "-- Generated: ",
     "Album -> Edit -> Sort order", "KwSynonyms", "FFmpeg",
+    # Relecture finale : textes d'interface pris à tort par une première version des règles
+    "Загрузка завершена", "保存する", "Où ?", "À %s", "Album/Category:", "Width/Height:",
+    "Yes/No?", "KB/s:", "<none>", "<unknown>", 'Go to File > "Plug-in Manager"', "-none-",
 ]
 
 

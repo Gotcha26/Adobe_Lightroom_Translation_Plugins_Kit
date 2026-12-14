@@ -35,23 +35,29 @@ FORM_KINDS = ("format", "identifier", "path", "mime", "command", "template", "sq
 
 # Spécificateur de format Lua / C (%d, %.1f, %02X, %%…)
 _FORMAT_SPEC = re.compile(r'%[-+ #0]*\d*(?:\.\d+)?[sdifgeEoxXcqu%]')
-_WORD = re.compile(r'[A-Za-z]{2,}')
+# Une lettre, toutes écritures (Où, Загрузка, 保存) : un texte sans aucune lettre hors
+# spécificateurs de format n'a rien à traduire
+_LETTER = re.compile(r'[^\W\d_]')
 _IDENTIFIER = re.compile(r'^_*[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]*)+$|^_+[A-Za-z0-9]+$')
 _DRIVE_PATH = re.compile(r'^[A-Za-z]:[/\\]')
-_PATH_MARK = re.compile(r'[.?%:]')
+# Marque d'adresse ou de fichier : extension (.php, .exe), spécificateur %, requête « ?/ »
+# (« Yes/No? », « Width/Height: » n'en ont pas)
+_PATH_MARK = re.compile(r'\.\w{2,4}\b|%|\?/')
 _MIME = re.compile(r'^(video|audio|font|model)/[\w.+-]+$')
-# Option collée (--log-file, -v) : « -- Mot » (commentaire écrit dans un fichier) n'en est pas une
-_OPTION = re.compile(r'^\s*--?[a-z][\w-]*(?=\s|"|$)')
-_REDIRECT = re.compile(r'\s\d?>\s*(nul|/dev/null|")')
+# Option de ligne de commande : double tiret collé (--log-file), ou tiret + une lettre (-v) ;
+# « -- Mot » (commentaire écrit dans un fichier) et « -none- » n'en sont pas
+_OPTION = re.compile(r'^\s*"?\s*(--[a-z][\w-]*|-[a-z])(?=\s|"|$)')
+_REDIRECT = re.compile(r'\s\d?>\s*(nul|/dev/null)\b')
 _CMD = re.compile(r'^\s*"?\s*cmd /c\b')
-_TEMPLATE = re.compile(r'^(\{\{\w+\}\}|<\w+>|[xy0-9-]{30,})$')
+# Gabarits : {{champ}}, valeur nil affichée par tostring, modèle d'UUID (<none> est un libellé)
+_TEMPLATE = re.compile(r'^(\{\{\w+\}\}|<nil>|[xy0-9-]{30,})$')
 _SQL_ORDER = re.compile(r'^\w+ (ASC|DESC)$')
 
 
 def form_reason(text: str) -> Optional[str]:
     """Famille technique (une valeur de FORM_KINDS) d'un texte réel, ou None s'il peut être affiché."""
     stripped = text.strip()
-    if not _WORD.search(_FORMAT_SPEC.sub('', text)):
+    if not _LETTER.search(_FORMAT_SPEC.sub('', text)):
         return "format"
     if _IDENTIFIER.match(stripped):
         return "identifier"
@@ -81,11 +87,14 @@ class ArgVerdict:
     function: str             # fonction dont le paramètre décide (après transmission éventuelle)
 
 
-_DEF_FUNCTION = re.compile(r'^\s*(?:local\s+)?function\s+([A-Za-z_][\w.:]*)\s*\(([^)]*)\)')
-_DEF_ASSIGNED = re.compile(r'^\s*(?:local\s+)?([A-Za-z_][\w.]*)\s*=\s*function\s*\(([^)]*)\)')
+_DEF_FUNCTION = re.compile(r'^\s*(local\s+)?function\s+([A-Za-z_][\w.:]*)\s*\(([^)]*)\)')
+# `local f = function(…)` ou `A.b = function(…)`. Un `nom = function(…)` nu est écarté : c'est le
+# plus souvent un champ de table ({ onError = function… }), pas une fonction appelable par son nom
+_DEF_ASSIGNED = re.compile(r'^\s*(?:(local)\s+([A-Za-z_]\w*)|([A-Za-z_]\w*(?:\.\w+)+))\s*=\s*function\s*\(([^)]*)\)')
 _OPENERS = re.compile(r'\b(function|if|do|repeat)\b')
 _CLOSERS = re.compile(r'\b(end|until)\b')
-_PRINT = re.compile(r'\bprint\s*\(')
+# print global seulement (UI.print, obj:print sont d'autres fonctions)
+_PRINT = re.compile(r'(?<![\w.:])print\s*\(')
 _LOC = re.compile(r'\bLOC\b')
 _CALLEE = re.compile(r'([A-Za-z_][\w.:]*)\s*$')
 # Appels transparents : on regarde l'appel qui les contient
@@ -99,6 +108,7 @@ class _Definition:
     line: int                 # 1-based, ligne de la définition
     params: List[str]
     start_col: int            # colonne qui suit la liste des paramètres sur la ligne de définition
+    local: bool               # `local function f` / `local f = function` : visible dans son fichier seul
 
 
 def _code_lines(lines: List[str]) -> Tuple[List[str], List[str]]:
@@ -120,20 +130,24 @@ class FunctionIndex:
         self._plain: Dict[str, List[str]] = {}
         self._masked: Dict[str, List[str]] = {}
         self._defs: Dict[str, List[_Definition]] = {}
-        self._cache: Dict[Tuple[str, int], ArgVerdict] = {}
+        self._cache: Dict[Tuple[str, int, Optional[str]], ArgVerdict] = {}
         for rel, lines in sources.items():
             rel = rel.replace("\\", "/")
             plain, masked = _code_lines(lines)
             self._plain[rel], self._masked[rel] = plain, masked
             for i, code in enumerate(masked):
-                m = _DEF_FUNCTION.match(code) or _DEF_ASSIGNED.match(code)
-                if not m:
-                    continue
-                name = m.group(1)
-                params = [p.strip() for p in m.group(2).split(",") if p.strip()]
+                m = _DEF_FUNCTION.match(code)
+                if m:
+                    local, name, params_text = bool(m.group(1)), m.group(2), m.group(3)
+                else:
+                    m = _DEF_ASSIGNED.match(code)
+                    if not m:
+                        continue
+                    local, name, params_text = bool(m.group(1)), m.group(2) or m.group(3), m.group(4)
+                params = [p.strip() for p in params_text.split(",") if p.strip()]
                 if ":" in name:
                     params = ["self"] + params
-                self._defs.setdefault(name, []).append(_Definition(rel, i + 1, params, m.end()))
+                self._defs.setdefault(name, []).append(_Definition(rel, i + 1, params, m.end(), local))
 
     @classmethod
     def from_plugin(cls, plugin_path: str, exclude_files: Iterable[str] = ()) -> "FunctionIndex":
@@ -149,23 +163,42 @@ class FunctionIndex:
                 continue
         return cls(sources)
 
-    def defined(self, owner: Optional[str]) -> bool:
-        """Vrai si le nom complet a exactement une définition dans le plugin."""
-        return bool(owner) and len(self._defs.get(owner, [])) == 1
+    def _resolve(self, owner: Optional[str], file: Optional[str]) -> Optional[_Definition]:
+        """
+        Définition visible depuis file pour le nom complet owner, ou None (absente, ambiguë).
+        Une définition `local` ne vaut que dans son fichier. Un nom simple lié localement dans le
+        fichier appelant (`local notify = …`) y désigne autre chose qu'une fonction d'ailleurs.
+        """
+        if not owner:
+            return None
+        candidates = [d for d in self._defs.get(owner, []) if not d.local or d.file == file]
+        if len(candidates) != 1:
+            return None
+        d = candidates[0]
+        if file is not None and d.file != file and "." not in owner and ":" not in owner:
+            binding = re.compile(r'^\s*local\s+(?:function\s+)?[\w\s,]*\b' + re.escape(owner) + r'\b')
+            if any(binding.match(code) for code in self._masked.get(file, [])):
+                return None
+        return d
 
-    def verdict(self, owner: str, arg: int) -> ArgVerdict:
-        """Verdict sur l'argument de rang arg (0 = premier) de owner, mis en cache."""
-        key = (owner, arg)
+    def defined(self, owner: Optional[str], file: Optional[str] = None) -> bool:
+        """Vrai si le nom complet désigne exactement une fonction du plugin, vue depuis file."""
+        return self._resolve(owner, file) is not None
+
+    def verdict(self, owner: str, arg: int, file: Optional[str] = None) -> ArgVerdict:
+        """Verdict sur l'argument de rang arg (0 = premier) de owner appelé depuis file, mis en cache."""
+        key = (owner, arg, file)
         if key not in self._cache:
-            self._cache[key] = self._verdict(owner, arg, set(), 0)
+            self._cache[key] = self._verdict(owner, arg, file, set(), 0)
         return self._cache[key]
 
     # -- interne -----------------------------------------------------------------
 
-    def _verdict(self, owner: str, arg: int, seen: Set[Tuple[str, int]], depth: int) -> ArgVerdict:
-        if not self.defined(owner):
+    def _verdict(self, owner: str, arg: int, file: Optional[str], seen: Set[Tuple[str, int]],
+                 depth: int) -> ArgVerdict:
+        d = self._resolve(owner, file)
+        if d is None:
             return ArgVerdict("unknown", "nodef", None, None, owner)
-        d = self._defs[owner][0]
         if (owner, arg) in seen or depth > _MAX_DEPTH:
             return ArgVerdict("unknown", "other", d.file, d.line, owner)
         seen = seen | {(owner, arg)}
@@ -192,7 +225,8 @@ class FunctionIndex:
             masked = self._masked[d.file][line_no - 1]
             spans, open_call = log_call_spans(plain, open_call)
             for m in word.finditer(masked, start_col):
-                found.append(self._classify(m.start(), m.end(), masked, spans, seen, depth) + (line_no,))
+                found.append(self._classify(m.start(), m.end(), masked, spans, d.file, seen, depth)
+                             + (line_no,))
         if not found:
             return ArgVerdict("technical", "unused", d.file, d.line, owner)
         for cls, sub, line_no in found:
@@ -219,11 +253,15 @@ class FunctionIndex:
             code = masked[i]
             depth += len(_OPENERS.findall(code)) - len(_CLOSERS.findall(code))
             lines.append((i + 1, d.start_col if i == d.line - 1 else 0))
+            # Chaîne continuée par un antislash en fin de ligne : le masquage ligne par ligne
+            # n'en voit pas la fin, un « end » du texte fermerait le corps trop tôt
+            if self._plain[d.file][i].rstrip().endswith("\\"):
+                return None
             if depth <= 0:
                 return lines
         return None
 
-    def _classify(self, start: int, end: int, masked: str, spans: List[Tuple[int, int]],
+    def _classify(self, start: int, end: int, masked: str, spans: List[Tuple[int, int]], file: str,
                   seen: Set[Tuple[str, int]], depth: int) -> Tuple[str, Optional[ArgVerdict]]:
         """Classe un usage : (« log » | « compare » | « ui » | « call » | « other », verdict transmis)."""
         if any(a <= start < b for a, b in spans) or _inside_call(masked, start, _PRINT):
@@ -236,8 +274,8 @@ class FunctionIndex:
         call = _enclosing_call(masked, start)
         while call and call[0] in _TRANSPARENT:
             call = _enclosing_call(masked, call[2])
-        if call and self.defined(call[0]):
-            return "call", self._verdict(call[0], call[1], seen, depth + 1)
+        if call and self.defined(call[0], file):
+            return "call", self._verdict(call[0], call[1], file, seen, depth + 1)
         return "other", None
 
 
@@ -253,7 +291,10 @@ def _enclosing_call(masked: str, pos: int) -> Optional[Tuple[str, int, int]]:
                 if ch != "(":
                     return None
                 m = _CALLEE.search(masked[:i])
-                return (m.group(1), commas, m.start(1)) if m else None
+                # Méthode appelée sur une expression (("%s"):format, t[k]:f) : pas un nom de fonction
+                if not m or masked[:m.start(1)].rstrip().endswith((":", ".", ")", "]")):
+                    return None
+                return m.group(1), commas, m.start(1)
             level -= 1
         elif ch == "," and level == 0:
             commas += 1

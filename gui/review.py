@@ -73,8 +73,10 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
     texts = _text_groups(places)
     functions = _function_groups(places, {t["text"]: t for t in texts})
     for group in functions:
-        verdict = extractor.functions.verdict(group["name"], group["arg"])
-        group["defined"] = extractor.functions.defined(group["name"])
+        # Vue depuis le fichier du premier texte du groupe (une fonction local vaut dans son fichier)
+        caller = group["items"][0]["file"] if group["items"] else None
+        verdict = extractor.functions.verdict(group["name"], group["arg"], caller)
+        group["defined"] = extractor.functions.defined(group["name"], caller)
         group["usage"] = {"kind": verdict.kind, "why": verdict.why, "file": verdict.file, "line": verdict.line}
     translate = [_decision_dict(d.text, d.file) for d in rules.review_translate]
     ignore = [_decision_dict(d.text, d.file) for d in rules.review_ignore]
