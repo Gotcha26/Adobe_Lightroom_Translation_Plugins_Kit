@@ -19,8 +19,8 @@ import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 import { normalizeNewlines, splitLines, tokenizeLua } from "../lua.js";
 import {
-  chunkValue, decisionItems, fileOptions, filterRows, fnOptions, groupRows, keyAction, moveIndex, rowsOf,
-  selectionItems, sortRows, undoItems,
+  chunkValue, decisionRequests, fileOptions, filterRows, fnOptions, groupRows, keptOption, keyAction, moveIndex,
+  openRows, rowsOf, sortRows,
 } from "./review_rules.js";
 
 // Lignes de code montrées avant et après un endroit
@@ -57,6 +57,8 @@ export function renderReview(ctx) {
     last: null,
     // Clavier : ligne active (clé), lignes parcourues dans l'ordre affiché, aide visible
     active: null, visible: [], help: false,
+    // Numéro de la dernière relecture demandée
+    seq: 0,
   };
   // chemin → texte des fichiers déjà lus pour les extraits de code
   const sources = new Map();
@@ -87,36 +89,31 @@ export function renderReview(ctx) {
 
   const busy = () => Boolean(ctx.state.busy) || st.sending;
 
-  async function load() {
+  // Relecture de la liste ; une réponse plus ancienne que la dernière demandée est ignorée
+  async function fetchData() {
+    const seq = ++st.seq;
     try {
-      st.data = await get("/api/review");
-      st.rows = rowsOf(st.data);
+      const data = await get("/api/review");
+      if (seq !== st.seq) return;
+      st.data = data;
+      st.rows = rowsOf(data);
       st.error = null;
     } catch (e) {
-      st.error = e.message;
+      if (seq === st.seq) st.error = e.message;
     }
+  }
+
+  async function load() {
+    await fetchData();
     draw();
   }
 
-  async function send(path, body) {
-    st.sending = true;
-    drawList();
-    try {
-      await post(path, body);
-      notify(t("review.saved"));
-      return true;
-    } catch (e) {
-      notify(e.message, "error");
-      return false;
-    } finally {
-      st.sending = false;
-    }
-  }
-
-  // Ligne qui sert de repère pendant un redessin : celle visée, sinon la première visible
+  // Ligne qui sert de repère pendant un redessin : celle visée, sinon la première visible.
+  // Trié par décision, la ligne visée change de place : la première visible sert de repère.
   function anchorRow(id) {
     const rows = [...listBox.querySelectorAll("tr[data-key]")];
-    const row = (id && rows.find((tr) => tr.dataset.key === id))
+    const target = st.sort.key === "decision" ? null : id;
+    const row = (target && rows.find((tr) => tr.dataset.key === target))
       || rows.find((tr) => tr.getBoundingClientRect().bottom > 0);
     return row ? { id: row.dataset.key, top: row.getBoundingClientRect().top } : null;
   }
@@ -132,68 +129,74 @@ export function renderReview(ctx) {
     if (row) window.scrollBy(0, row.getBoundingClientRect().top - anchor.top);
   }
 
-  // Après une écriture : liste relue sans bouger la page (les lignes décidées restent en place,
-  // grisées), dernière action affichée dans le bandeau collant avec « Annuler »
-  async function afterWrite(ok, translated, last, id = null) {
+  // Écriture puis relecture, verrouillées ensemble : rien d'autre ne part (clic ou touche)
+  // avant que la liste relue soit affichée. La liste est relue même après un échec (une
+  // première requête a pu passer). Dernière action dans le bandeau collant avec « Annuler ».
+  async function write(path, bodies, translated, last, id = null) {
+    if (busy()) return false;
+    st.sending = true;
+    drawList();
+    let ok = true;
+    try {
+      for (const body of bodies) await post(path, body);
+      notify(t("review.saved"));
+    } catch (e) {
+      notify(e.message, "error");
+      ok = false;
+    }
     if (ok) {
       if (translated) st.banner = true;
       st.last = last;
-      await keepingPlace(id, load);
-      messageBox.focus({ preventScroll: true });
-    } else {
-      drawList();
     }
+    await keepingPlace(id, async () => {
+      await fetchData();
+      st.sending = false;
+      draw();
+    });
+    if (ok) messageBox.focus({ preventScroll: true });
+    return ok;
   }
+
+  const DECIDE = "/api/review/decide";
 
   // Décision sur une ligne : par fichier ; « – » retire toute décision du texte. L'annulation
   // remet la décision d'avant.
   async function decideRow(row, decision) {
-    if ((row.decision || null) === (decision || null)) return;
+    if (busy()) return false;
+    if ((row.decision || null) === (decision || null)) return true;
     const before = row.decision || null;
-    const entry = row.entry;
-    // Retrait : décisions par fichier et celle « dans tout le plugin » (import IA)
-    const apply = (value) => send("/api/review/decide", value
-      ? { items: decisionItems(entry, false), decision: value }
-      : { items: undoItems([{ ...entry, decision: "any" }]), decision: "undo" });
     st.keep.add(row.key);
     const label = fmt(t(decision === "translate" ? "review.last.translate"
       : decision === "ignore" ? "review.last.ignore" : "review.last.reset"), { text: row.text });
     const last = {
       label,
-      undo: async () => afterWrite(await apply(before), before === "translate", null, row.key),
+      undo: () => write(DECIDE, decisionRequests([row], before, st.data.decided), before === "translate", null, row.key),
     };
-    await afterWrite(await apply(decision), decision === "translate", last, row.key);
-  }
-
-  // Écrit une même décision (null = à décider) pour des lignes ; items par fichier seulement
-  function applyTo(rows, value) {
-    const items = value
-      ? selectionItems(rows, new Set(rows.map((row) => row.key)))
-      : undoItems(rows.map((row) => ({ ...row.entry, decision: "any" })));
-    return send("/api/review/decide", { items, decision: value || "undo" });
+    return write(DECIDE, decisionRequests([row], decision, st.data.decided), decision === "translate", last, row.key);
   }
 
   // Action groupée (sélection ou décision par défaut) : l'annulation remet chaque ligne dans
-  // l'état d'avant, et seulement les lignes touchées
+  // l'état d'avant, et seulement les lignes touchées. La sélection n'est vidée qu'après succès.
   async function decideRows(rows, value) {
+    if (busy()) return;
     const touched = rows.filter((row) => (row.decision || null) !== value);
     if (!touched.length) return;
     for (const row of touched) st.keep.add(row.key);
-    st.selected.clear();
     const key = value === "translate" ? "review.last.bulk_translate"
       : value === "ignore" ? "review.last.bulk_ignore" : "review.last.bulk_reset";
     const last = {
       label: fmt(t(key), { n: touched.length }),
-      undo: async () => {
-        let ok = true;
-        for (const before of [null, "translate", "ignore"]) {
-          const group = touched.filter((row) => (row.decision || null) === before);
-          if (group.length && ok) ok = await applyTo(group, before);
-        }
-        await afterWrite(ok, false, null);
-      },
+      undo: () => write(DECIDE, [null, "translate", "ignore"].flatMap((before) => {
+        const group = touched.filter((row) => (row.decision || null) === before);
+        return group.length ? decisionRequests(group, before, st.data.decided) : [];
+      }), false, null),
     };
-    await afterWrite(await applyTo(touched, value), value === "translate", last);
+    const saved = new Set(st.selected);
+    st.selected.clear();
+    if (!await write(DECIDE, decisionRequests(touched, value, st.data.decided), value === "translate", last)) {
+      st.selected = saved;
+      drawList();
+    }
   }
 
   async function rule(kind, name, arg, mode, remove, ids = []) {
@@ -204,7 +207,7 @@ export function renderReview(ctx) {
       label: fmt(t(mode === "display" ? "review.last.always" : "review.last.never"), { name: label }),
       undo: () => rule(kind, name, arg, mode, true),
     };
-    await afterWrite(await send("/api/review/rule", body), !remove && mode === "display", last);
+    await write("/api/review/rule", [body], !remove && mode === "display", last);
   }
 
   // -- extraits de code -----------------------------------------------------
@@ -402,6 +405,16 @@ export function renderReview(ctx) {
 
   function drawFilters() {
     const rows = st.rows;
+    const files = fileOptions(rows);
+    const fns = fnOptions(rows);
+    // Une valeur disparue (tous ses textes réglés par une règle) ne doit pas filtrer en secret
+    const file = keptOption(st.file, files);
+    const fn = keptOption(st.fn, fns);
+    if (file !== st.file || fn !== st.fn) {
+      st.file = file;
+      st.fn = fn;
+      st.keep.clear();
+    }
     filtersBox.replaceChildren(
       choice("rv-f-decision", t("review.col.decision"), st.decision, [
         ["pending", t("review.opt.pending")],
@@ -413,12 +426,12 @@ export function renderReview(ctx) {
         filtersChanged();
       }),
       choice("rv-f-file", t("review.filter.file"), st.file,
-        [["", t("review.opt.all_files")], ...fileOptions(rows).map((file) => [file, file])], (value) => {
+        [["", t("review.opt.all_files")], ...files.map((value) => [value, value])], (value) => {
           st.file = value;
           filtersChanged();
         }),
       choice("rv-f-fn", t("review.col.fn"), st.fn,
-        [["", t("review.opt.all_fns")], ...fnOptions(rows).map((fn) => [fn, fn])], (value) => {
+        [["", t("review.opt.all_fns")], ...fns.map((value) => [value, value])], (value) => {
           st.fn = value;
           filtersChanged();
         }),
@@ -452,6 +465,9 @@ export function renderReview(ctx) {
         }, t(prepared ? "review.go.update" : "review.go.prepare"))),
     ].filter(Boolean);
     messageBox.replaceChildren(...lines);
+    // Hauteur du bandeau collant : l'en-tête du tableau se colle dessous, et la ligne active
+    // amenée à l'écran au clavier ne passe sous aucun des deux
+    root.style.setProperty("--rv-top", `${messageBox.offsetHeight}px`);
   }
 
   // -- tableau ----------------------------------------------------------------
@@ -624,6 +640,8 @@ export function renderReview(ctx) {
     rulesButton.textContent = fmt(t("review.rules"), { n: ruleEntries().length });
     if (st.panel === "rules") drawPanel();
     if (st.error) {
+      // Bandeau gardé : « Annuler » reste accessible si la relecture échoue après une écriture
+      drawBanner();
       actionsBox.replaceChildren();
       listBox.replaceChildren(h("p", { class: "warning" }, st.error));
       return;
@@ -640,18 +658,19 @@ export function renderReview(ctx) {
     }
     const rows = shownRows();
     const disabled = busy();
-    actionsBox.replaceChildren(fallbackBar(rows, disabled), selectionBar(rows, disabled));
+    const groups = groupRows(rows, st.group, st.data.functions);
+    // Lignes affichées : hors groupes repliés. Elles seules sont visées par la sélection, la
+    // décision par défaut, la case d'en-tête et le parcours au clavier.
+    const open = openRows(groups, st.closed, st.group);
+    st.visible = open.map((row) => row.key);
+    actionsBox.replaceChildren(fallbackBar(open, disabled), selectionBar(open, disabled));
     if (!rows.length) {
       listBox.replaceChildren(h("p", { class: "note" }, t("review.no_match")));
       return;
     }
-    const groups = groupRows(rows, st.group, st.data.functions);
-    // Ordre de parcours au clavier : lignes affichées, groupes repliés sautés
-    st.visible = groups.filter((group) => st.group === "none" || !st.closed.has(group.key))
-      .flatMap((group) => group.rows.map((row) => row.key));
     listBox.replaceChildren(h("table", { class: "rv-table" },
       h("thead", {}, h("tr", {},
-        h("th", { scope: "col", class: "rv-c-check" }, selectAllBox(rows)),
+        h("th", { scope: "col", class: "rv-c-check" }, selectAllBox(open)),
         sortHeader("text", t("review.col.text")),
         sortHeader("fn", t("review.col.fn")),
         sortHeader("where", t("review.col.where")),
@@ -735,7 +754,8 @@ export function renderReview(ctx) {
       const value = action === "reset" ? null : action;
       // Décider puis passer à la suivante (sauf « à décider » : on reste sur la ligne)
       if (action !== "reset") st.active = st.visible[moveIndex(index, 1, st.visible.length)];
-      decideRow(row, value).then(() => setActive(st.active, true));
+      // Échec d'écriture : la ligne active reste celle qu'on voulait décider
+      decideRow(row, value).then((ok) => setActive(ok ? st.active : row.key, true));
     } else if (action === "toggle") {
       if (st.selected.has(row.key)) st.selected.delete(row.key);
       else st.selected.add(row.key);

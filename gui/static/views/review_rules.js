@@ -127,6 +127,31 @@ export function selectionItems(rows, selected) {
   return rows.filter((row) => selected.has(row.key)).flatMap((row) => decisionItems(row.entry, false));
 }
 
+// Requêtes /api/review/decide pour donner une même décision à des lignes (null = à décider).
+// Une décision « dans tout le plugin » (fichier absent, import IA ou saisie à la main) d'un de
+// ces textes est d'abord retirée : sans fichier, review.ignore l'emporte sur tout le reste.
+export function decisionRequests(rows, value, decided) {
+  if (!value) {
+    return [{ items: undoItems(rows.map((row) => ({ ...row.entry, decision: "any" }))), decision: "undo" }];
+  }
+  const texts = new Set(rows.map((row) => row.text));
+  const wide = [...(decided.translate || []), ...(decided.ignore || [])]
+    .filter((entry) => !entry.file && texts.has(entry.text))
+    .map((entry) => ({ text: entry.text, file: null }));
+  const items = rows.flatMap((row) => decisionItems(row.entry, false));
+  return [...(wide.length ? [{ items: wide, decision: "undo" }] : []), { items, decision: value }];
+}
+
+// Valeur d'un filtre gardée seulement si elle figure encore parmi les options ("" = tous)
+export function keptOption(value, options) {
+  return value && options.includes(value) ? value : "";
+}
+
+// Lignes des groupes dépliés, dans l'ordre affiché (sans regroupement, toutes)
+export function openRows(groups, closed, by) {
+  return groups.filter((group) => by === "none" || !closed.has(group.key)).flatMap((group) => group.rows);
+}
+
 const KEYS = {
   ArrowUp: "prev", k: "prev", ArrowDown: "next", j: "next",
   t: "translate", T: "translate", n: "ignore", N: "ignore",

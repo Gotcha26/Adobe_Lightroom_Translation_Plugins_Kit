@@ -15,8 +15,8 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../../gui/static/views/review_rules.js", import.meta.url), "utf-8");
 const {
-  bulkItems, chunkValue, decisionItems, filterRows, fileOptions, fnOptions, groupRows, keyAction,
-  moveIndex, rowsOf, selectionItems, sortRows, undoItems,
+  bulkItems, chunkValue, decisionItems, decisionRequests, filterRows, fileOptions, fnOptions, groupRows,
+  keyAction, keptOption, moveIndex, openRows, rowsOf, selectionItems, sortRows, undoItems,
 } = await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
 const shared = {
@@ -131,6 +131,30 @@ assert.equal(keyAction("/", {}), "search");
 assert.equal(keyAction("?", {}), "help");
 assert.equal(keyAction("s", { ctrl: true }), null);
 assert.equal(keyAction("x", {}), null);
+
+// decisionRequests : une décision « dans tout le plugin » du texte est retirée d'abord, sinon
+// elle l'emporterait sur les décisions par fichier (review.ignore sans fichier gagne toujours)
+const decided = { translate: [], ignore: [{ text: "Fermer", file: null }, { text: "Durée", file: "B.lua" }] };
+assert.deepEqual(decisionRequests([rows[0], rows[1]], "translate", decided), [
+  { items: [{ text: "Fermer", file: null }], decision: "undo" },
+  { items: [{ text: "Fermer", file: "A.lua" }, { text: "Durée", file: "B.lua" }], decision: "translate" },
+]);
+assert.deepEqual(decisionRequests([rows[1]], "ignore", decided), [
+  { items: [{ text: "Durée", file: "B.lua" }], decision: "ignore" },
+]);
+// null = à décider : un seul retrait, par fichier et pour tout le plugin
+assert.deepEqual(decisionRequests([rows[1]], null, decided), [
+  { items: [{ text: "Durée", file: "B.lua" }, { text: "Durée", file: null }], decision: "undo" },
+]);
+
+// keptOption : une valeur de filtre disparue des options revient à « tous »
+assert.equal(keptOption("mkInfoRow·0", ["mkInfoRow·0"]), "mkInfoRow·0");
+assert.equal(keptOption("gone·1", ["mkInfoRow·0"]), "");
+assert.equal(keptOption("", []), "");
+
+// openRows : lignes des groupes dépliés seulement (un groupe replié n'est pas « affiché »)
+assert.deepEqual(ids(openRows(byFn, new Set(["mkInfoRow·0"]), "fn")), ["T3", "T2", "T4"]);
+assert.deepEqual(ids(openRows(none, new Set(["*"]), "none")), ["T1", "T2", "T3", "T4", "T5"]);
 
 // moveIndex : borné, -1 sur une liste vide
 assert.equal(moveIndex(0, -1, 3), 0);
