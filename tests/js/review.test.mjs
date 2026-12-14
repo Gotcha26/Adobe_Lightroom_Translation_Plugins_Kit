@@ -2,7 +2,8 @@
 //
 // Description :
 // Tests des règles pures de la page « À vérifier » (gui/static/views/review_rules.js) :
-// décisions d'un texte sur tous ses endroits, filtres des vues par texte et par fonction.
+// décisions d'un texte sur tous ses endroits, lignes du tableau, filtres, tri, groupes,
+// sélection, raccourcis clavier.
 // Lancé par tests/test_gui_rows_js.py ; sort en erreur à la première assertion fausse.
 //
 // Date : 2026-12-14
@@ -13,37 +14,125 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../../gui/static/views/review_rules.js", import.meta.url), "utf-8");
-const { bulkItems, chunkValue, decisionItems, filterFunctions, filterTexts, undoItems } =
-  await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
+const {
+  bulkItems, chunkValue, decisionItems, filterRows, fileOptions, fnOptions, groupRows, keyAction,
+  moveIndex, rowsOf, selectionItems, sortRows, undoItems,
+} = await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
 const shared = {
   id: "T3", text: "Shared text",
   places: [{ file: "A.lua", line: 3 }, { file: "A.lua", line: 9 }, { file: "B.lua", line: 1 }],
 };
-const texts = [
-  { id: "T1", text: "Encoding Settings", places: [{ file: "vtk_ui.lua", line: 94 }] },
-  { id: "T2", text: "rank ASC", places: [{ file: "PiwigoAPI.lua", line: 12 }] },
-  shared,
-];
-const functions = [
-  { name: "utils.handleError", arg: 1, count: 1, items: [{ id: "T7", text: "Cannot connect", file: "a.lua", line: 3 }] },
-  { name: "mkInfoRow", arg: 0, count: 1, items: [{ id: "T8", text: "Server version", file: "b.lua", line: 8 }] },
-];
 
 // decisionItems : une décision par fichier distinct, ou une seule pour tout le plugin
 assert.deepEqual(decisionItems(shared, false), [
   { text: "Shared text", file: "A.lua" }, { text: "Shared text", file: "B.lua" }]);
 assert.deepEqual(decisionItems(shared, true), [{ text: "Shared text", file: null }]);
 
-// filterTexts : texte ou fichier d'un endroit, casse ignorée ; requête vide = tout
-assert.deepEqual(filterTexts(texts, "encod").map((e) => e.id), ["T1"]);
-assert.deepEqual(filterTexts(texts, "B.LUA").map((e) => e.id), ["T3"]);
-assert.equal(filterTexts(texts, "  ").length, 3);
+// Jeu fictif : 5 textes, 2 fichiers, 2 fonctions dont un texte (T3) reçu par les deux, 1 décidé
+const p = (file, line, owner = null, arg = null) => ({ file, line, owner, arg });
+const data = {
+  texts: [
+    { id: "T1", text: "Fermer", decision: null, places: [p("A.lua", 10, "mkInfoRow", 0)] },
+    { id: "T2", text: "Durée", decision: null, places: [p("B.lua", 5)] },
+    { id: "T3", text: "Éditer", decision: null,
+      places: [p("A.lua", 3, "LrDialogs.message", 1), p("B.lua", 8, "mkInfoRow", 0)] },
+    { id: "T4", text: "Annuler", decision: "translate", places: [p("B.lua", 2), p("B.lua", 20)] },
+    { id: "T5", text: "zoom", decision: null, places: [p("A.lua", 7, "mkInfoRow", 0)] },
+  ],
+  // count du serveur : textes à décider reçus par la fonction (T1, T3, T5 pour mkInfoRow)
+  functions: [
+    { name: "mkInfoRow", arg: 0, count: 3, total: 3, items: [] },
+    { name: "LrDialogs.message", arg: 1, count: 1, total: 1, items: [] },
+  ],
+};
+const ids = (list) => list.map((row) => row.id);
 
-// filterFunctions : nom de fonction ou un de ses textes
-assert.deepEqual(filterFunctions(functions, "handle").map((f) => f.name), ["utils.handleError"]);
-assert.deepEqual(filterFunctions(functions, "server").map((f) => f.name), ["mkInfoRow"]);
-assert.equal(filterFunctions(functions, "").length, 2);
+// rowsOf : une ligne par texte, premier endroit, première fonction, autres endroits
+const rows = rowsOf(data);
+assert.equal(rows.length, 5);
+assert.equal(rows[0].fn, "mkInfoRow·0");
+assert.equal(rows[1].fn, "");
+assert.equal(rows[2].fn, "LrDialogs.message·1");
+assert.deepEqual([rows[2].file, rows[2].line, rows[2].others], ["A.lua", 3, 1]);
+assert.equal(rows[3].others, 1);
+assert.equal(rows[3].decision, "translate");
+assert.equal(rows[0].entry, data.texts[0]);
+
+// filterRows : décision (avec keep), recherche sur texte / fichier / fonction, fichier, fonction
+const all = { query: "", decision: "all", file: "", fn: "" };
+assert.deepEqual(ids(filterRows(rows, { ...all, decision: "pending" }, new Set())), ["T1", "T2", "T3", "T5"]);
+assert.deepEqual(ids(filterRows(rows, { ...all, decision: "pending" }, new Set(["T4"]))),
+  ["T1", "T2", "T3", "T4", "T5"]);
+assert.deepEqual(ids(filterRows(rows, { ...all, decision: "translate" }, new Set())), ["T4"]);
+assert.deepEqual(ids(filterRows(rows, { ...all, decision: "ignore" }, new Set())), []);
+assert.deepEqual(ids(filterRows(rows, { ...all, query: "DUR" }, new Set())), ["T2"]);
+assert.deepEqual(ids(filterRows(rows, { ...all, query: "b.lua" }, new Set())), ["T2", "T3", "T4"]);
+assert.deepEqual(ids(filterRows(rows, { ...all, query: "lrdialogs" }, new Set())), ["T3"]);
+assert.deepEqual(ids(filterRows(rows, { ...all, file: "A.lua" }, new Set())), ["T1", "T3", "T5"]);
+assert.deepEqual(ids(filterRows(rows, { ...all, fn: "mkInfoRow·0" }, new Set())), ["T1", "T3", "T5"]);
+assert.equal(filterRows(rows, { ...all, query: "  " }, new Set()).length, 5);
+
+// sortRows : texte avec accents, ordre inverse, endroit = fichier puis ligne, stabilité
+assert.deepEqual(ids(sortRows(rows, { key: "text", dir: 1 })), ["T4", "T2", "T3", "T1", "T5"]);
+assert.deepEqual(ids(sortRows(rows, { key: "text", dir: -1 })), ["T5", "T1", "T3", "T2", "T4"]);
+assert.deepEqual(ids(sortRows(rows, { key: "where", dir: 1 })), ["T3", "T5", "T1", "T4", "T2"]);
+assert.deepEqual(ids(sortRows(rows, { key: "decision", dir: 1 })), ["T1", "T2", "T3", "T5", "T4"]);
+assert.deepEqual(ids(sortRows(rows, { key: "fn", dir: 1 })), ["T2", "T4", "T3", "T1", "T5"]);
+assert.deepEqual(ids(rows), ["T1", "T2", "T3", "T4", "T5"]); // tri sans effet sur l'entrée
+
+// groupRows : par fonction (sans fonction en dernier, compteur de règle du serveur), fichier, aucun
+const byFn = groupRows(rows, "fn", data.functions);
+assert.deepEqual(byFn.map((g) => g.key), ["LrDialogs.message·1", "mkInfoRow·0", ""]);
+assert.deepEqual(ids(byFn[1].rows), ["T1", "T5"]);
+assert.deepEqual([byFn[1].pending, byFn[1].total], [2, 2]);
+assert.deepEqual(byFn[1].rule, { name: "mkInfoRow", arg: 0, pending: 3 });
+assert.deepEqual([byFn[2].pending, byFn[2].total, byFn[2].rule], [1, 2, null]);
+const byFile = groupRows(rows, "file", data.functions);
+assert.deepEqual(byFile.map((g) => [g.key, g.label, ids(g.rows), g.rule]),
+  [["A.lua", "A.lua", ["T1", "T3", "T5"], null], ["B.lua", "B.lua", ["T2", "T4"], null]]);
+const none = groupRows(rows, "none", data.functions);
+assert.deepEqual(none.map((g) => [g.key, g.rows.length, g.pending, g.total]), [["*", 5, 4, 5]]);
+
+// fileOptions / fnOptions : tous les endroits, triés, sans fonction vide
+assert.deepEqual(fileOptions(rows), ["A.lua", "B.lua"]);
+assert.deepEqual(fnOptions(rows), ["LrDialogs.message·1", "mkInfoRow·0"]);
+
+// selectionItems : seulement les lignes cochées ET affichées, par fichier
+const shown = filterRows(rows, { ...all, file: "A.lua" }, new Set());
+assert.deepEqual(selectionItems(shown, new Set(["T1", "T2"])), [{ text: "Fermer", file: "A.lua" }]);
+assert.deepEqual(selectionItems(rows, new Set(["T3"])),
+  [{ text: "Éditer", file: "A.lua" }, { text: "Éditer", file: "B.lua" }]);
+
+// bulkItems sur les lignes filtrées : seulement les non tranchés affichés
+const bShown = filterRows(rows, { ...all, file: "B.lua" }, new Set());
+assert.deepEqual(bulkItems(bShown.map((row) => row.entry)), [
+  { text: "Durée", file: "B.lua" }, { text: "Éditer", file: "A.lua" }, { text: "Éditer", file: "B.lua" }]);
+
+// keyAction : touches, inactives dans un champ ou avec Ctrl
+assert.equal(keyAction("t", { inField: true }), null);
+assert.equal(keyAction("t", {}), "translate");
+assert.equal(keyAction("T", {}), "translate");
+assert.equal(keyAction("n", {}), "ignore");
+assert.equal(keyAction("ArrowDown", {}), "next");
+assert.equal(keyAction("j", {}), "next");
+assert.equal(keyAction("ArrowUp", {}), "prev");
+assert.equal(keyAction("k", {}), "prev");
+assert.equal(keyAction("Delete", {}), "reset");
+assert.equal(keyAction("0", {}), "reset");
+assert.equal(keyAction(" ", {}), "toggle");
+assert.equal(keyAction("Enter", {}), "expand");
+assert.equal(keyAction("/", {}), "search");
+assert.equal(keyAction("?", {}), "help");
+assert.equal(keyAction("s", { ctrl: true }), null);
+assert.equal(keyAction("x", {}), null);
+
+// moveIndex : borné, -1 sur une liste vide
+assert.equal(moveIndex(0, -1, 3), 0);
+assert.equal(moveIndex(2, 1, 3), 2);
+assert.equal(moveIndex(0, 1, 3), 1);
+assert.equal(moveIndex(-1, 1, 3), 0);
+assert.equal(moveIndex(0, 1, 0), -1);
 
 // chunkValue : entier >= 0 tiré de la saisie (1.5 → 1, vide ou négatif → 0 = tout)
 assert.equal(chunkValue("150"), 150);

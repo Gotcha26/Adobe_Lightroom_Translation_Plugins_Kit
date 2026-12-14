@@ -2,8 +2,8 @@
 //
 // Description :
 // Règles pures (sans DOM) de la page « À vérifier » : décisions d'un texte sur tous ses
-// endroits (une par fichier, ou une seule pour tout le plugin), filtres des vues par texte et
-// par fonction. Testées sous Node par tests/js/review.test.mjs.
+// endroits (une par fichier, ou une seule pour tout le plugin), lignes du tableau, filtres, tri,
+// regroupement, sélection et raccourcis clavier. Testées sous Node par tests/js/review.test.mjs.
 //
 // Date : 2026-12-14
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -24,7 +24,7 @@ function needleOf(query) {
   return String(query || "").trim().toLowerCase();
 }
 
-// Textes dont le texte ou le fichier d'un endroit contient la requête (casse ignorée)
+// Vues à onglets (retirées avec elles) : texte ou fichier d'un endroit / nom ou texte de fonction
 export function filterTexts(texts, query) {
   const needle = needleOf(query);
   if (!needle) return texts.slice();
@@ -32,12 +32,130 @@ export function filterTexts(texts, query) {
     || entry.places.some((place) => place.file.toLowerCase().includes(needle)));
 }
 
-// Fonctions dont le nom ou un de leurs textes contient la requête (casse ignorée)
 export function filterFunctions(functions, query) {
   const needle = needleOf(query);
   if (!needle) return functions.slice();
   return functions.filter((group) => group.name.toLowerCase().includes(needle)
     || group.items.some((item) => item.text.toLowerCase().includes(needle)));
+}
+
+// Clé « fonction·rang » d'un endroit, "" s'il n'est pas un argument de fonction
+function fnOf(place) {
+  return place.owner != null && place.arg != null ? `${place.owner}·${place.arg}` : "";
+}
+
+const collator = new Intl.Collator("fr", { sensitivity: "base" });
+
+// Une ligne par texte distinct : premier endroit, première fonction qui le reçoit
+export function rowsOf(data) {
+  return data.texts.map((entry) => {
+    const first = entry.places[0] || {};
+    const owned = entry.places.find((place) => fnOf(place)) || null;
+    return {
+      id: entry.id, text: entry.text, decision: entry.decision || null,
+      owner: owned ? owned.owner : null, arg: owned ? owned.arg : null, fn: owned ? fnOf(owned) : "",
+      file: first.file || "", line: first.line || 0,
+      others: Math.max(entry.places.length - 1, 0), entry,
+    };
+  });
+}
+
+// Filtres : recherche (texte, fichier ou fonction d'un endroit), décision, fichier, fonction.
+// Les ids de keep (décidés pendant la session) passent toujours le filtre de décision.
+export function filterRows(rows, filters, keep) {
+  const needle = needleOf(filters.query);
+  const decision = filters.decision || "all";
+  return rows.filter((row) => {
+    const places = row.entry.places;
+    if (decision !== "all" && !(keep && keep.has(row.id))) {
+      if ((row.decision || "pending") !== decision) return false;
+    }
+    if (filters.file && !places.some((place) => place.file === filters.file)) return false;
+    if (filters.fn && !places.some((place) => fnOf(place) === filters.fn)) return false;
+    if (needle && !row.text.toLowerCase().includes(needle)
+      && !places.some((place) => place.file.toLowerCase().includes(needle)
+        || fnOf(place).toLowerCase().includes(needle))) return false;
+    return true;
+  });
+}
+
+const DECISION_RANK = { translate: 1, ignore: 2 };
+
+// Tri stable sur une copie : texte, fonction, endroit (fichier puis ligne) ou décision
+export function sortRows(rows, sort) {
+  const dir = sort.dir === -1 ? -1 : 1;
+  const compare = {
+    text: (a, b) => collator.compare(a.text, b.text),
+    fn: (a, b) => collator.compare(a.fn, b.fn),
+    where: (a, b) => collator.compare(a.file, b.file) || a.line - b.line,
+    decision: (a, b) => (DECISION_RANK[a.decision] || 0) - (DECISION_RANK[b.decision] || 0),
+  }[sort.key] || (() => 0);
+  return rows.map((row, index) => [row, index])
+    .sort(([a, i], [b, j]) => dir * compare(a, b) || i - j)
+    .map(([row]) => row);
+}
+
+// Groupes de lignes (ordre des lignes conservé) : par fonction (sans fonction en dernier, avec
+// le compteur de règle du serveur), par fichier, ou un seul groupe
+export function groupRows(rows, by, functions) {
+  const pendingOf = (list) => list.filter((row) => !row.decision).length;
+  if (by === "none") {
+    return [{ key: "*", label: "", rows, pending: pendingOf(rows), total: rows.length, rule: null }];
+  }
+  const keyOf = by === "file" ? (row) => row.file : (row) => row.fn;
+  const groups = new Map();
+  for (const row of rows) {
+    const key = keyOf(row);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  const result = [...groups.entries()].map(([key, list]) => {
+    let rule = null;
+    if (by === "fn" && key) {
+      const { owner, arg } = list[0];
+      const server = (functions || []).find((group) => group.name === owner && group.arg === arg);
+      rule = { name: owner, arg, pending: server ? server.count : pendingOf(list) };
+    }
+    return { key, label: key, rows: list, pending: pendingOf(list), total: list.length, rule };
+  });
+  return result.sort((a, b) => (a.key === "") - (b.key === "") || collator.compare(a.key, b.key));
+}
+
+function uniqueSorted(values) {
+  return [...new Set(values)].filter(Boolean).sort(collator.compare);
+}
+
+// Fichiers et fonctions de tous les endroits des lignes, triés (options des filtres)
+export function fileOptions(rows) {
+  return uniqueSorted(rows.flatMap((row) => row.entry.places.map((place) => place.file)));
+}
+
+export function fnOptions(rows) {
+  return uniqueSorted(rows.flatMap((row) => row.entry.places.map(fnOf)));
+}
+
+// Décisions par fichier des lignes cochées et présentes dans rows (les lignes masquées par un
+// filtre ne sont jamais visées)
+export function selectionItems(rows, selected) {
+  return rows.filter((row) => selected.has(row.id)).flatMap((row) => decisionItems(row.entry, false));
+}
+
+const KEYS = {
+  ArrowUp: "prev", k: "prev", ArrowDown: "next", j: "next",
+  t: "translate", T: "translate", n: "ignore", N: "ignore",
+  Delete: "reset", 0: "reset", " ": "toggle", Enter: "expand", "/": "search", "?": "help",
+};
+
+// Action d'une touche ; aucune dans un champ de saisie ni avec Ctrl (ou Alt, Cmd)
+export function keyAction(key, { inField = false, ctrl = false } = {}) {
+  if (inField || ctrl) return null;
+  return Object.hasOwn(KEYS, key) ? KEYS[key] : null;
+}
+
+// Index déplacé de delta et borné à la liste ; -1 sur une liste vide
+export function moveIndex(index, delta, length) {
+  if (length <= 0) return -1;
+  return Math.min(Math.max(index + delta, 0), length - 1);
 }
 
 // Blocs par fichier tirés de la saisie : entier >= 0 (partie entière ; vide, négatif ou
