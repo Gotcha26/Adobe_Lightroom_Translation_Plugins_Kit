@@ -11,7 +11,7 @@ Traitement du texte, extraction d'espaces/suffixes, détection des chaînes tech
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -713,11 +713,11 @@ def is_technical_string(text: str, line_context: str | None = None,
     """
     if rules is None:
         rules = PluginRules()
-    text_clean = text.strip().lower()
     text_original = text.strip()
 
-    # Chaînes exactes à ignorer (insensible à la casse pour certaines)
-    if text_clean in rules.ignore_exact or text_original in rules.ignore_exact:
+    # Chaînes exactes à ignorer, casse comprise : 'error' (type de LrDialogs.message)
+    # n'écarte pas le titre affiché "Error" (#51)
+    if text_original in rules.ignore_exact:
         return True
 
     # Patterns techniques

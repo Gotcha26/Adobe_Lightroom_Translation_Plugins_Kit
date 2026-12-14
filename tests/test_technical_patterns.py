@@ -54,3 +54,13 @@ def test_labels_stay_translatable(text):
 ])
 def test_sdk_sentinels_are_not_extracted(tmp_path, source):
     assert _texts(tmp_path, source) == []
+
+
+def test_ignore_exact_is_case_sensitive():
+    assert is_technical_string("error") is True
+    assert is_technical_string("Error") is False
+
+
+def test_dialog_title_error_is_extracted(tmp_path):
+    src = 'LrDialogs.message("Error", "Something failed", "error")\n'
+    assert _texts(tmp_path, src) == ["Error", "Something failed"]
