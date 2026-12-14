@@ -130,6 +130,11 @@ def test_owner_matches():
     assert not owner_matches(rules, "mkInfoRow", None)
 
 
+def test_ignore_functions_loaded(tmp_path):
+    _write_rules(str(tmp_path), {"ignore_functions": {"utils.handleError": [0]}, "display_functions": {}})
+    assert load_plugin_rules(str(tmp_path)).ignore_functions == {"utils.handleError": {0}}
+
+
 def test_example_file_is_valid(toolkit_root):
     path = os.path.join(toolkit_root, "doc", "examples", RULES_FILE)
     with open(path, encoding="utf-8") as f:

@@ -246,6 +246,17 @@ def test_parenthesis_inside_a_literal_keeps_statements_apart(tmp_path):
     assert extractor.stmt_ctx.active is False
 
 
+def test_ignore_function_rule(tmp_path):
+    source = 'utils.handleError("x", "Some error text")\n'
+    assert _classify(tmp_path, source, {"ignore_functions": {"utils.handleError": [1]}}) == ([], [])
+
+
+def test_ignore_beats_display(tmp_path):
+    source = 'mkInfoRow(f, "Server version")\n'
+    rules = {"ignore_functions": {"mkInfoRow": [1]}, "display_functions": {"mkInfoRow": [1]}}
+    assert _classify(tmp_path, source, rules) == ([], [])
+
+
 # --- Sorties (Tâche 5) -------------------------------------------------------
 
 def _extract_session(tmp_path, source):

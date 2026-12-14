@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from core.i18n import _
 
 from .config import (IGNORE_EXACT, UI_CONTEXT_PATTERNS, decision_matches, load_plugin_rules,
-                     normalize_rel_path)
+                     normalize_rel_path, owner_matches)
 from core.defaults import DEFAULT_PREFIX
 from .models import ExtractedString, ExtractionStats, ReviewItem
 from .utils import (
@@ -509,6 +509,11 @@ class LocalizableStringExtractor:
 
             owner, arg = literal_owner(window, w_start)
             tech_line = code if is_in_technical_context(code, self.rules) else None
+
+            # Fonction déclarée « jamais traduite » : l'emporte sur display_functions
+            if owner_matches(self.rules.ignore_functions, owner, arg):
+                self.stats.technical_ignored += 1
+                continue
 
             # 2. Contexte sûr, règle du plugin ou décision « Traduire » : extraction
             pattern = is_safe_owner(owner, arg, self.rules)

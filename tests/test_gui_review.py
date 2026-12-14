@@ -77,6 +77,20 @@ def test_rules_function_and_property(plugin_dir):
     assert "mkInfoRow" not in _rules(plugin_dir).get("display_functions", {})
 
 
+def test_set_rule_ignore_mode(plugin_dir):
+    _add_lua(plugin_dir, source='mkInfoRow(f, "Server version")\n')
+    set_rule(plugin_dir, "function", "mkInfoRow", 1, remove=False)
+    set_rule(plugin_dir, "function", "mkInfoRow", 1, remove=False, mode="ignore")
+    data = _rules(plugin_dir)
+    assert data["ignore_functions"] == {"mkInfoRow": [1]}
+    assert "mkInfoRow" not in data.get("display_functions", {})
+    result = compute_review(plugin_dir, {})
+    assert result["counts"]["pending"] == 0
+    assert result["decided"]["ignored_functions"] == {"mkInfoRow": [1]}
+    set_rule(plugin_dir, "function", "mkInfoRow", 1, remove=True, mode="ignore")
+    assert "mkInfoRow" not in _rules(plugin_dir).get("ignore_functions", {})
+
+
 def test_unreadable_rules_file_is_left_intact(plugin_dir):
     path = os.path.join(plugin_dir, RULES)
     with open(path, "w", encoding="utf-8") as f:
@@ -136,6 +150,11 @@ def test_review_routes(server, plugin_dir):
     assert _call(server, "POST", "/api/review/rule",
                  {"kind": "function", "name": "mkInfoRow", "arg": 1, "remove": False})[0] == 200
     assert _call(server, "POST", "/api/review/rule", {"kind": "macro", "name": "x"})[0] == 400
+    assert _call(server, "POST", "/api/review/rule",
+                 {"kind": "function", "name": "mkInfoRow", "arg": 1, "mode": "ignore"})[0] == 200
+    assert _rules(plugin_dir)["ignore_functions"] == {"mkInfoRow": [1]}
+    assert _call(server, "POST", "/api/review/rule",
+                 {"kind": "function", "name": "mkInfoRow", "arg": 1, "mode": "nope"})[0] == 400
     # La lecture ne prend pas le verrou : une analyse ou un enregistrement en cours ne la bloque
     # pas, et elle ne bloque rien ; seule une action qui tourne la refuse
     with server.jobs.exclusive():

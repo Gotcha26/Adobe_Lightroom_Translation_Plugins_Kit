@@ -32,6 +32,7 @@ from tools.extractor.config import normalize_rel_path
 
 DECISIONS = ("translate", "ignore", "undo")
 RULE_KINDS = ("function", "property")
+RULE_MODES = ("display", "ignore")
 
 
 class RulesFileError(Exception):
@@ -68,6 +69,7 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
             "translate": translate,
             "ignore": ignore,
             "functions": {name: sorted(args) for name, args in sorted(rules.display_functions.items())},
+            "ignored_functions": {name: sorted(args) for name, args in sorted(rules.ignore_functions.items())},
             "properties": sorted(rules.display_properties),
         },
         "counts": {"pending": len(pending), "translate": len(translate), "ignore": len(ignore)},
@@ -160,28 +162,50 @@ def set_decision(plugin: str, text: str, file: Optional[str], decision: str) -> 
     set_decisions(plugin, [(text, file)], decision)
 
 
-def set_rule(plugin: str, kind: str, name: str, arg: Optional[int], remove: bool) -> None:
-    """Ajoute ou retire une fonction affichée (nom + rang) ou une propriété affichée."""
-    if kind not in RULE_KINDS or not name or (kind == "function" and (
+def _function_rule(data: Dict[str, Any], key: str, name: str, arg: int, add: bool) -> None:
+    """Ajoute ou retire le couple (name, arg) de la règle de fonctions key du fichier."""
+    functions = data.get(key)
+    if not isinstance(functions, dict):
+        if not add:
+            return
+        functions = {}
+        data[key] = functions
+    current = functions.get(name)
+    args = [a for a in current if a != arg] if isinstance(current, list) else []
+    if add:
+        args = sorted(args + [arg])
+    if args:
+        functions[name] = args
+    else:
+        functions.pop(name, None)
+
+
+def apply_rule(data: Dict[str, Any], kind: str, name: str, arg: Optional[int], remove: bool,
+               mode: str = "display") -> None:
+    """set_rule sur le contenu chargé de .i18n_kit.json (sans écriture)."""
+    if kind not in RULE_KINDS or not name or mode not in RULE_MODES or (kind == "function" and (
             not isinstance(arg, int) or isinstance(arg, bool) or arg < 0)):
         raise ValueError(kind)
-    data = _read_rules(plugin)
     if kind == "function":
-        functions = data.get("display_functions")
-        if not isinstance(functions, dict):
-            functions = {}
-            data["display_functions"] = functions
-        args = [a for a in functions.get(name, []) if a != arg] if isinstance(functions.get(name), list) else []
-        if not remove:
-            args = sorted(args + [arg])
-        if args:
-            functions[name] = args
-        else:
-            functions.pop(name, None)
+        key, other = (("display_functions", "ignore_functions") if mode == "display"
+                      else ("ignore_functions", "display_functions"))
+        _function_rule(data, key, name, arg, add=not remove)
+        if not remove:  # un couple est affiché ou jamais traduit, pas les deux
+            _function_rule(data, other, name, arg, add=False)
     else:
         properties = data.get("display_properties")
         if not isinstance(properties, list):
             properties = []
             data["display_properties"] = properties
         properties[:] = [p for p in properties if p != name] + ([] if remove else [name])
+
+
+def set_rule(plugin: str, kind: str, name: str, arg: Optional[int], remove: bool,
+             mode: str = "display") -> None:
+    """
+    Ajoute ou retire une règle : fonction affichée (mode display) ou jamais traduite (mode
+    ignore), nom + rang ; ou propriété affichée (mode sans effet).
+    """
+    data = _read_rules(plugin)
+    apply_rule(data, kind, name, arg, remove, mode)
     _write_rules(plugin, data)

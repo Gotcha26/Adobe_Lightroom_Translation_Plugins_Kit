@@ -240,6 +240,8 @@ class PluginRules:
     strip_file_prefixes: List[str] = field(default_factory=list)
     # Fonctions maison dont un argument est affiché : nom -> rangs (rang brut de ui_slot)
     display_functions: Dict[str, Set[int]] = field(default_factory=dict)
+    # Fonctions maison dont un argument n'est jamais affiché (l'emporte sur display_functions)
+    ignore_functions: Dict[str, Set[int]] = field(default_factory=dict)
     # Propriétés affichées en plus des contextes du kit (`nom = "texte"`)
     display_properties: Set[str] = field(default_factory=set)
     # Décisions de la relecture « À vérifier »
@@ -282,17 +284,17 @@ def _warn_invalid(key: str, value, path: str) -> None:
         key=key, value=repr(value), path=path))
 
 
-def _display_functions(data: dict, path: str) -> Dict[str, Set[int]]:
-    """Lit display_functions : {nom: [rangs entiers >= 0]} ; entrées invalides signalées."""
-    value = data.get("display_functions", {})
+def _function_rules(data: dict, key: str, path: str) -> Dict[str, Set[int]]:
+    """Lit une règle de fonctions {nom: [rangs entiers >= 0]} ; entrées invalides signalées."""
+    value = data.get(key, {})
     if not isinstance(value, dict):
-        _warn_invalid("display_functions", value, path)
+        _warn_invalid(key, value, path)
         return {}
     result: Dict[str, Set[int]] = {}
     for name, args in value.items():
         if (not isinstance(name, str) or not name or not isinstance(args, list) or not args
                 or not all(isinstance(a, int) and not isinstance(a, bool) and a >= 0 for a in args)):
-            _warn_invalid("display_functions", {name: args}, path)
+            _warn_invalid(key, {name: args}, path)
             continue
         result[name.replace(" ", "")] = set(args)
     return result
@@ -372,7 +374,8 @@ def load_plugin_rules(plugin_path: str) -> PluginRules:
     rules.ignore_loc_key_patterns += _compile_list(
         _str_list(data, "ignore_loc_key_patterns", path), "ignore_loc_key_patterns", path)
     rules.strip_file_prefixes = _str_list(data, "strip_file_prefixes", path)
-    rules.display_functions = _display_functions(data, path)
+    rules.display_functions = _function_rules(data, "display_functions", path)
+    rules.ignore_functions = _function_rules(data, "ignore_functions", path)
     rules.display_properties = set(_str_list(data, "display_properties", path))
     rules.review_translate = _review_decisions(data, "translate", path)
     rules.review_ignore = _review_decisions(data, "ignore", path)

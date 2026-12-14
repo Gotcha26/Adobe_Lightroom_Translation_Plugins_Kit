@@ -577,13 +577,15 @@ class Api:
     def _review_rule(self, query, body) -> Response:
         data = body or {}
         kind, name, arg, remove = data.get("kind"), data.get("name"), data.get("arg"), data.get("remove", False)
+        mode = data.get("mode", "display")
         if (kind not in review.RULE_KINDS or not isinstance(name, str) or not name.strip()
+                or mode not in review.RULE_MODES
                 or not isinstance(remove, bool)
                 or (kind == "function" and (not isinstance(arg, int) or isinstance(arg, bool) or arg < 0))):
             return _error(400, _("Requête invalide"))
 
         def run(plugin: str) -> Dict:
-            review.set_rule(plugin, kind, name.strip(), arg if kind == "function" else None, remove)
+            review.set_rule(plugin, kind, name.strip(), arg if kind == "function" else None, remove, mode)
             return {"ok": True}
         return self._review_call(run)
 
