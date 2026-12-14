@@ -46,3 +46,15 @@ export function chunkValue(text) {
   const value = Number.parseInt(String(text), 10);
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
+
+// Action globale : une décision par fichier pour chaque texte encore à décider de la liste
+export function bulkItems(entries) {
+  return entries.filter((entry) => !entry.decision).flatMap((entry) => decisionItems(entry, false));
+}
+
+// Retour global : pour chaque texte décidé de la liste, ses décisions par fichier et celle
+// « dans tout le plugin » (retirer une décision absente est sans effet)
+export function undoItems(entries) {
+  return entries.filter((entry) => entry.decision)
+    .flatMap((entry) => [...decisionItems(entry, false), { text: entry.text, file: null }]);
+}

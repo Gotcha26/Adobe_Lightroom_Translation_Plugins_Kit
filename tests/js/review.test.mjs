@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../../gui/static/views/review_rules.js", import.meta.url), "utf-8");
-const { chunkValue, decisionItems, filterFunctions, filterTexts } =
+const { bulkItems, chunkValue, decisionItems, filterFunctions, filterTexts, undoItems } =
   await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
 const shared = {
@@ -52,5 +52,18 @@ assert.equal(chunkValue("1,9"), 1);
 assert.equal(chunkValue(""), 0);
 assert.equal(chunkValue("-3"), 0);
 assert.equal(chunkValue("abc"), 0);
+
+// bulkItems : décisions par fichier pour chaque texte encore à décider de la liste
+const mixed = [
+  { id: "T1", text: "Open", decision: null, places: [{ file: "A.lua" }, { file: "B.lua" }] },
+  { id: "T2", text: "Done", decision: "ignore", places: [{ file: "A.lua" }] },
+  { id: "T3", text: "Next", decision: null, places: [{ file: "C.lua" }] },
+];
+assert.deepEqual(bulkItems(mixed), [
+  { text: "Open", file: "A.lua" }, { text: "Open", file: "B.lua" }, { text: "Next", file: "C.lua" }]);
+assert.deepEqual(bulkItems([]), []);
+
+// undoItems : pour chaque texte décidé, ses décisions par fichier et « tout le plugin »
+assert.deepEqual(undoItems(mixed), [{ text: "Done", file: "A.lua" }, { text: "Done", file: null }]);
 
 console.log("review rules: ok");
