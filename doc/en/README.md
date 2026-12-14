@@ -393,15 +393,34 @@ A displayed text is not always easy to recognise. `title = "Export"` certainly i
 
 As long as texts remain to review, the tool says so: a warning at the end of the extraction, a "TO REVIEW" section at the top of `extraction_report.txt`, a `to_review.json` file in the session, a counter in the graphical interface.
 
-**Deciding in the graphical interface**: the "To review" tile opens the page, in three tabs.
+**Deciding in the graphical interface**: the "To review" tile opens the page, a single table as in a spreadsheet. One row per distinct text; columns Text, Function (the one receiving the text), Place (the first one, "+N other place(s)") and Decision.
 
-| Tab | Content | Decisions |
-| --- | --- | --- |
-| By function | Each home-made function receiving texts (`utils.handleError`, argument 1: 9 texts), with examples | **Always translate** or **Never translate**: all its texts at once, including future ones |
-| By text | One entry per distinct text, with all its places and the code around them | **Translate** or **Do not translate**: the decision covers all its places |
-| Decided | Decisions and rules already taken | Go back on a choice |
+| Tool | Use |
+| --- | --- |
+| Search | Text, file or function |
+| Filters | Decision (To decide by default, To translate, Not to translate, All), File, Function |
+| Sort | Click the Text, Function, Place or Decision header; a second click reverses the order |
+| Group by | Function (default), File or None; each group folds |
+| Row decision | **–** (to decide) / **Translate** / **No**; "code" unfolds the places and the code around them |
+| Function rule | Grouped by function, the group header offers **Always translate (n)** or **Never translate (n)**: all its texts at once, including future ones |
+| Selection | Checkboxes (the header one checks the shown rows), then Translate, Do not translate or Back to "to decide" |
+| Default decision | "For the N undecided texts shown: Translate / Do not translate, Apply", after a confirmation; exceptions are then fixed row by row |
+| Rules (n) | The function and property rules in place, each one can be undone |
 
-Start with the "By function" tab: one decision there often settles dozens of texts. A text decision applies to every file where the text appears, or to the whole plugin when "in the whole plugin" is ticked. For that text, it wins over the rule of its function. A text set to "Translate" is replaced at the next "Prepare" or "Update".
+A decided row stays in place, greyed out, until the next filter change; the page does not scroll. The banner at the top recalls the last action with **Cancel**, which restores exactly the previous state. A text decision applies to every file where the text appears; for that text, it wins over the rule of its function. A text set to "Translate" is replaced at the next "Prepare" or "Update".
+
+Keyboard shortcuts (outside input fields; `?` or the "Keyboard shortcuts" button shows the help):
+
+| Key | Effect |
+| --- | --- |
+| ↑ ↓ (or k j) | Previous / next row |
+| T | Translate, then next row |
+| N | Do not translate, then next row |
+| Del or 0 | Back to undecided |
+| Space | Check / uncheck the row |
+| Enter | Show / hide the places and the code |
+| / | Go to the search box |
+| ? | Show / hide the help |
 
 **Handing the sorting to an AI agent**: "Export for an AI" writes one or more `REVIEW_*.ai.txt` files in `__i18n_tmp__/Review/ai/`. Each block carries an identifier (`F3` for a function, `T12` for a text), its code context and a `DECISION:` line to fill in (`always` / `never` for a function, `translate` / `ignore` for a text). The agent only sorts, it translates nothing. Paste its answer, or the path of its files, into "Import an answer": a block whose text was changed or whose identifier was made up is refused, never applied to another text. Then run "Update", followed by the usual translation export.
 

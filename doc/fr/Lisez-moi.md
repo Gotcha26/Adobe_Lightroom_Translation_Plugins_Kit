@@ -398,15 +398,34 @@ Un texte affiché n'est pas toujours facile à reconnaître. `title = "Export"` 
 
 Tant qu'il reste des textes à vérifier, l'outil le dit : avertissement en fin d'extraction, section « À VÉRIFIER » en tête de `extraction_report.txt`, fichier `to_review.json` dans la session, compteur dans l'interface graphique.
 
-**Trancher dans l'interface graphique** : la tuile « À vérifier » ouvre la page, en trois onglets.
+**Trancher dans l'interface graphique** : la tuile « À vérifier » ouvre la page, un tableau unique comme dans un tableur. Une ligne par texte distinct ; colonnes Texte, Fonction (celle qui reçoit le texte), Endroit (le premier, « +N autre(s) endroit(s) ») et Décision.
 
-| Onglet | Contenu | Décisions |
-| --- | --- | --- |
-| Par fonction | Chaque fonction maison qui reçoit des textes (`utils.handleError`, argument 1 : 9 textes), avec des exemples | **Toujours traduire** ou **Ne jamais traduire** : tous ses textes d'un coup, y compris ceux à venir |
-| Par texte | Une entrée par texte distinct, avec tous ses endroits et le code autour | **Traduire** ou **Ne pas traduire** : la décision vaut pour tous ses endroits |
-| Décidés | Décisions et règles déjà prises | Revenir sur un choix |
+| Outil | Usage |
+| --- | --- |
+| Recherche | Texte, fichier ou fonction |
+| Filtres | Décision (À décider par défaut, À traduire, À ne pas traduire, Toutes), Fichier, Fonction |
+| Tri | Clic sur l'en-tête Texte, Fonction, Endroit ou Décision ; un second clic inverse l'ordre |
+| Grouper par | Fonction (par défaut), Fichier ou Aucun ; chaque groupe se replie |
+| Décision par ligne | **–** (à décider) / **Traduire** / **Non** ; « code » déplie les endroits et le code autour |
+| Règle de fonction | Regroupé par fonction, l'en-tête du groupe propose **Toujours traduire (n)** ou **Ne jamais traduire (n)** : tous ses textes d'un coup, y compris ceux à venir |
+| Sélection | Cases à cocher (celle de l'en-tête coche les lignes affichées), puis Traduire, Ne pas traduire ou Revenir à « à décider » |
+| Décision par défaut | « Pour les N textes non tranchés affichés : Traduire / Ne pas traduire, Appliquer », après confirmation ; les exceptions se corrigent ensuite ligne par ligne |
+| Règles (n) | Les règles de fonction et de propriété en place, chacune annulable |
 
-Commencez par l'onglet « Par fonction » : une décision y règle souvent des dizaines de textes. Une décision de texte vaut pour chaque fichier où il apparaît, ou pour tout le plugin en cochant « dans tout le plugin ». Elle l'emporte sur la règle de sa fonction pour ce texte-là. Un texte « Traduire » est remplacé au prochain « Préparer » ou « Mettre à jour ».
+Une ligne décidée reste à sa place, grisée, jusqu'au prochain changement de filtre ; la page ne défile pas. Le bandeau du haut rappelle la dernière action avec **Annuler**, qui remet exactement l'état d'avant. Une décision de texte vaut pour chaque fichier où il apparaît ; elle l'emporte sur la règle de sa fonction pour ce texte-là. Un texte « Traduire » est remplacé au prochain « Préparer » ou « Mettre à jour ».
+
+Raccourcis clavier (hors champ de saisie ; `?` ou le bouton « Raccourcis clavier » affiche l'aide) :
+
+| Touche | Effet |
+| --- | --- |
+| ↑ ↓ (ou k j) | Ligne précédente / suivante |
+| T | Traduire, puis ligne suivante |
+| N | Ne pas traduire, puis ligne suivante |
+| Suppr ou 0 | Remettre à décider |
+| Espace | Cocher / décocher la ligne |
+| Entrée | Déplier / replier les endroits et le code |
+| / | Aller à la recherche |
+| ? | Afficher / masquer l'aide |
 
 **Confier le tri à un agent IA** : « Exporter pour une IA » écrit un ou plusieurs fichiers `REVIEW_*.ai.txt` dans `__i18n_tmp__/Review/ai/`. Chaque bloc porte un identifiant (`F3` pour une fonction, `T12` pour un texte), son contexte de code et une ligne `DECISION:` à remplir (`always` / `never` pour une fonction, `translate` / `ignore` pour un texte). L'agent trie seulement, il ne traduit rien. Collez sa réponse, ou le chemin de ses fichiers, dans « Importer une réponse » : un bloc dont le texte a été modifié ou l'identifiant inventé est refusé, jamais appliqué à un autre texte. Viennent ensuite « Mettre à jour », puis l'export de traduction habituel.
 
