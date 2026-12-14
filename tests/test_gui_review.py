@@ -245,3 +245,17 @@ def test_pending_count_is_distinct_texts(server, plugin_dir):
     _call(server, "POST", "/api/plugin", {"path": plugin_dir})
     status, ana, _ = _call(server, "POST", "/api/actions/autosync/analyze")
     assert status == 200 and ana["review_pending"] == 1
+
+
+def test_decided_texts_stay_listed_but_not_counted(plugin_dir):
+    _add_lua(plugin_dir, "A.lua", 'mkInfoRow("One label")\nmkInfoRow("Two label")\nmkInfoRow("Three label")\n')
+    set_decision(plugin_dir, "Two label", "A.lua", "translate")
+    set_decision(plugin_dir, "Three label", "A.lua", "ignore")
+    result = compute_review(plugin_dir, {})
+    group = result["functions"][0]
+    assert (group["count"], group["total"]) == (1, 3)
+    assert [(i["text"], i["decision"]) for i in group["items"]] == [
+        ("One label", None), ("Two label", "translate"), ("Three label", "ignore")]
+    assert [(t["text"], t["decision"]) for t in result["texts"]] == [
+        ("One label", None), ("Two label", "translate"), ("Three label", "ignore")]
+    assert result["counts"]["texts"] == 1 and result["counts"]["pending"] == 1

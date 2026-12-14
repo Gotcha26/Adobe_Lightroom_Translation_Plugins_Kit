@@ -122,11 +122,17 @@ def write_review_export(plugin: str, review: Dict[str, Any], chunk: int = 150) -
     stamp = _new_stamp(out_dir)
     manifest: Dict[str, Any] = {"stamp": stamp, "functions": {}, "texts": {}}
     blocks: List[str] = []
-    for n, group in enumerate(review["functions"], 1):
+    # Seuls les textes encore à décider partent chez l'agent
+    functions = []
+    for group in review["functions"]:
+        items = [item for item in group["items"] if item.get("decision") is None]
+        if items:
+            functions.append(dict(group, items=items, count=len(items)))
+    for n, group in enumerate(functions, 1):
         block_id = "F%d" % n
         manifest["functions"][block_id] = {"name": group["name"], "arg": group["arg"]}
         blocks.append(_function_block(block_id, group))
-    for entry in review["texts"]:
+    for entry in (e for e in review["texts"] if e.get("decision") is None):
         files = []
         for place in entry["places"]:
             if place["file"] not in files:

@@ -313,3 +313,13 @@ def test_never_rule_on_a_bare_name_does_not_cover_methods(tmp_path):
     source = 'addRow("Local label text")\nui.addRow("Method label text")\n'
     rules = {"ignore_functions": {"addRow": [0]}, "display_functions": {"ui.addRow": [0]}}
     assert _classify(tmp_path, source, rules) == (["Method label text"], [])
+
+
+def test_decided_texts_are_reported_with_their_decision(tmp_path):
+    source = 'mkInfoRow("Kept for later")\nmkInfoRow("Shown label")\nmkInfoRow("Hidden label")\n'
+    rules = {"review": {"translate": [{"file": "UI.lua", "text": "Shown label"}],
+                        "ignore": [{"file": "UI.lua", "text": "Hidden label"}]}}
+    extractor = _run(tmp_path, {"UI.lua": source}, rules)
+    assert [i.text for i in extractor.to_review] == ["Kept for later"]
+    assert [(i.text, i.decision, i.owner, i.arg) for i in extractor.reviewed] == [
+        ("Shown label", "translate", "mkInfoRow", 0), ("Hidden label", "ignore", "mkInfoRow", 0)]

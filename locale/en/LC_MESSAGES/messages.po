@@ -7151,14 +7151,6 @@ msgid "Aucune fonction ne reçoit de texte à vérifier."
 msgstr "No function receives a text to review."
 
 #: gui/api.py
-msgid "Toujours traduire"
-msgstr "Always translate"
-
-#: gui/api.py
-msgid "Ne jamais traduire"
-msgstr "Never translate"
-
-#: gui/api.py
 msgid "{n} endroit(s)"
 msgstr "{n} place(s)"
 
@@ -7223,10 +7215,6 @@ msgid "Tout replier"
 msgstr "Collapse all"
 
 #: gui/api.py
-msgid "{n} texte(s)"
-msgstr "{n} text(s)"
-
-#: gui/api.py
 msgid "« {text} » : à traduire."
 msgstr "\"{text}\": to translate."
 
@@ -7241,3 +7229,23 @@ msgstr "{name}: always translated."
 #: gui/api.py
 msgid "{name} : jamais traduit."
 msgstr "{name}: never translated."
+
+#: gui/api.py
+msgid "{n} à décider sur {total}"
+msgstr "{n} to decide out of {total}"
+
+#: gui/api.py
+msgid "Toujours traduire ({n})"
+msgstr "Always translate ({n})"
+
+#: gui/api.py
+msgid "Ne jamais traduire ({n})"
+msgstr "Never translate ({n})"
+
+#: gui/api.py
+msgid "à traduire"
+msgstr "to translate"
+
+#: gui/api.py
+msgid "à ne pas traduire"
+msgstr "not to translate"

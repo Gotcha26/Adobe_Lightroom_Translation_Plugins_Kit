@@ -211,6 +211,8 @@ class LocalizableStringExtractor:
 
         # Textes ni extraits ni écartés d'office : à vérifier par l'utilisateur (#51)
         self.to_review: List[ReviewItem] = []
+        # Textes qu'une décision « Traduire » / « Ne pas traduire » a tranchés (decision renseigné)
+        self.reviewed: List[ReviewItem] = []
 
         # Contexte multi-ligne
         self.multi_line_ctx = MultiLineContext()
@@ -482,11 +484,6 @@ class LocalizableStringExtractor:
             column = position - (len(source) - len(source.lstrip()))
             quote = combined[start]
 
-            # 1. Décision « Ne pas traduire » : l'emporte sur tout
-            if decision_matches(self.rules.review_ignore, real_text, rel):
-                self.stats.review_ignored += 1
-                continue
-
             # Position et propriétaire lus dans une fenêtre limitée à l'instruction
             # Lua du littéral : la ligne du littéral, plus les lignes précédentes
             # qui se continuent (`f(a,` puis `"texte")`), coupée au dernier mot-clé
@@ -509,6 +506,19 @@ class LocalizableStringExtractor:
 
             owner, arg = literal_owner(window, w_start)
             tech_line = code if is_in_technical_context(code, self.rules) else None
+
+            def reviewed(decision: str) -> ReviewItem:
+                return ReviewItem(
+                    file_path=rel, line_num=line_num, column=column, quote=quote,
+                    original_text=original_text, text=real_text, line_content=source.strip(),
+                    owner=owner, arg=arg, decision=decision)
+
+            # 1. Décision « Ne pas traduire » : l'emporte sur tout. Le texte reste
+            # signalé comme décidé (la page le montre grisé, annulable)
+            if decision_matches(self.rules.review_ignore, real_text, rel):
+                self.stats.review_ignored += 1
+                self.reviewed.append(reviewed("ignore"))
+                continue
 
             # Fonction déclarée « jamais traduite » : l'emporte sur display_functions, pas
             # sur une décision « Traduire » prise pour ce texte
@@ -533,6 +543,8 @@ class LocalizableStringExtractor:
                 if self._create_entry(original_text, source.strip(), rel_path, file_name,
                                       line_num, pattern, column=column, quote=quote):
                     extracted_any = True
+                    if pattern == 'review_translate':
+                        self.reviewed.append(reviewed("translate"))
                 continue
 
             # 3. Position, index de table, fonction technique, contexte HTTP : ignoré

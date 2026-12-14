@@ -110,3 +110,4 @@ class ReviewItem:
     line_content: str       # ligne source sans indentation
     owner: Optional[str]    # fonction ou propriété (ui_slot), None si aucune
     arg: Optional[int]      # rang d'argument, None pour une propriété
+    decision: Optional[str] = None  # "translate" / "ignore" si une décision l'a tranché

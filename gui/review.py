@@ -57,11 +57,18 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
     )
     extractor.extract_all()
     rules = extractor.rules
-    pending = [{
-        "file": i.file_path, "line": i.line_num, "column": i.column, "quote": i.quote,
-        "text": i.text, "line_content": i.line_content, "owner": i.owner, "arg": i.arg,
-    } for i in sorted(extractor.to_review, key=lambda i: (i.file_path, i.line_num, i.column or 0))]
-    texts = _text_groups(pending)
+    def place(i) -> Dict[str, Any]:
+        return {"file": i.file_path, "line": i.line_num, "column": i.column, "quote": i.quote,
+                "text": i.text, "line_content": i.line_content, "owner": i.owner, "arg": i.arg,
+                "decision": i.decision}
+
+    def order(i):
+        return (i.file_path, i.line_num, i.column or 0)
+
+    pending = [place(i) for i in sorted(extractor.to_review, key=order)]
+    # Endroits à décider et endroits déjà décidés : la page montre les seconds grisés
+    places = [place(i) for i in sorted(extractor.to_review + extractor.reviewed, key=order)]
+    texts = _text_groups(places)
     translate = [_decision_dict(d.text, d.file) for d in rules.review_translate]
     ignore = [_decision_dict(d.text, d.file) for d in rules.review_ignore]
     return {
@@ -73,7 +80,7 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
             "ignored_functions": {name: sorted(args) for name, args in sorted(rules.ignore_functions.items())},
             "properties": sorted(rules.display_properties),
         },
-        "functions": _function_groups(pending, {t["text"]: t["id"] for t in texts}),
+        "functions": _function_groups(places, {t["text"]: t for t in texts}),
         "texts": texts,
         "counts": {"pending": len(pending), "texts": len({p["text"] for p in pending}),
                    "functions": len({(p["owner"], p["arg"]) for p in pending if p["arg"] is not None}),
@@ -83,33 +90,43 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
 
 
 # Exemples montrés par groupe de fonction
-def _function_groups(pending: List[Dict[str, Any]], ids: Dict[str, str]) -> List[Dict[str, Any]]:
+def _function_groups(places: List[Dict[str, Any]], entries: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     Un groupe par (fonction, rang) recevant des textes, avec la liste complète de ses textes
-    distincts : identifiant de l'entrée par texte (ids), premier endroit de ce texte reçu par
-    la fonction.
+    distincts, décidés compris : identifiant et décision de l'entrée par texte (entries),
+    premier endroit de ce texte reçu par la fonction. count : textes encore à décider ;
+    total : tous ses textes. Les groupes sans texte à décider passent en fin de liste.
     """
     groups: Dict[Tuple[str, int], Dict[str, Dict[str, Any]]] = {}
-    for place in pending:  # déjà triés par fichier puis ligne
-        if place["owner"] is None or place["arg"] is None:
+    for spot in places:  # déjà triés par fichier puis ligne
+        if spot["owner"] is None or spot["arg"] is None:
             continue
-        items = groups.setdefault((place["owner"], place["arg"]), {})
-        if place["text"] not in items:
-            items[place["text"]] = {"id": ids[place["text"]], "text": place["text"],
-                                    "file": place["file"], "line": place["line"]}
-    result = [{"name": name, "arg": arg, "count": len(items), "items": list(items.values())}
+        items = groups.setdefault((spot["owner"], spot["arg"]), {})
+        if spot["text"] not in items:
+            entry = entries[spot["text"]]
+            items[spot["text"]] = {"id": entry["id"], "text": spot["text"], "decision": entry["decision"],
+                                   "file": spot["file"], "line": spot["line"]}
+    result = [{"name": name, "arg": arg, "items": list(items.values()), "total": len(items),
+               "count": sum(1 for item in items.values() if item["decision"] is None)}
               for (name, arg), items in groups.items()]
-    return sorted(result, key=lambda g: (-g["count"], g["name"], g["arg"]))
+    return sorted(result, key=lambda g: (g["count"] == 0, -g["count"], g["name"], g["arg"]))
 
 
-def _text_groups(pending: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Une entrée par texte distinct avec tous ses endroits, dans l'ordre du premier endroit."""
+def _text_groups(places: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Une entrée par texte distinct avec tous ses endroits, dans l'ordre du premier endroit.
+    decision : None tant qu'un endroit reste à décider, sinon la décision prise.
+    """
     by_text: Dict[str, List[Dict[str, Any]]] = {}
-    for place in pending:
-        by_text.setdefault(place["text"], []).append(
-            {k: place[k] for k in ("file", "line", "column", "line_content", "owner", "arg")})
-    return [{"id": "T%d" % n, "text": text, "places": places}
-            for n, (text, places) in enumerate(by_text.items(), 1)]
+    for spot in places:
+        by_text.setdefault(spot["text"], []).append(
+            {k: spot[k] for k in ("file", "line", "column", "line_content", "owner", "arg", "decision")})
+    result = []
+    for n, (text, spots) in enumerate(by_text.items(), 1):
+        decisions = [s["decision"] for s in spots]
+        decision = None if None in decisions else decisions[0]
+        result.append({"id": "T%d" % n, "text": text, "places": spots, "decision": decision})
+    return result
 
 
 # -- écriture de .i18n_kit.json ----------------------------------------------

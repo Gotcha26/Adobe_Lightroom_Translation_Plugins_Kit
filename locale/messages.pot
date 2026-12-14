@@ -6770,14 +6770,6 @@ msgid "Aucune fonction ne reçoit de texte à vérifier."
 msgstr ""
 
 #: gui/api.py
-msgid "Toujours traduire"
-msgstr ""
-
-#: gui/api.py
-msgid "Ne jamais traduire"
-msgstr ""
-
-#: gui/api.py
 msgid "{n} endroit(s)"
 msgstr ""
 
@@ -6842,10 +6834,6 @@ msgid "Tout replier"
 msgstr ""
 
 #: gui/api.py
-msgid "{n} texte(s)"
-msgstr ""
-
-#: gui/api.py
 msgid "« {text} » : à traduire."
 msgstr ""
 
@@ -6859,4 +6847,24 @@ msgstr ""
 
 #: gui/api.py
 msgid "{name} : jamais traduit."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} à décider sur {total}"
+msgstr ""
+
+#: gui/api.py
+msgid "Toujours traduire ({n})"
+msgstr ""
+
+#: gui/api.py
+msgid "Ne jamais traduire ({n})"
+msgstr ""
+
+#: gui/api.py
+msgid "à traduire"
+msgstr ""
+
+#: gui/api.py
+msgid "à ne pas traduire"
 msgstr ""

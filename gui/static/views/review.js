@@ -306,48 +306,68 @@ export function renderReview(ctx) {
     messageBox.replaceChildren(...lines);
   }
 
+  // Décision déjà prise sur un texte : libellé + retour, à la place des boutons. Le retour
+  // retire la décision par fichier comme celle « dans tout le plugin »
+  function decidedTag(entry) {
+    const undo = [...decisionItems(entry, false), { text: entry.text, file: null }];
+    return h("span", { class: "rv-actions inline" },
+      h("span", { class: "rv-state" },
+        t(entry.decision === "translate" ? "review.state.translate" : "review.state.ignore")),
+      h("button", { type: "button", class: "btn small", disabled: busy(), onclick: () => decide(undo, "undo") },
+        t("review.undo")));
+  }
+
   function functionsList() {
     const groups = filterFunctions(st.data.functions, st.query);
     if (!st.data.functions.length) return h("p", { class: "note" }, t("review.no_function"));
     if (!groups.length) return h("p", { class: "note" }, t("review.no_match"));
     const disabled = busy();
     const byId = new Map(st.data.texts.map((entry) => [entry.id, entry]));
-    // Un texte de la fonction : décision sur ce texte seul, à tous ses endroits (par fichier)
+    // Un texte de la fonction : décision sur ce texte seul, à tous ses endroits (par fichier) ;
+    // décidé, il reste affiché grisé avec sa décision
     const itemRow = (item) => {
       const entry = byId.get(item.id);
       const others = entry ? entry.places.length - 1 : 0;
-      const actions = entry && h("span", { class: "rv-actions inline" },
-        h("button", {
-          type: "button", class: "btn small", disabled,
-          onclick: () => decide(decisionItems(entry, false), "translate"),
-        }, t("review.translate")),
-        h("button", {
-          type: "button", class: "btn small", disabled,
-          onclick: () => decide(decisionItems(entry, false), "ignore"),
-        }, t("review.ignore")));
+      let actions = null;
+      if (entry && entry.decision) {
+        actions = decidedTag(entry);
+      } else if (entry) {
+        actions = h("span", { class: "rv-actions inline" },
+          h("button", {
+            type: "button", class: "btn small", disabled,
+            onclick: () => decide(decisionItems(entry, false), "translate"),
+          }, t("review.translate")),
+          h("button", {
+            type: "button", class: "btn small", disabled,
+            onclick: () => decide(decisionItems(entry, false), "ignore"),
+          }, t("review.ignore")));
+      }
       // h() ignore les enfants false / null
-      return h("li", { class: "rv-fn-text" },
+      return h("li", { class: entry && entry.decision ? "rv-fn-text rv-done" : "rv-fn-text" },
         h("q", {}, item.text), " ",
         h("span", { class: "muted" }, `${item.file}:${item.line}`),
         others > 0 && h("span", { class: "muted" }, " ", fmt(t("review.places_more"), { n: others })),
         actions);
     };
-    return h("ul", { class: "rv-items" }, ...groups.map((group) => h("li", { class: "rv-item" },
+    // Boutons de la fonction sur sa ligne de titre, avec le nombre de textes qu'ils règlent
+    return h("ul", { class: "rv-items" }, ...groups.map((group) => h("li", {
+      class: group.count ? "rv-item" : "rv-item rv-done",
+    },
       h("div", { class: "rv-head" },
         h("code", { class: "rv-owner" }, functionLabel(group.name, group.arg)),
-        h("span", { class: "muted" }, fmt(t("review.fn.count"), { n: group.count }))),
+        h("span", { class: "muted" }, fmt(t("review.fn.progress"), { n: group.count, total: group.total })),
+        h("span", { class: "rv-actions inline" },
+          h("button", {
+            type: "button", class: "btn small primary", disabled: disabled || !group.count,
+            onclick: () => rule("function", group.name, group.arg, "display", false),
+          }, fmt(t("review.fn.always_n"), { n: group.count })),
+          h("button", {
+            type: "button", class: "btn small", disabled: disabled || !group.count,
+            onclick: () => rule("function", group.name, group.arg, "ignore", false),
+          }, fmt(t("review.fn.never_n"), { n: group.count })))),
       remembered(`fn:${group.name}:${group.arg}`, { class: "rv-snippet" },
-        h("summary", {}, fmt(t("review.fn.texts"), { n: group.count })),
-        h("ul", { class: "rv-examples" }, ...group.items.map(itemRow))),
-      h("div", { class: "rv-actions" },
-        h("button", {
-          type: "button", class: "btn small primary", disabled,
-          onclick: () => rule("function", group.name, group.arg, "display", false),
-        }, t("review.fn.always")),
-        h("button", {
-          type: "button", class: "btn small", disabled,
-          onclick: () => rule("function", group.name, group.arg, "ignore", false),
-        }, t("review.fn.never"))))));
+        h("summary", {}, fmt(t("review.fn.texts"), { n: group.total })),
+        h("ul", { class: "rv-examples" }, ...group.items.map(itemRow))))));
   }
 
   function textRow(entry) {
@@ -369,6 +389,14 @@ export function renderReview(ctx) {
       },
     }, h("summary", {}, t("review.show_places")), placesBox);
     const disabled = busy();
+    if (entry.decision) {
+      return h("li", { class: "rv-item rv-done" },
+        h("div", { class: "rv-head" },
+          h("q", { class: "rv-text" }, entry.text),
+          h("span", { class: "muted" }, fmt(t("review.places"), { n: entry.places.length })),
+          decidedTag(entry)),
+        places);
+    }
     return h("li", { class: "rv-item" },
       h("div", { class: "rv-head" },
         h("q", { class: "rv-text" }, entry.text),

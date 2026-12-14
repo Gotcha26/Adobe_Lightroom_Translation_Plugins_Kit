@@ -219,3 +219,11 @@ def test_function_block_lists_every_text(plugin):
     _result, (text,) = _export(plugin)
     block = text.split("### F1 ")[1].split("###")[0]
     assert block.count('"Log number ') == 8 and "…" not in block
+
+
+def test_export_skips_decided_texts(plugin):
+    from gui.review import set_decision
+    set_decision(plugin, "Err one here", "A.lua", "ignore")
+    result, (text,) = _export(plugin)
+    assert '"Err one here"' not in text and "(1 text)" in text
+    assert result["blocks"] == 3  # F1 (1 texte restant), T « Err two here », T « Shared text »

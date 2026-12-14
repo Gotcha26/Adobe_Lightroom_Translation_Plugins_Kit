@@ -308,3 +308,7 @@ pre.rv-code {
 .rv-places > li { margin: 6px 0; }
 .rv-fn-text { margin: 4px 0; }
 .rv-actions.inline { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; }
+.rv-done { opacity: 0.55; }
+.rv-done .rv-actions button { opacity: 1; }
+.rv-state { font-style: italic; color: var(--muted); margin-right: 6px; }
+.rv-head .rv-actions.inline { margin-left: auto; }
