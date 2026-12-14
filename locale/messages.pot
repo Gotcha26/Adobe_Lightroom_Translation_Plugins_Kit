@@ -6644,3 +6644,119 @@ msgstr ""
 #: gui/actions.py
 msgid "{n} textes à vérifier (voir la page À vérifier)"
 msgstr ""
+
+#: gui/api.py
+msgid "À vérifier"
+msgstr ""
+
+#: gui/api.py
+msgid "Textes que l'outil n'a pas su classer : à traduire ou non, c'est vous qui décidez."
+msgstr ""
+
+#: gui/api.py
+msgid "Ces textes sont peut-être affichés dans Lightroom. Rien n'est remplacé tant que vous n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."
+msgstr ""
+
+#: gui/api.py
+msgid "Voir les textes à vérifier"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} textes à vérifier"
+msgstr ""
+
+#: gui/api.py
+msgid "Aucun texte à vérifier."
+msgstr ""
+
+#: gui/api.py
+msgid "Aucun texte ne correspond au filtre."
+msgstr ""
+
+#: gui/api.py
+msgid "Analyse du code…"
+msgstr ""
+
+#: gui/api.py
+msgid "Filtrer par texte ou par fichier"
+msgstr ""
+
+#: gui/api.py
+msgid "En attente ({n})"
+msgstr ""
+
+#: gui/api.py
+msgid "Décidés"
+msgstr ""
+
+#: gui/api.py
+msgid "{name} (arg. {arg})"
+msgstr ""
+
+#: gui/api.py
+msgid "Voir le code"
+msgstr ""
+
+#: gui/api.py
+msgid "Ne pas traduire"
+msgstr ""
+
+#: gui/api.py
+msgid "Toujours traduire pour {name}"
+msgstr ""
+
+#: gui/api.py
+msgid "dans tout le plugin"
+msgstr ""
+
+#: gui/api.py
+msgid "Tout traduire dans ce fichier"
+msgstr ""
+
+#: gui/api.py
+msgid "Ne rien traduire dans ce fichier"
+msgstr ""
+
+#: gui/api.py
+msgid "Décision enregistrée"
+msgstr ""
+
+#: gui/api.py
+msgid "Les textes à traduire seront remplacés au prochain « Mettre à jour »."
+msgstr ""
+
+#: gui/api.py
+msgid "Les textes à traduire seront remplacés au prochain « Préparer »."
+msgstr ""
+
+#: gui/api.py
+msgid "Mettre à jour maintenant"
+msgstr ""
+
+#: gui/api.py
+msgid "Préparer maintenant"
+msgstr ""
+
+#: gui/api.py
+msgid "À ne pas traduire"
+msgstr ""
+
+#: gui/api.py
+msgid "Fonctions dont le texte est toujours traduit"
+msgstr ""
+
+#: gui/api.py
+msgid "Propriétés dont le texte est toujours traduit"
+msgstr ""
+
+#: gui/api.py
+msgid "Aucune décision pour l'instant."
+msgstr ""
+
+#: gui/api.py
+msgid "tout le plugin"
+msgstr ""
+
+#: gui/api.py
+msgid "Revenir sur ce choix"
+msgstr ""

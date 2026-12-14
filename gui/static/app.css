@@ -6,7 +6,7 @@ Styles de l'interface : thème sombre par défaut, thème clair via prefers-colo
 variables CSS, tuiles en grille (deux colonnes dès 900 px), focus visible, lecteur modal
 du code d'origine (coloration Lua, ligne visée surlignée, flash coupé en mouvement réduit).
 
-Date : 2026-12-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 */
@@ -277,3 +277,28 @@ pre.src {
 .tok-keyword { color: var(--tok-keyword); font-weight: 600; }
 .tok-number { color: var(--tok-number); }
 .tok-loc-key { color: var(--tok-loc-key); font-weight: 600; }
+
+/* Page « À vérifier » (#51) */
+.rv-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+.rv-toolbar .input[type="search"] { flex: 1; min-width: 180px; }
+.rv-tabs { display: flex; gap: 6px; }
+.rv-message:empty { display: none; }
+.rv-message { margin-bottom: 12px; }
+.rv-message:focus { outline: none; }
+.rv-group { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin-bottom: 12px; padding: 8px 16px; }
+.rv-group > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.rv-file { font-family: ui-monospace, Consolas, monospace; }
+.rv-bulk { display: flex; gap: 6px; margin: 6px 0; }
+.rv-items { list-style: none; margin: 0; padding: 0; }
+.rv-item { border-top: 1px solid var(--border); padding: 10px 0; }
+.rv-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; }
+.rv-text { font-weight: 600; }
+.rv-owner { font-family: ui-monospace, Consolas, monospace; }
+.rv-snippet > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; margin: 4px 0; }
+pre.rv-code {
+  margin: 4px 0; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 6px 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; line-height: 1.5; tab-size: 4;
+}
+.rv-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.rv-scope { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); font-size: 0.9rem; }
+.rv-decided h3 { margin: 16px 0 4px; }

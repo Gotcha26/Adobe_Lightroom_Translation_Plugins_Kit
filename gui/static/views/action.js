@@ -6,7 +6,7 @@
 // liste d'étapes, journal technique replié, puis résumé et boutons de suite (dont
 // « Annuler (restaurer) », qui vise la sauvegarde propre à l'action terminée ou échouée).
 //
-// Date : 2026-12-08
+// Date : 2026-12-14
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
@@ -204,6 +204,9 @@ export function renderAction(ctx, params) {
     body.replaceChildren(h("section", { class: "confirm", role: "dialog", "aria-labelledby": "confirm-title" },
       h("h2", { id: "confirm-title" }, analysis.title),
       listOf(analysis.lines || []),
+      analysis.review_pending ? h("p", { class: "note" }, h("button", {
+        type: "button", class: "btn small", onclick: () => ctx.navigate("review"),
+      }, t("review.open"))) : null,
       analysis.backup_dir && !(analysis.lines || []).some((line) => line.includes(analysis.backup_dir))
         ? h("p", { class: "muted" }, t("action.backup"), " ", h("code", {}, analysis.backup_dir)) : null,
       detail,

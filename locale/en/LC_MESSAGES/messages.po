@@ -7028,3 +7028,119 @@ msgstr "{path} must contain a JSON object"
 #: gui/actions.py
 msgid "{n} textes à vérifier (voir la page À vérifier)"
 msgstr "{n} texts to review (see the To review page)"
+
+#: gui/api.py
+msgid "À vérifier"
+msgstr "To review"
+
+#: gui/api.py
+msgid "Textes que l'outil n'a pas su classer : à traduire ou non, c'est vous qui décidez."
+msgstr "Texts the tool could not classify: you decide whether to translate them."
+
+#: gui/api.py
+msgid "Ces textes sont peut-être affichés dans Lightroom. Rien n'est remplacé tant que vous n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."
+msgstr "These texts may be displayed in Lightroom. Nothing is replaced until you choose \"Translate\". Decisions are saved in .i18n_kit.json."
+
+#: gui/api.py
+msgid "Voir les textes à vérifier"
+msgstr "See the texts to review"
+
+#: gui/api.py
+msgid "{n} textes à vérifier"
+msgstr "{n} texts to review"
+
+#: gui/api.py
+msgid "Aucun texte à vérifier."
+msgstr "No text to review."
+
+#: gui/api.py
+msgid "Aucun texte ne correspond au filtre."
+msgstr "No text matches the filter."
+
+#: gui/api.py
+msgid "Analyse du code…"
+msgstr "Analysing the code…"
+
+#: gui/api.py
+msgid "Filtrer par texte ou par fichier"
+msgstr "Filter by text or file"
+
+#: gui/api.py
+msgid "En attente ({n})"
+msgstr "Pending ({n})"
+
+#: gui/api.py
+msgid "Décidés"
+msgstr "Decided"
+
+#: gui/api.py
+msgid "{name} (arg. {arg})"
+msgstr "{name} (arg. {arg})"
+
+#: gui/api.py
+msgid "Voir le code"
+msgstr "Show the code"
+
+#: gui/api.py
+msgid "Ne pas traduire"
+msgstr "Do not translate"
+
+#: gui/api.py
+msgid "Toujours traduire pour {name}"
+msgstr "Always translate for {name}"
+
+#: gui/api.py
+msgid "dans tout le plugin"
+msgstr "in the whole plugin"
+
+#: gui/api.py
+msgid "Tout traduire dans ce fichier"
+msgstr "Translate all in this file"
+
+#: gui/api.py
+msgid "Ne rien traduire dans ce fichier"
+msgstr "Translate nothing in this file"
+
+#: gui/api.py
+msgid "Décision enregistrée"
+msgstr "Decision saved"
+
+#: gui/api.py
+msgid "Les textes à traduire seront remplacés au prochain « Mettre à jour »."
+msgstr "Texts to translate will be replaced at the next \"Update\"."
+
+#: gui/api.py
+msgid "Les textes à traduire seront remplacés au prochain « Préparer »."
+msgstr "Texts to translate will be replaced at the next \"Prepare\"."
+
+#: gui/api.py
+msgid "Mettre à jour maintenant"
+msgstr "Update now"
+
+#: gui/api.py
+msgid "Préparer maintenant"
+msgstr "Prepare now"
+
+#: gui/api.py
+msgid "À ne pas traduire"
+msgstr "Not to translate"
+
+#: gui/api.py
+msgid "Fonctions dont le texte est toujours traduit"
+msgstr "Functions whose text is always translated"
+
+#: gui/api.py
+msgid "Propriétés dont le texte est toujours traduit"
+msgstr "Properties whose text is always translated"
+
+#: gui/api.py
+msgid "Aucune décision pour l'instant."
+msgstr "No decision yet."
+
+#: gui/api.py
+msgid "tout le plugin"
+msgstr "whole plugin"
+
+#: gui/api.py
+msgid "Revenir sur ce choix"
+msgstr "Undo this choice"

@@ -1,16 +1,16 @@
 // Nom du fichier : dashboard.js
 //
 // Description :
-// Façade : en-tête (titre, plugin courant, langue, quitter), trois grandes tuiles
-// (Préparer, avec ses options d'extraction ; Mettre à jour ; Traduire) et le bloc replié « Outils avancés » avec le
+// Façade : en-tête (titre, plugin courant, langue, quitter), quatre grandes tuiles
+// (Préparer, avec ses options d'extraction ; Mettre à jour ; Traduire ; À vérifier) et le bloc replié « Outils avancés » avec le
 // formulaire de configuration. Les actions passent par ctx.navigate (vues de la tâche suivante).
 //
-// Date : 2026-12-08
+// Date : 2026-12-14
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
 import { get, post } from "../api.js";
-import { h, notify } from "../dom.js";
+import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 
 function header(ctx) {
@@ -108,6 +108,24 @@ function translateTile(ctx, plugin, busy) {
     plugin.languages.length ? null : h("p", { class: "note" }, t("translate.none")));
 }
 
+// Textes à vérifier (#51) : compteur lu à l'affichage, sans bloquer le reste de la page
+function reviewTile(ctx, busy) {
+  const count = h("p", { class: "muted", role: "status" }, busy ? t("busy") : t("review.loading"));
+  const button = h("button", {
+    type: "button", class: "btn big", disabled: busy, onclick: () => ctx.navigate("review"),
+  }, h("span", { "aria-hidden": "true" }, "⚑ "), t("review.title"));
+  if (!busy) {
+    get("/api/review").then((data) => {
+      const n = data.counts.pending;
+      count.className = n ? "warning" : "muted";
+      count.textContent = n ? fmt(t("review.count"), { n }) : t("review.none");
+    }, (e) => {
+      count.textContent = e.message;
+    });
+  }
+  return tile(t("review.title"), t("review.desc"), button, count);
+}
+
 const TEXT_KEYS = ["prefix", "lang", "temp_dir"];
 
 function configForm() {
@@ -174,6 +192,6 @@ export function renderDashboard(ctx) {
     busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
     h("section", { class: "tiles" },
       prepareTile(ctx, plugin, openConfig, busy), updateTile(ctx, plugin, busy),
-      translateTile(ctx, plugin, busy)),
+      translateTile(ctx, plugin, busy), reviewTile(ctx, busy)),
     advanced(ctx, busy));
 }
