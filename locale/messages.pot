@@ -6788,3 +6788,67 @@ msgstr ""
 #: gui/review_export.py
 msgid "identifiant inconnu"
 msgstr ""
+
+#: gui/api.py
+msgid "Par fonction ({n})"
+msgstr ""
+
+#: gui/api.py
+msgid "Par texte ({n})"
+msgstr ""
+
+#: gui/api.py
+msgid "Aucune fonction ne reçoit de texte à vérifier."
+msgstr ""
+
+#: gui/api.py
+msgid "Exemples"
+msgstr ""
+
+#: gui/api.py
+msgid "Toujours traduire"
+msgstr ""
+
+#: gui/api.py
+msgid "Ne jamais traduire"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} endroit(s)"
+msgstr ""
+
+#: gui/api.py
+msgid "Voir les endroits et le code"
+msgstr ""
+
+#: gui/api.py
+msgid "Fonctions dont le texte n'est jamais traduit"
+msgstr ""
+
+#: gui/api.py
+msgid "L'agent trie seulement : pour chaque fonction et chaque texte, il indique s'il s'agit d'un texte affiché. Il ne traduit rien."
+msgstr ""
+
+#: gui/api.py
+msgid "Blocs par fichier (0 = tout)"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} fichier(s), {blocks} blocs, écrits dans :"
+msgstr ""
+
+#: gui/api.py
+msgid "Importer une réponse"
+msgstr ""
+
+#: gui/api.py
+msgid "Collez ici la réponse de l'IA, ou un chemin de fichier par ligne"
+msgstr ""
+
+#: gui/api.py
+msgid "{applied} décisions appliquées, {empty} vides, {rejected} refusées"
+msgstr ""
+
+#: gui/api.py
+msgid "{id} : {reason}"
+msgstr ""

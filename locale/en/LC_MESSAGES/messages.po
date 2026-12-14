@@ -7172,3 +7172,67 @@ msgstr "text changed"
 #: gui/review_export.py
 msgid "identifiant inconnu"
 msgstr "unknown identifier"
+
+#: gui/api.py
+msgid "Par fonction ({n})"
+msgstr "By function ({n})"
+
+#: gui/api.py
+msgid "Par texte ({n})"
+msgstr "By text ({n})"
+
+#: gui/api.py
+msgid "Aucune fonction ne reçoit de texte à vérifier."
+msgstr "No function receives a text to review."
+
+#: gui/api.py
+msgid "Exemples"
+msgstr "Examples"
+
+#: gui/api.py
+msgid "Toujours traduire"
+msgstr "Always translate"
+
+#: gui/api.py
+msgid "Ne jamais traduire"
+msgstr "Never translate"
+
+#: gui/api.py
+msgid "{n} endroit(s)"
+msgstr "{n} place(s)"
+
+#: gui/api.py
+msgid "Voir les endroits et le code"
+msgstr "Show the places and the code"
+
+#: gui/api.py
+msgid "Fonctions dont le texte n'est jamais traduit"
+msgstr "Functions whose text is never translated"
+
+#: gui/api.py
+msgid "L'agent trie seulement : pour chaque fonction et chaque texte, il indique s'il s'agit d'un texte affiché. Il ne traduit rien."
+msgstr "The agent only sorts: for each function and each text, it says whether it is displayed text. It translates nothing."
+
+#: gui/api.py
+msgid "Blocs par fichier (0 = tout)"
+msgstr "Blocks per file (0 = all)"
+
+#: gui/api.py
+msgid "{n} fichier(s), {blocks} blocs, écrits dans :"
+msgstr "{n} file(s), {blocks} blocks, written to:"
+
+#: gui/api.py
+msgid "Importer une réponse"
+msgstr "Import an answer"
+
+#: gui/api.py
+msgid "Collez ici la réponse de l'IA, ou un chemin de fichier par ligne"
+msgstr "Paste the AI answer here, or one file path per line"
+
+#: gui/api.py
+msgid "{applied} décisions appliquées, {empty} vides, {rejected} refusées"
+msgstr "{applied} decisions applied, {empty} empty, {rejected} refused"
+
+#: gui/api.py
+msgid "{id} : {reason}"
+msgstr "{id}: {reason}"

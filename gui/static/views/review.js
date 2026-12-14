@@ -2,10 +2,11 @@
 //
 // Description :
 // Page « À vérifier » (#51) : textes du plugin que l'Extractor n'a su ni extraire ni écarter
-// d'office. Onglets En attente / Décidés, filtre, groupes par fichier repliables avec actions
-// groupées ; par texte : extrait de code colorié (chargé au dépli), Traduire, Ne pas traduire,
-// « Toujours pour <fonction> » et portée « dans tout le plugin ». Les décisions sont écrites
-// dans .i18n_kit.json par /api/review/* ; la liste est relue après chacune.
+// d'office. Onglets Par fonction (décision en bloc : toujours / jamais traduire les textes
+// passés à un argument), Par texte (une entrée par texte distinct, décision appliquée à tous
+// ses endroits, par fichier ou pour tout le plugin) et Décidés (annulables). Panneaux
+// « Exporter pour une IA » et « Importer une réponse » pour confier le tri à un agent. Les
+// décisions sont écrites dans .i18n_kit.json par /api/review/* ; la liste est relue après.
 //
 // Date : 2026-12-14
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -15,25 +16,25 @@ import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 import { normalizeNewlines, splitLines, tokenizeLua } from "../lua.js";
-import { filterItems, groupByFile, ruleFor } from "./review_rules.js";
+import { decisionItems, filterFunctions, filterTexts } from "./review_rules.js";
 
-// Lignes de code montrées avant et après le texte
+// Lignes de code montrées avant et après un endroit
 const CONTEXT_BEFORE = 3;
 const CONTEXT_AFTER = 2;
 
-function ruleLabel(rule) {
-  return rule.kind === "function"
-    ? fmt(t("review.owner_fn"), { name: rule.name, arg: rule.arg })
-    : `${rule.name} =`;
+function functionLabel(name, arg) {
+  return fmt(t("review.owner_fn"), { name, arg });
 }
 
 export function renderReview(ctx) {
-  const st = { data: null, tab: "pending", query: "", banner: false, error: null, sending: false };
+  const st = { data: null, tab: "functions", query: "", banner: false, error: null, sending: false, panel: "" };
   // chemin → texte des fichiers déjà lus pour les extraits de code
   const sources = new Map();
   const root = h("main", { class: "page review" });
   const messageBox = h("div", { class: "rv-message", role: "status", tabindex: "-1" });
+  const panelBox = h("div", { class: "rv-panel", hidden: true });
   const listBox = h("div", { class: "rv-list" });
+  const tabsBox = h("div", { class: "rv-tabs", role: "group" });
   const search = h("input", {
     type: "search", class: "input", id: "rv-search", autocomplete: "off",
     placeholder: t("review.search"), "aria-label": t("review.search"),
@@ -42,7 +43,10 @@ export function renderReview(ctx) {
       drawList();
     },
   });
-  const tabsBox = h("div", { class: "rv-tabs", role: "group" });
+  const exportButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("export") },
+    t("review.export"));
+  const importButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("import") },
+    t("review.import"));
 
   const busy = () => Boolean(ctx.state.busy) || st.sending;
 
@@ -71,41 +75,39 @@ export function renderReview(ctx) {
     }
   }
 
+  async function afterWrite(ok, translated) {
+    if (ok) {
+      if (translated) st.banner = true;
+      await load();
+      messageBox.focus();
+    } else {
+      drawList();
+    }
+  }
+
   async function decide(items, decision) {
-    if (await send("/api/review/decide", { items, decision })) {
-      if (decision === "translate") st.banner = true;
-      await load();
-      messageBox.focus();
-    } else {
-      drawList();
-    }
+    await afterWrite(await send("/api/review/decide", { items, decision }), decision === "translate");
   }
 
-  async function rule(r, remove) {
-    const body = { kind: r.kind, name: r.name, arg: r.kind === "function" ? r.arg : null, remove };
-    if (await send("/api/review/rule", body)) {
-      if (!remove) st.banner = true;
-      await load();
-      messageBox.focus();
-    } else {
-      drawList();
-    }
+  async function rule(kind, name, arg, mode, remove) {
+    const body = { kind, name, arg: kind === "function" ? arg : null, mode, remove };
+    await afterWrite(await send("/api/review/rule", body), !remove && mode === "display");
   }
 
-  // -- extrait de code ----------------------------------------------------
+  // -- extraits de code -----------------------------------------------------
 
-  async function fillCode(box, item) {
+  async function fillCode(box, file, line) {
     try {
-      if (!sources.has(item.file)) {
-        const data = await get("/api/source?path=" + encodeURIComponent(item.file));
-        sources.set(item.file, data.text);
+      if (!sources.has(file)) {
+        const data = await get("/api/source?path=" + encodeURIComponent(file));
+        sources.set(file, data.text);
       }
-      const lines = splitLines(tokenizeLua(normalizeNewlines(sources.get(item.file))));
-      const first = Math.max(1, item.line - CONTEXT_BEFORE);
-      const last = Math.min(lines.length, item.line + CONTEXT_AFTER);
+      const lines = splitLines(tokenizeLua(normalizeNewlines(sources.get(file))));
+      const first = Math.max(1, line - CONTEXT_BEFORE);
+      const last = Math.min(lines.length, line + CONTEXT_AFTER);
       const rows = [];
       for (let n = first; n <= last; n += 1) {
-        rows.push(h("span", { class: n === item.line ? "src-line target" : "src-line" },
+        rows.push(h("span", { class: n === line ? "src-line target" : "src-line" },
           h("span", { class: "src-num", "aria-hidden": "true" }, String(n)),
           h("span", { class: "src-code" }, ...lines[n - 1].map((token) => (token.type === "plain"
             ? token.text
@@ -117,10 +119,110 @@ export function renderReview(ctx) {
     }
   }
 
-  // -- dessin ---------------------------------------------------------------
+  // -- panneaux IA ----------------------------------------------------------
+
+  function togglePanel(kind) {
+    st.panel = st.panel === kind ? "" : kind;
+    panelBox.hidden = !st.panel;
+    exportButton.setAttribute("aria-expanded", String(st.panel === "export"));
+    importButton.setAttribute("aria-expanded", String(st.panel === "import"));
+    if (st.panel === "export") panelBox.replaceChildren(exportPanel());
+    else if (st.panel === "import") panelBox.replaceChildren(importPanel());
+    else panelBox.replaceChildren();
+  }
+
+  function exportPanel() {
+    const chunk = h("input", { type: "number", id: "rv-chunk", class: "input", min: "0", step: "1", value: "150" });
+    const result = h("div", { class: "rv-ai-result" });
+    const sendButton = h("button", {
+      type: "button", class: "btn primary",
+      onclick: async () => {
+        sendButton.disabled = true;
+        try {
+          const data = await post("/api/review/export", { chunk: Number(chunk.value) || 0 });
+          const path = h("input", { type: "text", class: "input", readonly: true, value: data.dir });
+          result.replaceChildren(
+            h("p", {}, fmt(t("review.export.done"), { n: data.files.length, blocks: data.blocks })),
+            path,
+            h("div", { class: "actions" },
+              h("button", {
+                type: "button", class: "btn small",
+                onclick: async () => {
+                  path.select();
+                  try {
+                    await navigator.clipboard.writeText(data.dir);
+                  } catch (e) {
+                    document.execCommand("copy");
+                  }
+                  notify(t("copied"), "ok");
+                },
+              }, t("copy")),
+              h("button", {
+                type: "button", class: "btn small",
+                onclick: async () => {
+                  try {
+                    await post("/api/open", { path: data.dir });
+                  } catch (e) {
+                    notify(e.message, "error");
+                  }
+                },
+              }, t("tr.import.open"))));
+        } catch (e) {
+          result.replaceChildren(h("p", { class: "warning", role: "alert" }, e.message));
+        } finally {
+          sendButton.disabled = false;
+        }
+      },
+    }, t("review.export.send"));
+    return h("div", {},
+      h("p", { class: "muted" }, t("review.export.desc")),
+      h("div", { class: "field" }, h("label", { for: "rv-chunk" }, t("review.export.chunk")), chunk),
+      h("div", { class: "actions" }, sendButton),
+      result);
+  }
+
+  function importPanel() {
+    const area = h("textarea", {
+      id: "rv-paste", class: "input tr-paste", rows: "10", placeholder: t("review.import.content"),
+    });
+    const result = h("div", { class: "rv-ai-result" });
+    const sendButton = h("button", {
+      type: "button", class: "btn primary",
+      onclick: async () => {
+        const typed = area.value.trim();
+        if (!typed) return;
+        // Des lignes qui sont toutes des chemins (aucune ne commence par #) : fichiers écrits par l'agent
+        const lines = typed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        const looksLikePaths = lines.every((line) => !line.startsWith("#"));
+        sendButton.disabled = true;
+        try {
+          const data = await post("/api/review/import", looksLikePaths ? { paths: lines } : { content: area.value });
+          result.replaceChildren(
+            h("p", {}, fmt(t("review.import.done"), {
+              applied: data.applied, empty: data.empty, rejected: data.rejected.length,
+            })),
+            h("ul", { class: "rv-rejected" }, ...data.rejected.map((r) =>
+              h("li", {}, fmt(t("review.import.rejected"), { id: r.id, reason: r.reason })))));
+          if (data.applied) st.banner = true;
+          await load();
+        } catch (e) {
+          result.replaceChildren(h("p", { class: "warning", role: "alert" }, e.message));
+        } finally {
+          sendButton.disabled = false;
+        }
+      },
+    }, t("review.import.send"));
+    return h("div", {},
+      h("label", { for: "rv-paste", class: "sr-only" }, t("review.import.content")),
+      area,
+      h("div", { class: "actions" }, sendButton),
+      result);
+  }
+
+  // -- onglets --------------------------------------------------------------
 
   function drawTabs() {
-    const counts = st.data ? st.data.counts : { pending: 0 };
+    const counts = st.data ? st.data.counts : { functions: 0, texts: 0 };
     const tab = (id, label) => h("button", {
       type: "button", class: "btn small" + (st.tab === id ? " primary" : ""),
       "aria-pressed": String(st.tab === id),
@@ -131,7 +233,8 @@ export function renderReview(ctx) {
       },
     }, label);
     tabsBox.replaceChildren(
-      tab("pending", fmt(t("review.tab.pending"), { n: counts.pending })),
+      tab("functions", fmt(t("review.tab.functions"), { n: counts.functions })),
+      tab("texts", fmt(t("review.tab.texts"), { n: counts.texts })),
       tab("decided", t("review.tab.decided")));
   }
 
@@ -149,57 +252,71 @@ export function renderReview(ctx) {
       }, t(prepared ? "review.go.update" : "review.go.prepare"))));
   }
 
-  function itemRow(item) {
-    const r = ruleFor(item);
-    const everywhere = h("input", { type: "checkbox", id: `rv-all-${item.file}-${item.line}-${item.column}` });
-    const scope = () => (everywhere.checked ? null : item.file);
-    const codeBox = h("div", { class: "rv-code-box" });
-    const code = h("details", {
-      class: "rv-snippet",
-      ontoggle: (event) => {
-        if (event.target.open && !codeBox.childElementCount) fillCode(codeBox, item);
-      },
-    }, h("summary", {}, t("review.show_code")), codeBox);
+  function functionsList() {
+    const groups = filterFunctions(st.data.functions, st.query);
+    if (!st.data.functions.length) return h("p", { class: "note" }, t("review.no_function"));
+    if (!groups.length) return h("p", { class: "note" }, t("review.no_match"));
     const disabled = busy();
-    return h("li", { class: "rv-item" },
+    return h("ul", { class: "rv-items" }, ...groups.map((group) => h("li", { class: "rv-item" },
       h("div", { class: "rv-head" },
-        h("q", { class: "rv-text" }, item.text),
-        h("span", { class: "muted" }, fmt(t("review.line"), { n: item.line })),
-        r ? h("span", { class: "muted rv-owner" }, ruleLabel(r)) : null),
-      code,
+        h("code", { class: "rv-owner" }, functionLabel(group.name, group.arg)),
+        h("span", { class: "muted" }, fmt(t("review.fn.count"), { n: group.count }))),
+      h("details", { class: "rv-snippet" }, h("summary", {}, t("review.fn.examples")),
+        h("ul", { class: "rv-examples" }, ...group.examples.map((example) => h("li", {},
+          h("q", {}, example.text), " ", h("span", { class: "muted" }, `${example.file}:${example.line}`))))),
       h("div", { class: "rv-actions" },
         h("button", {
           type: "button", class: "btn small primary", disabled,
-          onclick: () => decide([{ text: item.text, file: scope() }], "translate"),
+          onclick: () => rule("function", group.name, group.arg, "display", false),
+        }, t("review.fn.always")),
+        h("button", {
+          type: "button", class: "btn small", disabled,
+          onclick: () => rule("function", group.name, group.arg, "ignore", false),
+        }, t("review.fn.never"))))));
+  }
+
+  function textRow(entry) {
+    const everywhere = h("input", { type: "checkbox", id: `rv-all-${entry.id}` });
+    const placesBox = h("ul", { class: "rv-places" });
+    const places = h("details", {
+      class: "rv-snippet",
+      ontoggle: (event) => {
+        if (!event.target.open || placesBox.childElementCount) return;
+        placesBox.append(...entry.places.map((place) => {
+          const code = h("div", { class: "rv-code-box" });
+          fillCode(code, place.file, place.line);
+          return h("li", {},
+            h("span", { class: "muted" }, `${place.file}:${place.line}`),
+            place.owner ? h("span", { class: "muted rv-owner" }, " · ",
+              place.arg === null ? `${place.owner} =` : functionLabel(place.owner, place.arg)) : null,
+            code);
+        }));
+      },
+    }, h("summary", {}, t("review.show_places")), placesBox);
+    const disabled = busy();
+    return h("li", { class: "rv-item" },
+      h("div", { class: "rv-head" },
+        h("q", { class: "rv-text" }, entry.text),
+        h("span", { class: "muted" }, fmt(t("review.places"), { n: entry.places.length }))),
+      places,
+      h("div", { class: "rv-actions" },
+        h("button", {
+          type: "button", class: "btn small primary", disabled,
+          onclick: () => decide(decisionItems(entry, everywhere.checked), "translate"),
         }, t("review.translate")),
         h("button", {
           type: "button", class: "btn small", disabled,
-          onclick: () => decide([{ text: item.text, file: scope() }], "ignore"),
+          onclick: () => decide(decisionItems(entry, everywhere.checked), "ignore"),
         }, t("review.ignore")),
-        r ? h("button", {
-          type: "button", class: "btn small", disabled, onclick: () => rule(r, false),
-        }, fmt(t("review.always"), { name: ruleLabel(r) })) : null,
         h("span", { class: "rv-scope" }, everywhere,
           h("label", { for: everywhere.id }, t("review.everywhere")))));
   }
 
-  function pendingList() {
-    const items = filterItems(st.data.pending, st.query);
-    if (!st.data.pending.length) return h("p", { class: "note" }, t("review.none"));
-    if (!items.length) return h("p", { class: "note" }, t("review.no_match"));
-    const disabled = busy();
-    return h("div", {}, ...groupByFile(items).map((group) => {
-      const targets = group.items.map((i) => ({ text: i.text, file: i.file }));
-      return h("details", { class: "rv-group", open: true },
-        h("summary", {}, h("span", { class: "rv-file" }, group.file), " ",
-          h("span", { class: "muted" }, `(${group.items.length})`)),
-        h("div", { class: "rv-bulk" },
-          h("button", { type: "button", class: "btn small", disabled, onclick: () => decide(targets, "translate") },
-            t("review.bulk.translate")),
-          h("button", { type: "button", class: "btn small", disabled, onclick: () => decide(targets, "ignore") },
-            t("review.bulk.ignore"))),
-        h("ul", { class: "rv-items" }, ...group.items.map(itemRow)));
-    }));
+  function textsList() {
+    const entries = filterTexts(st.data.texts, st.query);
+    if (!st.data.texts.length) return h("p", { class: "note" }, t("review.none"));
+    if (!entries.length) return h("p", { class: "note" }, t("review.no_match"));
+    return h("ul", { class: "rv-items" }, ...entries.map(textRow));
   }
 
   function decidedList() {
@@ -212,21 +329,26 @@ export function renderReview(ctx) {
         type: "button", class: "btn small", disabled,
         onclick: () => decide([{ text: entry.text, file: entry.file || null }], "undo"),
       }, t("review.undo"))));
-    const functions = Object.entries(d.functions).flatMap(([name, args]) =>
-      args.map((arg) => ({ kind: "function", name, arg })));
-    const properties = d.properties.map((name) => ({ kind: "property", name }));
-    const ruleRows = (rules) => rules.map((r) => h("li", { class: "rv-item" },
-      h("code", {}, ruleLabel(r)), " ",
-      h("button", { type: "button", class: "btn small", disabled, onclick: () => rule(r, true) },
-        t("review.undo"))));
+    const functionRows = (rules, mode) => Object.entries(rules).flatMap(([name, args]) =>
+      args.map((arg) => h("li", { class: "rv-item" },
+        h("code", {}, functionLabel(name, arg)), " ",
+        h("button", {
+          type: "button", class: "btn small", disabled, onclick: () => rule("function", name, arg, mode, true),
+        }, t("review.undo")))));
+    const propertyRows = d.properties.map((name) => h("li", { class: "rv-item" },
+      h("code", {}, `${name} =`), " ",
+      h("button", {
+        type: "button", class: "btn small", disabled, onclick: () => rule("property", name, null, "display", true),
+      }, t("review.undo"))));
     // Section vide : false, retiré par filter(Boolean)
     const section = (title, rows) => rows.length > 0
       && h("section", { class: "rv-decided" }, h("h3", {}, title), h("ul", { class: "rv-items" }, ...rows));
     const sections = [
       section(t("review.decided.translate"), decisionRows(d.translate)),
       section(t("review.decided.ignore"), decisionRows(d.ignore)),
-      section(t("review.decided.functions"), ruleRows(functions)),
-      section(t("review.decided.properties"), ruleRows(properties)),
+      section(t("review.decided.functions"), functionRows(d.functions, "display")),
+      section(t("review.decided.ignored_functions"), functionRows(d.ignored_functions, "ignore")),
+      section(t("review.decided.properties"), propertyRows),
     ].filter(Boolean);
     return sections.length ? h("div", {}, ...sections) : h("p", { class: "note" }, t("review.decided.none"));
   }
@@ -241,7 +363,8 @@ export function renderReview(ctx) {
       return;
     }
     drawBanner();
-    listBox.replaceChildren(st.tab === "pending" ? pendingList() : decidedList());
+    const lists = { functions: functionsList, texts: textsList, decided: decidedList };
+    listBox.replaceChildren(lists[st.tab]());
   }
 
   function draw() {
@@ -249,6 +372,8 @@ export function renderReview(ctx) {
     drawList();
   }
 
+  exportButton.setAttribute("aria-expanded", "false");
+  importButton.setAttribute("aria-expanded", "false");
   // append (méthode DOM) écrirait « null » : enfants optionnels filtrés
   root.append(...[
     h("header", { class: "topbar" },
@@ -256,7 +381,8 @@ export function renderReview(ctx) {
       h("h1", {}, t("review.title"))),
     h("p", { class: "muted" }, t("review.intro")),
     ctx.state.busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
-    h("div", { class: "rv-toolbar" }, tabsBox, search),
+    h("div", { class: "rv-toolbar" }, tabsBox, search, exportButton, importButton),
+    panelBox,
     messageBox,
     listBox,
   ].filter(Boolean));

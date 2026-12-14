@@ -2,8 +2,8 @@
 //
 // Description :
 // Tests des règles pures de la page « À vérifier » (gui/static/views/review_rules.js) :
-// regroupement par fichier, règle proposée pour un texte, filtre. Lancé par
-// tests/test_gui_rows_js.py ; sort en erreur à la première assertion fausse.
+// décisions d'un texte sur tous ses endroits, filtres des vues par texte et par fonction.
+// Lancé par tests/test_gui_rows_js.py ; sort en erreur à la première assertion fausse.
 //
 // Date : 2026-12-14
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -13,30 +13,36 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../../gui/static/views/review_rules.js", import.meta.url), "utf-8");
-const { filterItems, groupByFile, ruleFor } =
+const { decisionItems, filterFunctions, filterTexts } =
   await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
-const items = [
-  { file: "vtk_ui.lua", line: 94, text: "Encoding Settings", owner: "sectionHeader", arg: 1 },
-  { file: "PiwigoAPI.lua", line: 12, text: "rank ASC", owner: null, arg: null },
-  { file: "vtk_ui.lua", line: 19, text: "Small (480p)", owner: "hint", arg: null },
+const shared = {
+  id: "T3", text: "Shared text",
+  places: [{ file: "A.lua", line: 3 }, { file: "A.lua", line: 9 }, { file: "B.lua", line: 1 }],
+};
+const texts = [
+  { id: "T1", text: "Encoding Settings", places: [{ file: "vtk_ui.lua", line: 94 }] },
+  { id: "T2", text: "rank ASC", places: [{ file: "PiwigoAPI.lua", line: 12 }] },
+  shared,
+];
+const functions = [
+  { name: "utils.handleError", arg: 1, count: 9, examples: [{ text: "Cannot connect", file: "a.lua", line: 3 }] },
+  { name: "mkInfoRow", arg: 0, count: 30, examples: [{ text: "Server version", file: "b.lua", line: 8 }] },
 ];
 
-// groupByFile : fichiers triés, lignes triées dans chaque fichier
-const groups = groupByFile(items);
-assert.deepEqual(groups.map((g) => g.file), ["PiwigoAPI.lua", "vtk_ui.lua"]);
-assert.deepEqual(groups[1].items.map((i) => i.line), [19, 94]);
-assert.deepEqual(groupByFile([]), []);
+// decisionItems : une décision par fichier distinct, ou une seule pour tout le plugin
+assert.deepEqual(decisionItems(shared, false), [
+  { text: "Shared text", file: "A.lua" }, { text: "Shared text", file: "B.lua" }]);
+assert.deepEqual(decisionItems(shared, true), [{ text: "Shared text", file: null }]);
 
-// ruleFor : fonction (nom + rang), propriété, ou rien
-assert.deepEqual(ruleFor(items[0]), { kind: "function", name: "sectionHeader", arg: 1 });
-assert.deepEqual(ruleFor(items[2]), { kind: "property", name: "hint" });
-assert.equal(ruleFor(items[1]), null);
+// filterTexts : texte ou fichier d'un endroit, casse ignorée ; requête vide = tout
+assert.deepEqual(filterTexts(texts, "encod").map((e) => e.id), ["T1"]);
+assert.deepEqual(filterTexts(texts, "B.LUA").map((e) => e.id), ["T3"]);
+assert.equal(filterTexts(texts, "  ").length, 3);
 
-// filterItems : texte ou fichier, insensible à la casse ; requête vide = tout
-assert.deepEqual(filterItems(items, "encod").map((i) => i.text), ["Encoding Settings"]);
-assert.deepEqual(filterItems(items, "PIWIGO").map((i) => i.text), ["rank ASC"]);
-assert.equal(filterItems(items, "  ").length, 3);
-assert.equal(filterItems(items, "zzz").length, 0);
+// filterFunctions : nom de fonction ou texte d'un exemple
+assert.deepEqual(filterFunctions(functions, "handle").map((f) => f.name), ["utils.handleError"]);
+assert.deepEqual(filterFunctions(functions, "server").map((f) => f.name), ["mkInfoRow"]);
+assert.equal(filterFunctions(functions, "").length, 2);
 
 console.log("review rules: ok");
