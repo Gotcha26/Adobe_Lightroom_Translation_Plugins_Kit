@@ -402,9 +402,9 @@ As long as texts remain to review, the tool says so: a warning at the end of the
 | Sort | Click the Text, Function, Place or Decision header; a second click reverses the order |
 | Group by | Function (default), File or None; each group folds |
 | Row decision | **–** (to decide) / **Translate** / **No**; "code" unfolds the places and the code around them |
-| Function rule | Grouped by function, the group header offers **Always translate (n)** or **Never translate (n)**: all its texts at once, including future ones |
+| Function rule | Grouped by function, the group header offers **Never translate (n)** or **Always translate (n)**: all its texts at once, including future ones. For a function of the plugin, "Never translate" comes first, and the header shows "shown (file:line)" when the tool found where the function displays the text; for `string.format`, `table.insert` or the SDK, no button is highlighted (a rule there would hit many real messages) |
 | Selection | Checkboxes (the header one checks the shown rows), then Translate, Do not translate or Back to "to decide" |
-| Default decision | "For the N undecided texts shown: Translate / Do not translate, Apply", after a confirmation; exceptions are then fixed row by row |
+| Default decision | "For the N undecided texts shown: Do not translate / Translate, Apply", after a confirmation; "Do not translate" comes first, to be safe; exceptions are then fixed row by row |
 | Rules (n) | The function and property rules in place, each one can be undone |
 
 A decided row stays in place, greyed out, until the next filter change; the page does not scroll. The banner at the top recalls the last action with **Cancel**, which restores exactly the previous state. A text decision applies to every file where the text appears; for that text, it wins over the rule of its function. A text set to "Translate" is replaced at the next "Prepare" or "Update".
@@ -421,6 +421,13 @@ Keyboard shortcuts (outside input fields; `?` or the "Keyboard shortcuts" button
 | Enter | Show / hide the places and the code |
 | / | Go to the search box |
 | ? | Show / hide the help |
+
+**Auto-ignored**: a text that would be to review but cannot be displayed does not reach the list. Two kinds of evidence:
+
+- its shape: format without words (`%.1f`, `%%%02X`), identifier with `_` (`LR_size_maxWidth`), path or address template (`C:/Program Files/…`, `%s/picture.php?/%s`), file type (`video/mp4`), command line (` --log-file "`, ` 2>nul`), template (`{{title}}`, `<nil>`), SQL sort order (`rank ASC`);
+- the plugin function receiving it: the tool reads its definition and follows the argument; if it only goes to the log (`log:info`…), only to a comparison (`value == mode`) or nowhere, the text is ignored. The function is found by its exact name (`utils.handleError`); a call through `self:` or an alias leaves the text to review.
+
+The page gives their count under the introduction, and the "Auto-ignored" Decision filter shows them, greyed out, with their reason ("argument of PiwigoAPI.withTokenRetry: log only (PiwigoAPI.lua:2441)"). **Translate** on one of these rows recovers a mistake: the decision wins over the auto-ignore. The extraction report lists them too ("AUTO-IGNORED" section).
 
 **Handing the sorting to an AI agent**: "Export for an AI" writes one or more `REVIEW_*.ai.txt` files in `__i18n_tmp__/Review/ai/`. Each block carries an identifier (`F3` for a function, `T12` for a text), its code context and a `DECISION:` line to fill in (`always` / `never` for a function, `translate` / `ignore` for a text). The agent only sorts, it translates nothing. Paste its answer, or the path of its files, into "Import an answer": a block whose text was changed or whose identifier was made up is refused, never applied to another text. Then run "Update", followed by the usual translation export.
 

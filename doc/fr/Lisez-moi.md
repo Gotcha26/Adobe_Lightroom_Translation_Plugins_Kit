@@ -407,9 +407,9 @@ Tant qu'il reste des textes à vérifier, l'outil le dit : avertissement en fin 
 | Tri | Clic sur l'en-tête Texte, Fonction, Endroit ou Décision ; un second clic inverse l'ordre |
 | Grouper par | Fonction (par défaut), Fichier ou Aucun ; chaque groupe se replie |
 | Décision par ligne | **–** (à décider) / **Traduire** / **Non** ; « code » déplie les endroits et le code autour |
-| Règle de fonction | Regroupé par fonction, l'en-tête du groupe propose **Toujours traduire (n)** ou **Ne jamais traduire (n)** : tous ses textes d'un coup, y compris ceux à venir |
+| Règle de fonction | Regroupé par fonction, l'en-tête du groupe propose **Ne jamais traduire (n)** ou **Toujours traduire (n)** : tous ses textes d'un coup, y compris ceux à venir. Pour une fonction du plugin, « Ne jamais traduire » est mis en avant, et l'en-tête montre « affiché (fichier:ligne) » quand l'outil a trouvé où la fonction affiche le texte ; pour `string.format`, `table.insert` ou le SDK, aucun bouton n'est mis en avant (une règle y viserait de nombreux vrais messages) |
 | Sélection | Cases à cocher (celle de l'en-tête coche les lignes affichées), puis Traduire, Ne pas traduire ou Revenir à « à décider » |
-| Décision par défaut | « Pour les N textes non tranchés affichés : Traduire / Ne pas traduire, Appliquer », après confirmation ; les exceptions se corrigent ensuite ligne par ligne |
+| Décision par défaut | « Pour les N textes non tranchés affichés : Ne pas traduire / Traduire, Appliquer », après confirmation ; « Ne pas traduire » est proposé d'abord, par prudence ; les exceptions se corrigent ensuite ligne par ligne |
 | Règles (n) | Les règles de fonction et de propriété en place, chacune annulable |
 
 Une ligne décidée reste à sa place, grisée, jusqu'au prochain changement de filtre ; la page ne défile pas. Le bandeau du haut rappelle la dernière action avec **Annuler**, qui remet exactement l'état d'avant. Une décision de texte vaut pour chaque fichier où il apparaît ; elle l'emporte sur la règle de sa fonction pour ce texte-là. Un texte « Traduire » est remplacé au prochain « Préparer » ou « Mettre à jour ».
@@ -426,6 +426,13 @@ Raccourcis clavier (hors champ de saisie ; `?` ou le bouton « Raccourcis clavie
 | Entrée | Déplier / replier les endroits et le code |
 | / | Aller à la recherche |
 | ? | Afficher / masquer l'aide |
+
+**Écartés d'office** : un texte qui serait à vérifier mais qui ne peut pas être affiché n'arrive pas dans la liste. Deux sortes de preuves :
+
+- sa forme : format sans mot (`%.1f`, `%%%02X`), identifiant avec `_` (`LR_size_maxWidth`), chemin ou gabarit d'adresse (`C:/Program Files/…`, `%s/picture.php?/%s`), type de fichier (`video/mp4`), ligne de commande (` --log-file "`, ` 2>nul`), gabarit (`{{title}}`, `<nil>`), ordre de tri SQL (`rank ASC`) ;
+- la fonction du plugin qui le reçoit : l'outil lit sa définition et suit l'argument ; s'il ne sert qu'au journal (`log:info`…), qu'à une comparaison (`value == mode`) ou à rien, le texte est écarté. La fonction est retrouvée par son nom exact (`utils.handleError`) ; un appel par `self:` ou par un alias laisse le texte à vérifier.
+
+La page annonce leur nombre sous l'introduction, et le filtre Décision « Écartés d'office » les montre, grisés, avec leur raison (« argument de PiwigoAPI.withTokenRetry : journal seulement (PiwigoAPI.lua:2441) »). **Traduire** sur une de ces lignes rattrape une erreur : la décision l'emporte sur l'écart. Le rapport d'extraction les liste aussi (section « ÉCARTÉS D'OFFICE »).
 
 **Confier le tri à un agent IA** : « Exporter pour une IA » écrit un ou plusieurs fichiers `REVIEW_*.ai.txt` dans `__i18n_tmp__/Review/ai/`. Chaque bloc porte un identifiant (`F3` pour une fonction, `T12` pour un texte), son contexte de code et une ligne `DECISION:` à remplir (`always` / `never` pour une fonction, `translate` / `ignore` pour un texte). L'agent trie seulement, il ne traduit rien. Collez sa réponse, ou le chemin de ses fichiers, dans « Importer une réponse » : un bloc dont le texte a été modifié ou l'identifiant inventé est refusé, jamais appliqué à un autre texte. Viennent ensuite « Mettre à jour », puis l'export de traduction habituel.
 
