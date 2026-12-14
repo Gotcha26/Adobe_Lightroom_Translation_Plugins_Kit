@@ -18,6 +18,9 @@
   "display_functions": {
     "mkInfoRow": [1]
   },
+  "ignore_functions": {
+    "PiwigoAPI.withTokenRetry": [1]
+  },
   "display_properties": [],
   "review": {
     "translate": [

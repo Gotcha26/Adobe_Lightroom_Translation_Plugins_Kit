@@ -398,13 +398,17 @@ Un texte affiché n'est pas toujours facile à reconnaître. `title = "Export"` 
 
 Tant qu'il reste des textes à vérifier, l'outil le dit : avertissement en fin d'extraction, section « À VÉRIFIER » en tête de `extraction_report.txt`, fichier `to_review.json` dans la session, compteur dans l'interface graphique.
 
-**Trancher dans l'interface graphique** : la tuile « À vérifier » ouvre la liste, groupée par fichier, avec le code autour de chaque texte. Pour chacun :
+**Trancher dans l'interface graphique** : la tuile « À vérifier » ouvre la page, en trois onglets.
 
-- **Traduire** : le texte sera remplacé au prochain « Préparer » ou « Mettre à jour » ;
-- **Ne pas traduire** : il sort de la liste, et n'est plus jamais extrait, même dans un contexte sûr ;
-- **Toujours traduire pour `maFonction`** : tous les textes passés à cet argument de cette fonction sont désormais extraits.
+| Onglet | Contenu | Décisions |
+| --- | --- | --- |
+| Par fonction | Chaque fonction maison qui reçoit des textes (`utils.handleError`, argument 1 : 9 textes), avec des exemples | **Toujours traduire** ou **Ne jamais traduire** : tous ses textes d'un coup, y compris ceux à venir |
+| Par texte | Une entrée par texte distinct, avec tous ses endroits et le code autour | **Traduire** ou **Ne pas traduire** : la décision vaut pour tous ses endroits |
+| Décidés | Décisions et règles déjà prises | Revenir sur un choix |
 
-Une décision vaut pour le fichier du texte, ou pour tout le plugin en cochant « dans tout le plugin ». L'onglet « Décidés » permet de revenir sur un choix.
+Commencez par l'onglet « Par fonction » : une décision y règle souvent des dizaines de textes. Une décision de texte vaut pour chaque fichier où il apparaît, ou pour tout le plugin en cochant « dans tout le plugin ». Elle l'emporte sur la règle de sa fonction pour ce texte-là. Un texte « Traduire » est remplacé au prochain « Préparer » ou « Mettre à jour ».
+
+**Confier le tri à un agent IA** : « Exporter pour une IA » écrit un ou plusieurs fichiers `REVIEW_*.ai.txt` dans `__i18n_tmp__/Review/ai/`. Chaque bloc porte un identifiant (`F3` pour une fonction, `T12` pour un texte), son contexte de code et une ligne `DECISION:` à remplir (`always` / `never` pour une fonction, `translate` / `ignore` pour un texte). L'agent trie seulement, il ne traduit rien. Collez sa réponse, ou le chemin de ses fichiers, dans « Importer une réponse » : un bloc dont le texte a été modifié ou l'identifiant inventé est refusé, jamais appliqué à un autre texte. Viennent ensuite « Mettre à jour », puis l'export de traduction habituel.
 
 **Trancher à la main** : les décisions vivent dans le même `.i18n_kit.json`, lu par la console comme par l'interface graphique.
 
@@ -422,6 +426,7 @@ Une décision vaut pour le fichier du texte, ou pour tout le plugin en cochant �
 | Clé | Effet |
 | --- | --- |
 | `display_functions` | Fonction → rangs des arguments affichés, comptés à partir de 0 avec tous les arguments écrits : dans `mkInfoRow(f, "Version")`, le texte est l'argument `1`. Un nom sans `.` ni `:` vaut aussi pour `self:mkInfoRow` |
+| `ignore_functions` | Même forme : arguments jamais affichés. L'emporte sur `display_functions` pour un même argument, pas sur une décision `review.translate` |
 | `display_properties` | Propriétés dont la valeur est affichée (`hint = "…"`) |
 | `review.translate` | Textes à extraire : `text` est le texte tel qu'affiché, `file` (facultatif) le fichier relatif au plugin |
 | `review.ignore` | Textes à ne jamais extraire, même dans un contexte sûr |

@@ -393,13 +393,17 @@ A displayed text is not always easy to recognise. `title = "Export"` certainly i
 
 As long as texts remain to review, the tool says so: a warning at the end of the extraction, a "TO REVIEW" section at the top of `extraction_report.txt`, a `to_review.json` file in the session, a counter in the graphical interface.
 
-**Deciding in the graphical interface**: the "To review" tile opens the list, grouped by file, with the code around each text. For each one:
+**Deciding in the graphical interface**: the "To review" tile opens the page, in three tabs.
 
-- **Translate**: the text will be replaced at the next "Prepare" or "Update";
-- **Do not translate**: it leaves the list and is never extracted again, even in a safe context;
-- **Always translate for `myFunction`**: every text passed to that argument of that function is extracted from now on.
+| Tab | Content | Decisions |
+| --- | --- | --- |
+| By function | Each home-made function receiving texts (`utils.handleError`, argument 1: 9 texts), with examples | **Always translate** or **Never translate**: all its texts at once, including future ones |
+| By text | One entry per distinct text, with all its places and the code around them | **Translate** or **Do not translate**: the decision covers all its places |
+| Decided | Decisions and rules already taken | Go back on a choice |
 
-A decision applies to the text's file, or to the whole plugin when "in the whole plugin" is ticked. The "Decided" tab lets you go back on a choice.
+Start with the "By function" tab: one decision there often settles dozens of texts. A text decision applies to every file where the text appears, or to the whole plugin when "in the whole plugin" is ticked. For that text, it wins over the rule of its function. A text set to "Translate" is replaced at the next "Prepare" or "Update".
+
+**Handing the sorting to an AI agent**: "Export for an AI" writes one or more `REVIEW_*.ai.txt` files in `__i18n_tmp__/Review/ai/`. Each block carries an identifier (`F3` for a function, `T12` for a text), its code context and a `DECISION:` line to fill in (`always` / `never` for a function, `translate` / `ignore` for a text). The agent only sorts, it translates nothing. Paste its answer, or the path of its files, into "Import an answer": a block whose text was changed or whose identifier was made up is refused, never applied to another text. Then run "Update", followed by the usual translation export.
 
 **Deciding by hand**: decisions live in the same `.i18n_kit.json`, read by the console and the graphical interface alike.
 
@@ -417,6 +421,7 @@ A decision applies to the text's file, or to the whole plugin when "in the whole
 | Key | Effect |
 | --- | --- |
 | `display_functions` | Function → indexes of the displayed arguments, counted from 0 over every written argument: in `mkInfoRow(f, "Version")`, the text is argument `1`. A name without `.` or `:` also covers `self:mkInfoRow` |
+| `ignore_functions` | Same shape: arguments never displayed. Wins over `display_functions` for the same argument, not over a `review.translate` decision |
 | `display_properties` | Properties whose value is displayed (`hint = "…"`) |
 | `review.translate` | Texts to extract: `text` is the text as displayed, `file` (optional) the file relative to the plugin |
 | `review.ignore` | Texts never to extract, even in a safe context |
