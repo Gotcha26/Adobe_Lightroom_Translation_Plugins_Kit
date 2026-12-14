@@ -6852,3 +6852,7 @@ msgstr ""
 #: gui/api.py
 msgid "{id} : {reason}"
 msgstr ""
+
+#: gui/review_export.py
+msgid "fonction modifiée"
+msgstr ""

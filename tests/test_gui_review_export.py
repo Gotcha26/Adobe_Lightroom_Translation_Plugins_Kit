@@ -145,3 +145,24 @@ def test_chunking(plugin):
 def test_text_without_export_header_is_refused(plugin):
     with pytest.raises(ReviewImportError):
         read_review_import(plugin, ["### T1 (1 places)\nTEXT: \"x\"\nDECISION: ignore\n"])
+
+
+def test_function_block_with_changed_header_is_rejected(plugin):
+    # Relecture finale : un en-tête F renommé ou permuté ne doit pas viser une autre fonction
+    _result, (text,) = _export(plugin)
+    text = _decide(text, "F1", "never").replace("### F1 utils.handleError arg 1", "### F1 logIt arg 1")
+    parsed = read_review_import(plugin, [text])
+    assert parsed["functions"] == []
+    assert [r["id"] for r in parsed["rejected"]] == ["F1"]
+
+
+def test_two_exports_pasted_together_use_their_own_manifest(plugin):
+    _result, (first,) = _export(plugin)
+    with open(os.path.join(plugin, "C.lua"), "w", encoding="utf-8") as f:
+        f.write('logIt(a, "Log one here")\nlogIt(a, "Log two here")\nlogIt(a, "Log three here")\n')
+    _result, (second,) = _export(plugin)
+    assert "### F1 logIt arg 1" in second  # la numérotation F a changé entre les deux exports
+    pasted = _decide(first, "F1", "always") + "\n" + _decide(second, "F1", "never")
+    parsed = read_review_import(plugin, [pasted])
+    assert sorted(parsed["functions"]) == [("logIt", 1, "ignore"), ("utils.handleError", 1, "display")]
+    assert parsed["rejected"] == []

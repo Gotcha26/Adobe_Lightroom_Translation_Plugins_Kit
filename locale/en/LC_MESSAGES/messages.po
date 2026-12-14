@@ -7236,3 +7236,7 @@ msgstr "{applied} decisions applied, {empty} empty, {rejected} refused"
 #: gui/api.py
 msgid "{id} : {reason}"
 msgstr "{id}: {reason}"
+
+#: gui/review_export.py
+msgid "fonction modifiée"
+msgstr "function changed"

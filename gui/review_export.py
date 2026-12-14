@@ -9,8 +9,9 @@ un ou plusieurs fichiers REVIEW_<horodatage>.ai.txt : des blocs F (fonction + ra
 d'argument, décision always / never) puis des blocs T (un texte distinct et ses endroits,
 décision translate / ignore), et un manifeste review_<horodatage>.json qui relie chaque
 identifiant à sa fonction ou à son texte. read_review_import relit la réponse : chaque bloc
-doit avoir un identifiant connu du manifeste, recopier son texte à l'identique (blocs T) et
-porter une décision reconnue, sinon il est refusé. apply_review_import écrit toutes les
+doit avoir un identifiant connu du manifeste, recopier son texte (blocs T) ou sa fonction et
+son rang (blocs F) à l'identique et porter une décision reconnue, sinon il est refusé ; un
+collage qui enchaîne plusieurs exports est relu export par export, chacun avec son manifeste. apply_review_import écrit toutes les
 décisions en une seule écriture de .i18n_kit.json, par fichier pour les textes (jamais plus
 large qu'un clic) ; une décision de texte s'applique après celle de sa fonction.
 
@@ -58,6 +59,8 @@ INSTRUCTIONS = """\
 """
 
 _BLOCK_START = re.compile(r"^### (\S+)", re.M)
+_FUNCTION_HEADER = re.compile(r"^### (\S+) (\S+) arg (\d+)\b")
+_EXPORT_HEADER = re.compile(r"^" + re.escape(EXPORT_HEADER_TAG) + r"\S+", re.M)
 
 
 class ReviewImportError(Exception):
@@ -160,6 +163,23 @@ def _manifest(plugin: str, text: str) -> Dict[str, Any]:
             stamp=match.group(1), dir=review_ai_dir(plugin)))
 
 
+def _segments(texts: List[str]) -> List[str]:
+    """
+    Découpe chaque texte à chaque en-tête d'export : des réponses de deux exports collées
+    l'une après l'autre sont relues chacune avec son propre manifeste (les identifiants F
+    changent d'un export à l'autre). Le texte avant le premier en-tête (bavardage de
+    l'agent) est écarté ; un texte sans en-tête est gardé tel quel, et refusé par _manifest.
+    """
+    segments = []
+    for text in texts:
+        starts = [m.start() for m in _EXPORT_HEADER.finditer(text)]
+        if not starts:
+            segments.append(text)
+            continue
+        segments.extend(text[a:b] for a, b in zip(starts, starts[1:] + [len(text)]))
+    return segments
+
+
 def _field(block: str, name: str):
     match = re.search(r"^" + name + r":[ \t]*(.*)$", block, re.M)
     return None if match is None else match.group(1).strip()
@@ -173,31 +193,39 @@ def read_review_import(plugin: str, texts: List[str]) -> Dict[str, Any]:
         {"functions": [(name, arg, "display"|"ignore")], "texts": [(text, [files], decision)],
          "empty": int, "rejected": [{"id", "reason"}]} ; un bloc répété : la dernière version compte
     """
-    functions: Dict[str, Tuple[str, int, str]] = {}
-    decided: Dict[str, Tuple[str, List[str], str]] = {}
-    empty: Dict[str, bool] = {}
-    rejected: Dict[str, str] = {}
-    for text in texts:
-        manifest = _manifest(plugin, text)
+    functions: Dict[Tuple[str, str], Tuple[str, int, str]] = {}
+    decided: Dict[Tuple[str, str], Tuple[str, List[str], str]] = {}
+    empty: Dict[Tuple[str, str], bool] = {}
+    rejected: Dict[Tuple[str, str], str] = {}
+    for segment in _segments(texts):
+        manifest = _manifest(plugin, segment)
+        text = segment
         starts = [m.start() for m in _BLOCK_START.finditer(text)] + [len(text)]
         for start, end in zip(starts, starts[1:]):
             block = text[start:end]
             block_id = _BLOCK_START.match(block).group(1)
+            # Clé (export, identifiant) : les identifiants se répètent d'un export à l'autre
+            key = (manifest.get("stamp"), block_id)
             for store in (functions, decided, empty, rejected):
-                store.pop(block_id, None)
+                store.pop(key, None)
             decision = _field(block, "DECISION")
             if decision is None:
-                rejected[block_id] = _("ligne DECISION absente")
+                rejected[key] = _("ligne DECISION absente")
                 continue
             decision = decision.lower()
             if block_id in manifest["functions"]:
-                if not decision:
-                    empty[block_id] = True
+                target = manifest["functions"][block_id]
+                # Nom et rang recopiés dans l'en-tête : un bloc renuméroté ou permuté par
+                # l'agent ne doit pas viser une autre fonction
+                header = _FUNCTION_HEADER.match(block)
+                if not header or (header.group(2), int(header.group(3))) != (target["name"], target["arg"]):
+                    rejected[key] = _("fonction modifiée")
+                elif not decision:
+                    empty[key] = True
                 elif decision in FUNCTION_DECISIONS:
-                    target = manifest["functions"][block_id]
-                    functions[block_id] = (target["name"], target["arg"], FUNCTION_DECISIONS[decision])
+                    functions[key] = (target["name"], target["arg"], FUNCTION_DECISIONS[decision])
                 else:
-                    rejected[block_id] = _("décision inconnue : {decision}").format(decision=decision)
+                    rejected[key] = _("décision inconnue : {decision}").format(decision=decision)
             elif block_id in manifest["texts"]:
                 target = manifest["texts"][block_id]
                 raw = _field(block, "TEXT")
@@ -206,17 +234,17 @@ def read_review_import(plugin: str, texts: List[str]) -> Dict[str, Any]:
                 except ValueError:
                     same = False
                 if not same:
-                    rejected[block_id] = _("texte modifié")
+                    rejected[key] = _("texte modifié")
                 elif not decision:
-                    empty[block_id] = True
+                    empty[key] = True
                 elif decision in TEXT_DECISIONS:
-                    decided[block_id] = (target["text"], target["files"], decision)
+                    decided[key] = (target["text"], target["files"], decision)
                 else:
-                    rejected[block_id] = _("décision inconnue : {decision}").format(decision=decision)
+                    rejected[key] = _("décision inconnue : {decision}").format(decision=decision)
             else:
-                rejected[block_id] = _("identifiant inconnu")
+                rejected[key] = _("identifiant inconnu")
     return {"functions": list(functions.values()), "texts": list(decided.values()),
-            "empty": len(empty), "rejected": [{"id": k, "reason": v} for k, v in rejected.items()]}
+            "empty": len(empty), "rejected": [{"id": k[1], "reason": v} for k, v in rejected.items()]}
 
 
 def apply_review_import(plugin: str, parsed: Dict[str, Any]) -> Dict[str, Any]:
