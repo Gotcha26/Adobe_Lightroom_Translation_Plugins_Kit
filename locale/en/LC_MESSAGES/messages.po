@@ -7253,3 +7253,47 @@ msgstr "No function (return, variables…)"
 #: gui/api.py
 msgid "« {text} » : à décider."
 msgstr "\"{text}\": to decide."
+
+#: gui/api.py
+msgid "{n} sélectionné(s) :"
+msgstr "{n} selected:"
+
+#: gui/api.py
+msgid "Revenir à « à décider »"
+msgstr "Back to \"to decide\""
+
+#: gui/api.py
+msgid "Tout décocher"
+msgstr "Uncheck all"
+
+#: gui/api.py
+msgid "Cocher les lignes affichées"
+msgstr "Check the shown rows"
+
+#: gui/api.py
+msgid "Cocher « {text} »"
+msgstr "Check \"{text}\""
+
+#: gui/api.py
+msgid "Pour les {n} textes non tranchés affichés :"
+msgstr "For the {n} undecided texts shown:"
+
+#: gui/api.py
+msgid "Décider « {decision} » pour {n} texte(s) non tranché(s) affiché(s) ?"
+msgstr "Decide \"{decision}\" for {n} undecided text(s) shown?"
+
+#: gui/api.py
+msgid "{n} texte(s) : à traduire."
+msgstr "{n} text(s): to translate."
+
+#: gui/api.py
+msgid "{n} texte(s) : à ne pas traduire."
+msgstr "{n} text(s): not to translate."
+
+#: gui/api.py
+msgid "{n} texte(s) : à décider."
+msgstr "{n} text(s): to decide."
+
+#: gui/api.py
+msgid "Règles ({n})"
+msgstr "Rules ({n})"

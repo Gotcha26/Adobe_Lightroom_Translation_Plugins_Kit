@@ -19,15 +19,16 @@ import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 import { normalizeNewlines, splitLines, tokenizeLua } from "../lua.js";
 import {
-  chunkValue, decisionItems, fileOptions, filterRows, fnOptions, groupRows, rowsOf, sortRows, undoItems,
+  chunkValue, decisionItems, fileOptions, filterRows, fnOptions, groupRows, rowsOf, selectionItems,
+  sortRows, undoItems,
 } from "./review_rules.js";
 
 // Lignes de code montrées avant et après un endroit
 const CONTEXT_BEFORE = 3;
 const CONTEXT_AFTER = 2;
 
-// Colonnes du tableau : ☐ (sélection, Task 3), texte, fonction, endroit, décision, détail
-const COLUMNS = 5;
+// Colonnes du tableau : ☐, texte, fonction, endroit, décision, détail
+const COLUMNS = 6;
 
 function functionLabel(name, arg) {
   return fmt(t("review.owner_fn"), { name, arg });
@@ -50,6 +51,8 @@ export function renderReview(ctx) {
     keep: new Set(),
     // Groupes repliés à la main ; lignes dont les endroits et le code sont dépliés
     closed: new Set(), open: new Set(),
+    // Lignes cochées ; décision proposée par défaut aux textes non tranchés affichés
+    selected: new Set(), fallback: "translate",
     // Dernière action (libellé + annulation), montrée dans le bandeau collant
     last: null,
   };
@@ -72,6 +75,9 @@ export function renderReview(ctx) {
     t("review.export"));
   const importButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("import") },
     t("review.import"));
+  const rulesButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("rules") });
+  // Barres d'action au-dessus du tableau : sélection, décision par défaut
+  const actionsBox = h("div", { class: "rv-bars" });
 
   const busy = () => Boolean(ctx.state.busy) || st.sending;
 
@@ -103,10 +109,10 @@ export function renderReview(ctx) {
 
   // Ligne qui sert de repère pendant un redessin : celle visée, sinon la première visible
   function anchorRow(id) {
-    const rows = [...listBox.querySelectorAll("tr[data-id]")];
-    const row = (id && rows.find((tr) => tr.dataset.id === id))
+    const rows = [...listBox.querySelectorAll("tr[data-key]")];
+    const row = (id && rows.find((tr) => tr.dataset.key === id))
       || rows.find((tr) => tr.getBoundingClientRect().bottom > 0);
-    return row ? { id: row.dataset.id, top: row.getBoundingClientRect().top } : null;
+    return row ? { id: row.dataset.key, top: row.getBoundingClientRect().top } : null;
   }
 
   // Redessin qui garde le repère à la même hauteur d'écran (le bandeau qui apparaît ou
@@ -116,7 +122,7 @@ export function renderReview(ctx) {
     const y = window.scrollY;
     await redraw();
     window.scrollTo(0, y);
-    const row = anchor && listBox.querySelector(`tr[data-id="${CSS.escape(anchor.id)}"]`);
+    const row = anchor && listBox.querySelector(`tr[data-key="${CSS.escape(anchor.id)}"]`);
     if (row) window.scrollBy(0, row.getBoundingClientRect().top - anchor.top);
   }
 
@@ -143,14 +149,45 @@ export function renderReview(ctx) {
     const apply = (value) => send("/api/review/decide", value
       ? { items: decisionItems(entry, false), decision: value }
       : { items: undoItems([{ ...entry, decision: "any" }]), decision: "undo" });
-    st.keep.add(row.id);
+    st.keep.add(row.key);
     const label = fmt(t(decision === "translate" ? "review.last.translate"
       : decision === "ignore" ? "review.last.ignore" : "review.last.reset"), { text: row.text });
     const last = {
       label,
-      undo: async () => afterWrite(await apply(before), before === "translate", null, row.id),
+      undo: async () => afterWrite(await apply(before), before === "translate", null, row.key),
     };
-    await afterWrite(await apply(decision), decision === "translate", last, row.id);
+    await afterWrite(await apply(decision), decision === "translate", last, row.key);
+  }
+
+  // Écrit une même décision (null = à décider) pour des lignes ; items par fichier seulement
+  function applyTo(rows, value) {
+    const items = value
+      ? selectionItems(rows, new Set(rows.map((row) => row.key)))
+      : undoItems(rows.map((row) => ({ ...row.entry, decision: "any" })));
+    return send("/api/review/decide", { items, decision: value || "undo" });
+  }
+
+  // Action groupée (sélection ou décision par défaut) : l'annulation remet chaque ligne dans
+  // l'état d'avant, et seulement les lignes touchées
+  async function decideRows(rows, value) {
+    const touched = rows.filter((row) => (row.decision || null) !== value);
+    if (!touched.length) return;
+    for (const row of touched) st.keep.add(row.key);
+    st.selected.clear();
+    const key = value === "translate" ? "review.last.bulk_translate"
+      : value === "ignore" ? "review.last.bulk_ignore" : "review.last.bulk_reset";
+    const last = {
+      label: fmt(t(key), { n: touched.length }),
+      undo: async () => {
+        let ok = true;
+        for (const before of [null, "translate", "ignore"]) {
+          const group = touched.filter((row) => (row.decision || null) === before);
+          if (group.length && ok) ok = await applyTo(group, before);
+        }
+        await afterWrite(ok, false, null);
+      },
+    };
+    await afterWrite(await applyTo(touched, value), value === "translate", last);
   }
 
   async function rule(kind, name, arg, mode, remove, ids = []) {
@@ -206,12 +243,50 @@ export function renderReview(ctx) {
 
   function togglePanel(kind) {
     st.panel = st.panel === kind ? "" : kind;
+    drawPanel();
+  }
+
+  function drawPanel() {
     panelBox.hidden = !st.panel;
     exportButton.setAttribute("aria-expanded", String(st.panel === "export"));
     importButton.setAttribute("aria-expanded", String(st.panel === "import"));
+    rulesButton.setAttribute("aria-expanded", String(st.panel === "rules"));
     if (st.panel === "export") panelBox.replaceChildren(exportPanel());
     else if (st.panel === "import") panelBox.replaceChildren(importPanel());
+    else if (st.panel === "rules") panelBox.replaceChildren(rulesPanel());
     else panelBox.replaceChildren();
+  }
+
+  // -- règles -----------------------------------------------------------------
+
+  // Règles en place : fonctions toujours / jamais traduites, propriétés ; chacune annulable
+  function ruleEntries() {
+    if (!st.data) return [];
+    const d = st.data.decided;
+    const functions = (rules, mode) => Object.entries(rules).flatMap(([name, args]) =>
+      args.map((arg) => ({ kind: "function", name, arg, mode, label: functionLabel(name, arg) })));
+    return [
+      ...functions(d.functions, "display").map((r) => ({ ...r, title: t("review.decided.functions") })),
+      ...functions(d.ignored_functions, "ignore").map((r) => ({ ...r, title: t("review.decided.ignored_functions") })),
+      ...d.properties.map((name) => ({
+        kind: "property", name, arg: null, mode: "display", label: `${name} =`, title: t("review.decided.properties"),
+      })),
+    ];
+  }
+
+  function rulesPanel() {
+    const entries = ruleEntries();
+    if (!entries.length) return h("p", { class: "note" }, t("review.decided.none"));
+    const disabled = busy();
+    const titles = [...new Set(entries.map((r) => r.title))];
+    return h("div", {}, ...titles.map((title) => h("section", { class: "rv-rules" },
+      h("h3", {}, title),
+      h("ul", {}, ...entries.filter((r) => r.title === title).map((r) => h("li", {},
+        h("code", {}, r.label), " ",
+        h("button", {
+          type: "button", class: "btn small", disabled,
+          onclick: () => rule(r.kind, r.name, r.arg, r.mode, true),
+        }, t("review.undo"))))))));
   }
 
   function exportPanel() {
@@ -403,9 +478,17 @@ export function renderReview(ctx) {
   }
 
   function rowLines(row, disabled) {
-    const open = st.open.has(row.id);
+    const open = st.open.has(row.key);
     const owner = ownerLabel(row);
-    const line = h("tr", { class: row.decision ? "rv-row rv-done" : "rv-row", "data-id": row.id },
+    const line = h("tr", { class: row.decision ? "rv-row rv-done" : "rv-row", "data-key": row.key },
+      h("td", { class: "rv-c-check" }, h("input", {
+        type: "checkbox", checked: st.selected.has(row.key), "aria-label": fmt(t("review.sel.row"), { text: row.text }),
+        onchange: (event) => {
+          if (event.target.checked) st.selected.add(row.key);
+          else st.selected.delete(row.key);
+          drawList();
+        },
+      })),
       h("td", { class: "rv-c-text" }, h("q", {}, row.text)),
       h("td", { class: "rv-c-fn" }, owner && h("code", {}, owner)),
       h("td", { class: "rv-c-where muted" }, `${row.file}:${row.line}`,
@@ -416,8 +499,8 @@ export function renderReview(ctx) {
           type: "button", class: "btn small", "aria-expanded": String(open), title: t("review.show_places"),
           "aria-label": `${t("review.show_places")} : ${row.text}`,
           onclick: () => {
-            if (open) st.open.delete(row.id);
-            else st.open.add(row.id);
+            if (open) st.open.delete(row.key);
+            else st.open.add(row.key);
             drawList();
           },
         }, open ? "▾ " : "▸ ", t("review.code"))));
@@ -431,7 +514,7 @@ export function renderReview(ctx) {
     let label = group.label;
     if (st.group === "fn") label = group.rule ? functionLabel(group.rule.name, group.rule.arg) : t("review.group.nofn");
     const fnRule = group.rule;
-    const ids = group.rows.map((row) => row.id);
+    const ids = group.rows.map((row) => row.key);
     const head = h("tr", { class: "rv-group" },
       h("td", { colspan: String(COLUMNS) },
         h("button", {
@@ -462,8 +545,75 @@ export function renderReview(ctx) {
     return sortRows(filterRows(st.rows, filters, st.keep), st.sort);
   }
 
+  // Barre de la sélection : seulement les lignes cochées encore affichées. Vide, elle garde sa
+  // place (invisible) pour que cocher la première case ne fasse pas sauter le tableau
+  function selectionBar(rows, disabled) {
+    const chosen = rows.filter((row) => st.selected.has(row.key));
+    const empty = !chosen.length;
+    const button = (label, value, primary) => h("button", {
+      type: "button", class: primary ? "btn small primary" : "btn small", disabled: disabled || empty,
+      onclick: () => decideRows(chosen, value),
+    }, label);
+    return h("div", { class: empty ? "rv-bar rv-selection rv-empty" : "rv-bar rv-selection", "aria-hidden": empty ? "true" : null },
+      h("span", {}, fmt(t("review.sel.count"), { n: chosen.length })),
+      button(t("review.translate"), "translate", true),
+      button(t("review.ignore"), "ignore", false),
+      button(t("review.sel.reset"), null, false),
+      h("button", {
+        type: "button", class: "btn small", disabled: empty,
+        onclick: () => {
+          st.selected.clear();
+          drawList();
+        },
+      }, t("review.sel.clear")));
+  }
+
+  // Décision par défaut : pour les textes non tranchés affichés, avec confirmation
+  function fallbackBar(rows, disabled) {
+    const open = rows.filter((row) => !row.decision);
+    const select = h("select", {
+      id: "rv-fallback", class: "input",
+      onchange: (event) => {
+        st.fallback = event.target.value;
+      },
+    },
+    h("option", { value: "translate", selected: st.fallback === "translate" }, t("review.translate")),
+    h("option", { value: "ignore", selected: st.fallback === "ignore" }, t("review.ignore")));
+    return h("div", { class: "rv-bar" },
+      h("label", { for: "rv-fallback" }, fmt(t("review.default.label"), { n: open.length })),
+      select,
+      h("button", {
+        type: "button", class: "btn small", disabled: disabled || !open.length,
+        onclick: () => {
+          const label = t(st.fallback === "translate" ? "review.translate" : "review.ignore");
+          if (!window.confirm(fmt(t("review.default.confirm"), { decision: label, n: open.length }))) return;
+          decideRows(open, st.fallback);
+        },
+      }, t("review.default.apply")));
+  }
+
+  // Case d'en-tête : coche ou décoche toutes les lignes affichées
+  function selectAllBox(rows) {
+    const count = rows.filter((row) => st.selected.has(row.key)).length;
+    const box = h("input", {
+      type: "checkbox", checked: count > 0 && count === rows.length, "aria-label": t("review.sel.all"),
+      onchange: (event) => {
+        for (const row of rows) {
+          if (event.target.checked) st.selected.add(row.key);
+          else st.selected.delete(row.key);
+        }
+        drawList();
+      },
+    });
+    box.indeterminate = count > 0 && count < rows.length;
+    return box;
+  }
+
   function drawList() {
+    rulesButton.textContent = fmt(t("review.rules"), { n: ruleEntries().length });
+    if (st.panel === "rules") drawPanel();
     if (st.error) {
+      actionsBox.replaceChildren();
       listBox.replaceChildren(h("p", { class: "warning" }, st.error));
       return;
     }
@@ -473,18 +623,21 @@ export function renderReview(ctx) {
     }
     drawBanner();
     if (!st.rows.length) {
+      actionsBox.replaceChildren();
       listBox.replaceChildren(h("p", { class: "note" }, t("review.none")));
       return;
     }
     const rows = shownRows();
+    const disabled = busy();
+    actionsBox.replaceChildren(fallbackBar(rows, disabled), selectionBar(rows, disabled));
     if (!rows.length) {
       listBox.replaceChildren(h("p", { class: "note" }, t("review.no_match")));
       return;
     }
-    const disabled = busy();
     const groups = groupRows(rows, st.group, st.data.functions);
     listBox.replaceChildren(h("table", { class: "rv-table" },
       h("thead", {}, h("tr", {},
+        h("th", { scope: "col", class: "rv-c-check" }, selectAllBox(rows)),
         sortHeader("text", t("review.col.text")),
         sortHeader("fn", t("review.col.fn")),
         sortHeader("where", t("review.col.where")),
@@ -507,9 +660,10 @@ export function renderReview(ctx) {
       h("h1", {}, t("review.title"))),
     h("p", { class: "muted" }, t("review.intro")),
     ctx.state.busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
-    h("div", { class: "rv-toolbar" }, search, filtersBox, exportButton, importButton),
+    h("div", { class: "rv-toolbar" }, search, filtersBox, rulesButton, exportButton, importButton),
     panelBox,
     messageBox,
+    actionsBox,
     listBox,
   ].filter(Boolean));
   draw();

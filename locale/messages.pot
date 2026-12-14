@@ -6872,3 +6872,47 @@ msgstr ""
 #: gui/api.py
 msgid "« {text} » : à décider."
 msgstr ""
+
+#: gui/api.py
+msgid "{n} sélectionné(s) :"
+msgstr ""
+
+#: gui/api.py
+msgid "Revenir à « à décider »"
+msgstr ""
+
+#: gui/api.py
+msgid "Tout décocher"
+msgstr ""
+
+#: gui/api.py
+msgid "Cocher les lignes affichées"
+msgstr ""
+
+#: gui/api.py
+msgid "Cocher « {text} »"
+msgstr ""
+
+#: gui/api.py
+msgid "Pour les {n} textes non tranchés affichés :"
+msgstr ""
+
+#: gui/api.py
+msgid "Décider « {decision} » pour {n} texte(s) non tranché(s) affiché(s) ?"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) : à traduire."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) : à ne pas traduire."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) : à décider."
+msgstr ""
+
+#: gui/api.py
+msgid "Règles ({n})"
+msgstr ""

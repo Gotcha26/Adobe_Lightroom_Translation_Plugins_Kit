@@ -311,7 +311,7 @@ pre.rv-code {
 .rv-group td { background: var(--surface-2); font-weight: 600; }
 .rv-group-toggle { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .rv-c-text { overflow-wrap: anywhere; }
-.rv-c-fn code { font-size: 0.85rem; overflow-wrap: break-word; }
+.rv-c-fn code { font-size: 0.85rem; white-space: nowrap; }
 .rv-c-where { font-size: 0.88rem; overflow-wrap: anywhere; }
 .rv-c-decision, .rv-c-more { white-space: nowrap; width: 1%; }
 .rv-more { display: block; font-size: 0.82rem; }
@@ -328,6 +328,15 @@ pre.rv-code {
 .rv-seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
 .rv-seg-btn:first-child[aria-pressed="true"] { background: var(--surface-2); color: var(--text); font-weight: 600; }
 .rv-seg-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+/* Barres au-dessus du tableau : décision par défaut, sélection */
+.rv-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; font-size: 0.92rem; }
+.rv-bar select { width: auto; padding: 3px 6px; }
+.rv-selection { background: var(--surface-2); border: 1px solid var(--accent); border-radius: 6px; padding: 6px 10px; }
+.rv-selection.rv-empty { visibility: hidden; }
+.rv-c-check { width: 1%; text-align: center; }
+.rv-rules h3 { margin: 8px 0 4px; font-size: 0.95rem; }
+.rv-rules ul { margin: 0 0 8px; padding-left: 20px; }
+.rv-rules li { margin: 4px 0; }
 @media (max-width: 800px) {
   .rv-table thead { display: none; }
   .rv-table tr.rv-row { display: grid; grid-template-columns: 1fr auto; }

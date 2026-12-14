@@ -58,11 +58,13 @@ assert.deepEqual([rows[2].file, rows[2].line, rows[2].others], ["A.lua", 3, 1]);
 assert.equal(rows[3].others, 1);
 assert.equal(rows[3].decision, "translate");
 assert.equal(rows[0].entry, data.texts[0]);
+// key : le texte, stable d'une relecture à l'autre (les ids T1… sont renumérotés par le serveur)
+assert.equal(rows[2].key, "Éditer");
 
 // filterRows : décision (avec keep), recherche sur texte / fichier / fonction, fichier, fonction
 const all = { query: "", decision: "all", file: "", fn: "" };
 assert.deepEqual(ids(filterRows(rows, { ...all, decision: "pending" }, new Set())), ["T1", "T2", "T3", "T5"]);
-assert.deepEqual(ids(filterRows(rows, { ...all, decision: "pending" }, new Set(["T4"]))),
+assert.deepEqual(ids(filterRows(rows, { ...all, decision: "pending" }, new Set(["Annuler"]))),
   ["T1", "T2", "T3", "T4", "T5"]);
 assert.deepEqual(ids(filterRows(rows, { ...all, decision: "translate" }, new Set())), ["T4"]);
 assert.deepEqual(ids(filterRows(rows, { ...all, decision: "ignore" }, new Set())), []);
@@ -103,8 +105,8 @@ assert.deepEqual(fnOptions(rows), ["LrDialogs.message·1", "mkInfoRow·0"]);
 
 // selectionItems : seulement les lignes cochées ET affichées, par fichier
 const shown = filterRows(rows, { ...all, file: "A.lua" }, new Set());
-assert.deepEqual(selectionItems(shown, new Set(["T1", "T2"])), [{ text: "Fermer", file: "A.lua" }]);
-assert.deepEqual(selectionItems(rows, new Set(["T3"])),
+assert.deepEqual(selectionItems(shown, new Set(["Fermer", "Durée"])), [{ text: "Fermer", file: "A.lua" }]);
+assert.deepEqual(selectionItems(rows, new Set(["Éditer"])),
   [{ text: "Éditer", file: "A.lua" }, { text: "Éditer", file: "B.lua" }]);
 
 // bulkItems sur les lignes filtrées : seulement les non tranchés affichés

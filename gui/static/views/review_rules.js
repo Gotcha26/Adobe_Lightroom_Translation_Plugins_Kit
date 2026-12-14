@@ -32,13 +32,14 @@ function fnOf(place) {
 // Ordre « naturel » : accents ignorés, nombres comparés par valeur (2 avant 10)
 const collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
 
-// Une ligne par texte distinct : premier endroit, première fonction qui le reçoit
+// Une ligne par texte distinct : premier endroit, première fonction qui le reçoit. key (le
+// texte) reste stable d'une relecture à l'autre, contrairement à id (renuméroté par le serveur)
 export function rowsOf(data) {
   return data.texts.map((entry) => {
     const first = entry.places[0] || {};
     const owned = entry.places.find((place) => fnOf(place)) || null;
     return {
-      id: entry.id, text: entry.text, decision: entry.decision || null,
+      id: entry.id, key: entry.text, text: entry.text, decision: entry.decision || null,
       owner: owned ? owned.owner : null, arg: owned ? owned.arg : null, fn: owned ? fnOf(owned) : "",
       file: first.file || "", line: first.line || 0,
       others: Math.max(entry.places.length - 1, 0), entry,
@@ -47,13 +48,13 @@ export function rowsOf(data) {
 }
 
 // Filtres : recherche (texte, fichier ou fonction d'un endroit), décision, fichier, fonction.
-// Les ids de keep (décidés pendant la session) passent toujours le filtre de décision.
+// Les clés de keep (textes décidés pendant la session) passent toujours le filtre de décision.
 export function filterRows(rows, filters, keep) {
   const needle = needleOf(filters.query);
   const decision = filters.decision || "all";
   return rows.filter((row) => {
     const places = row.entry.places;
-    if (decision !== "all" && !(keep && keep.has(row.id))) {
+    if (decision !== "all" && !(keep && keep.has(row.key))) {
       if ((row.decision || "pending") !== decision) return false;
     }
     if (filters.file && !places.some((place) => place.file === filters.file)) return false;
@@ -123,7 +124,7 @@ export function fnOptions(rows) {
 // Décisions par fichier des lignes cochées et présentes dans rows (les lignes masquées par un
 // filtre ne sont jamais visées)
 export function selectionItems(rows, selected) {
-  return rows.filter((row) => selected.has(row.id)).flatMap((row) => decisionItems(row.entry, false));
+  return rows.filter((row) => selected.has(row.key)).flatMap((row) => decisionItems(row.entry, false));
 }
 
 const KEYS = {
