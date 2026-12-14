@@ -19,8 +19,8 @@ import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 import { normalizeNewlines, splitLines, tokenizeLua } from "../lua.js";
 import {
-  chunkValue, decisionItems, fileOptions, filterRows, fnOptions, groupRows, rowsOf, selectionItems,
-  sortRows, undoItems,
+  chunkValue, decisionItems, fileOptions, filterRows, fnOptions, groupRows, keyAction, moveIndex, rowsOf,
+  selectionItems, sortRows, undoItems,
 } from "./review_rules.js";
 
 // Lignes de code montrées avant et après un endroit
@@ -55,6 +55,8 @@ export function renderReview(ctx) {
     selected: new Set(), fallback: "translate",
     // Dernière action (libellé + annulation), montrée dans le bandeau collant
     last: null,
+    // Clavier : ligne active (clé), lignes parcourues dans l'ordre affiché, aide visible
+    active: null, visible: [], help: false,
   };
   // chemin → texte des fichiers déjà lus pour les extraits de code
   const sources = new Map();
@@ -78,6 +80,10 @@ export function renderReview(ctx) {
   const rulesButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("rules") });
   // Barres d'action au-dessus du tableau : sélection, décision par défaut
   const actionsBox = h("div", { class: "rv-bars" });
+  const helpBox = h("div", { class: "rv-help", hidden: true });
+  const helpButton = h("button", {
+    type: "button", class: "btn small", "aria-expanded": "false", onclick: () => toggleHelp(),
+  }, t("review.keys.button"));
 
   const busy = () => Boolean(ctx.state.busy) || st.sending;
 
@@ -480,7 +486,12 @@ export function renderReview(ctx) {
   function rowLines(row, disabled) {
     const open = st.open.has(row.key);
     const owner = ownerLabel(row);
-    const line = h("tr", { class: row.decision ? "rv-row rv-done" : "rv-row", "data-key": row.key },
+    const classes = ["rv-row", row.decision && "rv-done", st.active === row.key && "rv-active"].filter(Boolean);
+    const line = h("tr", {
+      class: classes.join(" "), "data-key": row.key,
+      // Un clic dans la ligne la rend active pour le clavier
+      onclick: () => setActive(row.key, false),
+    },
       h("td", { class: "rv-c-check" }, h("input", {
         type: "checkbox", checked: st.selected.has(row.key), "aria-label": fmt(t("review.sel.row"), { text: row.text }),
         onchange: (event) => {
@@ -635,6 +646,9 @@ export function renderReview(ctx) {
       return;
     }
     const groups = groupRows(rows, st.group, st.data.functions);
+    // Ordre de parcours au clavier : lignes affichées, groupes repliés sautés
+    st.visible = groups.filter((group) => st.group === "none" || !st.closed.has(group.key))
+      .flatMap((group) => group.rows.map((row) => row.key));
     listBox.replaceChildren(h("table", { class: "rv-table" },
       h("thead", {}, h("tr", {},
         h("th", { scope: "col", class: "rv-c-check" }, selectAllBox(rows)),
@@ -651,6 +665,90 @@ export function renderReview(ctx) {
     drawList();
   }
 
+  // -- clavier ----------------------------------------------------------------
+
+  // Ligne active : surlignée sans redessiner le tableau, amenée à l'écran si demandé
+  function setActive(key, reveal) {
+    st.active = key;
+    for (const tr of listBox.querySelectorAll("tr.rv-active")) tr.classList.remove("rv-active");
+    const tr = key && listBox.querySelector(`tr[data-key="${CSS.escape(key)}"]`);
+    if (!tr) return;
+    tr.classList.add("rv-active");
+    if (reveal) tr.scrollIntoView({ block: "nearest" });
+  }
+
+  const KEY_HELP = [
+    ["↑ ↓ · k j", "review.keys.move"], ["T", "review.keys.translate"], ["N", "review.keys.ignore"],
+    [null, "review.keys.reset", "review.keys.reset_key"], [null, "review.keys.toggle", "review.keys.space"],
+    [null, "review.keys.expand", "review.keys.enter"], ["/", "review.keys.search"], ["?", "review.keys.help"],
+  ];
+
+  function toggleHelp() {
+    st.help = !st.help;
+    helpBox.hidden = !st.help;
+    helpButton.setAttribute("aria-expanded", String(st.help));
+    helpBox.replaceChildren(h("dl", {}, ...KEY_HELP.flatMap(([keys, text, keyName]) => [
+      h("dt", {}, h("kbd", {}, keys || t(keyName))),
+      h("dd", {}, t(text)),
+    ])));
+  }
+
+  // Champ de saisie : les touches y écrivent ; une case à cocher n'en est pas un
+  function isField(target) {
+    if (!target || !target.tagName) return false;
+    const tag = target.tagName.toLowerCase();
+    if (tag === "textarea" || tag === "select" || target.isContentEditable) return true;
+    return tag === "input" && !["checkbox", "radio", "button", "submit"].includes(target.type);
+  }
+
+  function activeRow() {
+    return st.rows.find((row) => row.key === st.active) || null;
+  }
+
+  function onKey(event) {
+    // Vue quittée : l'écouteur se retire de lui-même
+    if (!root.isConnected) {
+      document.removeEventListener("keydown", onKey);
+      return;
+    }
+    const action = keyAction(event.key, {
+      inField: isField(event.target), ctrl: event.ctrlKey || event.metaKey || event.altKey,
+    });
+    if (!action) return;
+    // Entrée ou Espace sur un bouton ou une case : leur effet natif
+    const tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : "";
+    if ((action === "expand" || action === "toggle") && (tag === "button" || tag === "input")) return;
+    event.preventDefault();
+    const index = st.visible.indexOf(st.active);
+    const row = activeRow();
+    if (action === "prev" || action === "next") {
+      const next = moveIndex(index, action === "next" ? 1 : -1, st.visible.length);
+      setActive(next >= 0 ? st.visible[next] : null, true);
+    } else if (action === "search") {
+      search.focus();
+    } else if (action === "help") {
+      toggleHelp();
+    } else if (!row || index < 0) {
+      // Pas de ligne active affichée : rien à décider, cocher ou déplier
+    } else if (action === "translate" || action === "ignore" || action === "reset") {
+      if (busy()) return;
+      const value = action === "reset" ? null : action;
+      // Décider puis passer à la suivante (sauf « à décider » : on reste sur la ligne)
+      if (action !== "reset") st.active = st.visible[moveIndex(index, 1, st.visible.length)];
+      decideRow(row, value).then(() => setActive(st.active, true));
+    } else if (action === "toggle") {
+      if (st.selected.has(row.key)) st.selected.delete(row.key);
+      else st.selected.add(row.key);
+      drawList();
+    } else if (action === "expand") {
+      if (st.open.has(row.key)) st.open.delete(row.key);
+      else st.open.add(row.key);
+      drawList();
+      setActive(row.key, true);
+    }
+  }
+  document.addEventListener("keydown", onKey);
+
   exportButton.setAttribute("aria-expanded", "false");
   importButton.setAttribute("aria-expanded", "false");
   // append (méthode DOM) écrirait « null » : enfants optionnels filtrés
@@ -660,7 +758,8 @@ export function renderReview(ctx) {
       h("h1", {}, t("review.title"))),
     h("p", { class: "muted" }, t("review.intro")),
     ctx.state.busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
-    h("div", { class: "rv-toolbar" }, search, filtersBox, rulesButton, exportButton, importButton),
+    h("div", { class: "rv-toolbar" }, search, filtersBox, rulesButton, helpButton, exportButton, importButton),
+    helpBox,
     panelBox,
     messageBox,
     actionsBox,

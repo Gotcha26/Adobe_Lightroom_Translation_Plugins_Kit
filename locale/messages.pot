@@ -6916,3 +6916,51 @@ msgstr ""
 #: gui/api.py
 msgid "Règles ({n})"
 msgstr ""
+
+#: gui/api.py
+msgid "Raccourcis clavier (?)"
+msgstr ""
+
+#: gui/api.py
+msgid "ligne précédente / suivante"
+msgstr ""
+
+#: gui/api.py
+msgid "traduire, puis ligne suivante"
+msgstr ""
+
+#: gui/api.py
+msgid "ne pas traduire, puis ligne suivante"
+msgstr ""
+
+#: gui/api.py
+msgid "Suppr ou 0"
+msgstr ""
+
+#: gui/api.py
+msgid "remettre à décider"
+msgstr ""
+
+#: gui/api.py
+msgid "Espace"
+msgstr ""
+
+#: gui/api.py
+msgid "cocher / décocher la ligne"
+msgstr ""
+
+#: gui/api.py
+msgid "Entrée"
+msgstr ""
+
+#: gui/api.py
+msgid "déplier / replier les endroits et le code"
+msgstr ""
+
+#: gui/api.py
+msgid "aller à la recherche"
+msgstr ""
+
+#: gui/api.py
+msgid "afficher / masquer cette aide"
+msgstr ""

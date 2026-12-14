@@ -7297,3 +7297,51 @@ msgstr "{n} text(s): to decide."
 #: gui/api.py
 msgid "Règles ({n})"
 msgstr "Rules ({n})"
+
+#: gui/api.py
+msgid "Raccourcis clavier (?)"
+msgstr "Keyboard shortcuts (?)"
+
+#: gui/api.py
+msgid "ligne précédente / suivante"
+msgstr "previous / next row"
+
+#: gui/api.py
+msgid "traduire, puis ligne suivante"
+msgstr "translate, then next row"
+
+#: gui/api.py
+msgid "ne pas traduire, puis ligne suivante"
+msgstr "do not translate, then next row"
+
+#: gui/api.py
+msgid "Suppr ou 0"
+msgstr "Del or 0"
+
+#: gui/api.py
+msgid "remettre à décider"
+msgstr "back to undecided"
+
+#: gui/api.py
+msgid "Espace"
+msgstr "Space"
+
+#: gui/api.py
+msgid "cocher / décocher la ligne"
+msgstr "check / uncheck the row"
+
+#: gui/api.py
+msgid "Entrée"
+msgstr "Enter"
+
+#: gui/api.py
+msgid "déplier / replier les endroits et le code"
+msgstr "show / hide the places and the code"
+
+#: gui/api.py
+msgid "aller à la recherche"
+msgstr "go to the search box"
+
+#: gui/api.py
+msgid "afficher / masquer cette aide"
+msgstr "show / hide this help"
