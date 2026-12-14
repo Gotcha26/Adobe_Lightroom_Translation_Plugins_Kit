@@ -14,5 +14,18 @@
   "ignore_loc_values": [
     "PiwigoPublish-Lightroom-Plugin"
   ],
-  "strip_file_prefixes": ["PW", "Piwigo"]
+  "strip_file_prefixes": ["PW", "Piwigo"],
+  "display_functions": {
+    "mkInfoRow": [1]
+  },
+  "display_properties": [],
+  "review": {
+    "translate": [
+      { "file": "vtk_ui.lua", "text": "Encoding Settings" }
+    ],
+    "ignore": [
+      { "file": "PiwigoAPI.lua", "text": "rank ASC" },
+      { "text": "Accept" }
+    ]
+  }
 }

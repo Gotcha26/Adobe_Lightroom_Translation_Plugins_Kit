@@ -360,7 +360,7 @@ If your plugin still produces stray strings, there is no need to touch the kit. 
 
 | Key | Effect |
 | --- | --- |
-| `ignore_exact` | Strings to skip as they are (plugin name, brand…) |
+| `ignore_exact` | Strings to skip as they are, case included (plugin name, brand…): `error` does not skip `Error` |
 | `technical_patterns` | Regular expressions: any matching string is skipped (here, `UPPER_CASE` constants) |
 | `ignore_loc_key_patterns` | Regular expressions on the `LOC` **keys** already in the code: matching entries are not picked up |
 | `ignore_loc_values` | Values of `LOC` calls already in the code that must not be picked up |
@@ -369,6 +369,59 @@ If your plugin still produces stray strings, there is no need to touch the kit. 
 Every key is optional. An invalid regular expression is reported then ignored, without stopping the extraction. A complete example lives in [`doc/examples/.i18n_kit.json`](../examples/.i18n_kit.json).
 
 > **Note**: a rule that is too broad makes a legitimate string untranslatable, and nobody notices. A precise pattern beats a wide net.
+
+### Texts to review
+
+A displayed text is not always easy to recognise. `title = "Export"` certainly is; `return "Upload failed"` or `addRow("Server:", value)` maybe, maybe not. Rather than guess, ***Extractor*** puts every string of the code (outside `LOC`, comments and logs) into one of three boxes:
+
+```
+          string in the Lua code
+                  │
+     ┌────────────┼──────────────────────┐
+     ▼            ▼                      ▼
+  EXTRACTED     IGNORED              TO REVIEW
+  safe          technical,           everything else:
+  context,      comparison,          listed, never
+  plugin rule   require, index…      replaced on its own
+```
+
+| Box | Examples | What happens |
+| --- | --- | --- |
+| Extracted | `title = "…"`, `LrDialogs.message(…)`, `progressScope:setCaption("…")`, action name of `withWriteAccessDo("…", …)`, `synopsis = "…"` | Replaced by a `LOC` call |
+| Ignored | `x == "ok"`, `require("x")`, `t["key"]`, `LrPathUtils.child(dir, "a.txt")`, identifiers | Nothing |
+| To review | `return "…"`, `local msg = "…"`, `table.insert(t, "…")`, `string.format("…", n)`, home-made functions | Listed, **left as it is** |
+
+As long as texts remain to review, the tool says so: a warning at the end of the extraction, a "TO REVIEW" section at the top of `extraction_report.txt`, a `to_review.json` file in the session, a counter in the graphical interface.
+
+**Deciding in the graphical interface**: the "To review" tile opens the list, grouped by file, with the code around each text. For each one:
+
+- **Translate**: the text will be replaced at the next "Prepare" or "Update";
+- **Do not translate**: it leaves the list and is never extracted again, even in a safe context;
+- **Always translate for `myFunction`**: every text passed to that argument of that function is extracted from now on.
+
+A decision applies to the text's file, or to the whole plugin when "in the whole plugin" is ticked. The "Decided" tab lets you go back on a choice.
+
+**Deciding by hand**: decisions live in the same `.i18n_kit.json`, read by the console and the graphical interface alike.
+
+```json
+{
+  "display_functions": { "mkInfoRow": [1], "utils.handleError": [1] },
+  "display_properties": ["hint"],
+  "review": {
+    "translate": [ { "file": "vtk_ui.lua", "text": "Encoding Settings" } ],
+    "ignore":    [ { "file": "PiwigoAPI.lua", "text": "rank ASC" }, { "text": "Accept" } ]
+  }
+}
+```
+
+| Key | Effect |
+| --- | --- |
+| `display_functions` | Function → indexes of the displayed arguments, counted from 0 over every written argument: in `mkInfoRow(f, "Version")`, the text is argument `1`. A name without `.` or `:` also covers `self:mkInfoRow` |
+| `display_properties` | Properties whose value is displayed (`hint = "…"`) |
+| `review.translate` | Texts to extract: `text` is the text as displayed, `file` (optional) the file relative to the plugin |
+| `review.ignore` | Texts never to extract, even in a safe context |
+
+> **Note**: a decision is tied to the text, not to the line number: it survives changes to the code. The flip side: the same text in the same file gets only one decision.
 
 ---
 

@@ -365,7 +365,7 @@ Si votre plugin produit encore des chaînes parasites, inutile de toucher au kit
 
 | Clé | Effet |
 | --- | --- |
-| `ignore_exact` | Chaînes à écarter telles quelles (nom du plugin, marque…) |
+| `ignore_exact` | Chaînes à écarter telles quelles, casse comprise (nom du plugin, marque…) : `error` n'écarte pas `Error` |
 | `technical_patterns` | Expressions régulières : toute chaîne qui y correspond est écartée (ici, les constantes `EN_MAJUSCULES`) |
 | `ignore_loc_key_patterns` | Expressions régulières sur les **clés** `LOC` déjà présentes dans le code : les entrées correspondantes ne sont pas reprises |
 | `ignore_loc_values` | Valeurs de `LOC` déjà présentes dans le code à ne pas reprendre |
@@ -374,6 +374,59 @@ Si votre plugin produit encore des chaînes parasites, inutile de toucher au kit
 Toutes les clés sont facultatives. Une expression régulière invalide est signalée puis ignorée, sans bloquer l'extraction. Un exemple complet se trouve dans [`doc/examples/.i18n_kit.json`](../examples/.i18n_kit.json).
 
 > **Note** : une règle trop large rend une chaîne légitime non traduisible, sans que personne ne le remarque. Mieux vaut un motif précis qu'un filet trop grand.
+
+### Textes à vérifier
+
+Un texte affiché n'est pas toujours facile à reconnaître. `title = "Export"` l'est à coup sûr ; `return "Upload failed"` ou `addRow("Server:", value)` peut-être, peut-être pas. Plutôt que de deviner, ***Extractor*** range chaque chaîne du code (hors `LOC`, commentaires et journaux) dans l'une de trois cases :
+
+```
+          chaîne du code Lua
+                  │
+     ┌────────────┼──────────────────────┐
+     ▼            ▼                      ▼
+  EXTRAITE     IGNORÉE              À VÉRIFIER
+  contexte     technique,           tout le reste :
+  sûr, règle   comparaison,         listée, jamais
+  du plugin    require, index…      remplacée d'office
+```
+
+| Case | Exemples | Ce qui se passe |
+| --- | --- | --- |
+| Extraite | `title = "…"`, `LrDialogs.message(…)`, `progressScope:setCaption("…")`, nom d'action de `withWriteAccessDo("…", …)`, `synopsis = "…"` | Remplacée par un appel `LOC` |
+| Ignorée | `x == "ok"`, `require("x")`, `t["clé"]`, `LrPathUtils.child(dir, "a.txt")`, identifiants | Rien |
+| À vérifier | `return "…"`, `local msg = "…"`, `table.insert(t, "…")`, `string.format("…", n)`, fonctions maison | Listée, **laissée telle quelle** |
+
+Tant qu'il reste des textes à vérifier, l'outil le dit : avertissement en fin d'extraction, section « À VÉRIFIER » en tête de `extraction_report.txt`, fichier `to_review.json` dans la session, compteur dans l'interface graphique.
+
+**Trancher dans l'interface graphique** : la tuile « À vérifier » ouvre la liste, groupée par fichier, avec le code autour de chaque texte. Pour chacun :
+
+- **Traduire** : le texte sera remplacé au prochain « Préparer » ou « Mettre à jour » ;
+- **Ne pas traduire** : il sort de la liste, et n'est plus jamais extrait, même dans un contexte sûr ;
+- **Toujours traduire pour `maFonction`** : tous les textes passés à cet argument de cette fonction sont désormais extraits.
+
+Une décision vaut pour le fichier du texte, ou pour tout le plugin en cochant « dans tout le plugin ». L'onglet « Décidés » permet de revenir sur un choix.
+
+**Trancher à la main** : les décisions vivent dans le même `.i18n_kit.json`, lu par la console comme par l'interface graphique.
+
+```json
+{
+  "display_functions": { "mkInfoRow": [1], "utils.handleError": [1] },
+  "display_properties": ["hint"],
+  "review": {
+    "translate": [ { "file": "vtk_ui.lua", "text": "Encoding Settings" } ],
+    "ignore":    [ { "file": "PiwigoAPI.lua", "text": "rank ASC" }, { "text": "Accept" } ]
+  }
+}
+```
+
+| Clé | Effet |
+| --- | --- |
+| `display_functions` | Fonction → rangs des arguments affichés, comptés à partir de 0 avec tous les arguments écrits : dans `mkInfoRow(f, "Version")`, le texte est l'argument `1`. Un nom sans `.` ni `:` vaut aussi pour `self:mkInfoRow` |
+| `display_properties` | Propriétés dont la valeur est affichée (`hint = "…"`) |
+| `review.translate` | Textes à extraire : `text` est le texte tel qu'affiché, `file` (facultatif) le fichier relatif au plugin |
+| `review.ignore` | Textes à ne jamais extraire, même dans un contexte sûr |
+
+> **Note** : une décision est liée au texte, pas au numéro de ligne : elle survit aux modifications du code. Revers de la médaille, un même texte dans un même fichier ne reçoit qu'une décision.
 
 ---
 
