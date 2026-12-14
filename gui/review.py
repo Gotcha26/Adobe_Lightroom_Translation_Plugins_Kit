@@ -61,6 +61,7 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
         "file": i.file_path, "line": i.line_num, "column": i.column, "quote": i.quote,
         "text": i.text, "line_content": i.line_content, "owner": i.owner, "arg": i.arg,
     } for i in sorted(extractor.to_review, key=lambda i: (i.file_path, i.line_num, i.column or 0))]
+    texts = _text_groups(pending)
     translate = [_decision_dict(d.text, d.file) for d in rules.review_translate]
     ignore = [_decision_dict(d.text, d.file) for d in rules.review_ignore]
     return {
@@ -72,8 +73,8 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
             "ignored_functions": {name: sorted(args) for name, args in sorted(rules.ignore_functions.items())},
             "properties": sorted(rules.display_properties),
         },
-        "functions": _function_groups(pending),
-        "texts": _text_groups(pending),
+        "functions": _function_groups(pending, {t["text"]: t["id"] for t in texts}),
+        "texts": texts,
         "counts": {"pending": len(pending), "texts": len({p["text"] for p in pending}),
                    "functions": len({(p["owner"], p["arg"]) for p in pending if p["arg"] is not None}),
                    "translate": len(translate), "ignore": len(ignore)},
@@ -82,22 +83,22 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
 
 
 # Exemples montrés par groupe de fonction
-MAX_EXAMPLES = 5
-
-
-def _function_groups(pending: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Un groupe par (fonction, rang) recevant des textes : nombre de textes distincts, exemples."""
-    groups: Dict[Tuple[str, int], Dict[str, Any]] = {}
+def _function_groups(pending: List[Dict[str, Any]], ids: Dict[str, str]) -> List[Dict[str, Any]]:
+    """
+    Un groupe par (fonction, rang) recevant des textes, avec la liste complète de ses textes
+    distincts : identifiant de l'entrée par texte (ids), premier endroit de ce texte reçu par
+    la fonction.
+    """
+    groups: Dict[Tuple[str, int], Dict[str, Dict[str, Any]]] = {}
     for place in pending:  # déjà triés par fichier puis ligne
         if place["owner"] is None or place["arg"] is None:
             continue
-        group = groups.setdefault((place["owner"], place["arg"]), {"texts": [], "examples": []})
-        if place["text"] not in group["texts"]:
-            group["texts"].append(place["text"])
-            if len(group["examples"]) < MAX_EXAMPLES:
-                group["examples"].append({"text": place["text"], "file": place["file"], "line": place["line"]})
-    result = [{"name": name, "arg": arg, "count": len(g["texts"]), "examples": g["examples"]}
-              for (name, arg), g in groups.items()]
+        items = groups.setdefault((place["owner"], place["arg"]), {})
+        if place["text"] not in items:
+            items[place["text"]] = {"id": ids[place["text"]], "text": place["text"],
+                                    "file": place["file"], "line": place["line"]}
+    result = [{"name": name, "arg": arg, "count": len(items), "items": list(items.values())}
+              for (name, arg), items in groups.items()]
     return sorted(result, key=lambda g: (-g["count"], g["name"], g["arg"]))
 
 

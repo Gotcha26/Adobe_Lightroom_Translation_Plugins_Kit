@@ -98,7 +98,9 @@ def test_groups_by_function_and_by_text(plugin_dir):
     _add_lua(plugin_dir, "B.lua", 'return "Shared text"\n')
     result = compute_review(plugin_dir, {})
     assert [(f["name"], f["arg"], f["count"]) for f in result["functions"]] == [("utils.handleError", 1, 2)]
-    assert [e["text"] for e in result["functions"][0]["examples"]] == ["Err one here", "Err two here"]
+    items = result["functions"][0]["items"]
+    assert [(i["id"], i["text"], i["file"], i["line"]) for i in items] == [
+        ("T1", "Err one here", "A.lua", 1), ("T2", "Err two here", "A.lua", 2)]
     texts = result["texts"]
     assert [t["text"] for t in texts] == ["Err one here", "Err two here", "Shared text"]
     assert [t["id"] for t in texts] == ["T1", "T2", "T3"]
@@ -228,3 +230,18 @@ def test_review_export_import_routes(server, plugin_dir, tmp_path):
     with open(os.path.join(plugin_dir, RULES), "w", encoding="utf-8") as f:
         f.write("{ not json")
     assert _call(server, "POST", "/api/review/import", {"content": text})[0] == 422
+
+
+def test_function_list_is_exhaustive(plugin_dir):
+    calls = "".join('utils.handleError(a, "Error number %d here")\n' % n for n in range(1, 9))
+    _add_lua(plugin_dir, "A.lua", calls)
+    group = compute_review(plugin_dir, {})["functions"][0]
+    assert group["count"] == 8 and len(group["items"]) == 8
+
+
+def test_pending_count_is_distinct_texts(server, plugin_dir):
+    _add_lua(plugin_dir, "A.lua", 'return "Shared text"\n')
+    _add_lua(plugin_dir, "B.lua", 'return "Shared text"\n')
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    status, ana, _ = _call(server, "POST", "/api/actions/autosync/analyze")
+    assert status == 200 and ana["review_pending"] == 1

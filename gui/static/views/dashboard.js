@@ -116,7 +116,8 @@ function reviewTile(ctx, busy) {
   }, h("span", { "aria-hidden": "true" }, "⚑ "), t("review.title"));
   if (!busy) {
     get("/api/review").then((data) => {
-      const n = data.counts.pending;
+      // Textes distincts : un même texte écrit à plusieurs endroits ne se décide qu'une fois
+      const n = data.counts.texts;
       count.className = n ? "warning" : "muted";
       count.textContent = n ? fmt(t("review.count"), { n }) : t("review.none");
     }, (e) => {

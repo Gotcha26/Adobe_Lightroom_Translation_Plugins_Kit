@@ -32,12 +32,12 @@ export function filterTexts(texts, query) {
     || entry.places.some((place) => place.file.toLowerCase().includes(needle)));
 }
 
-// Fonctions dont le nom ou le texte d'un exemple contient la requête (casse ignorée)
+// Fonctions dont le nom ou un de leurs textes contient la requête (casse ignorée)
 export function filterFunctions(functions, query) {
   const needle = needleOf(query);
   if (!needle) return functions.slice();
   return functions.filter((group) => group.name.toLowerCase().includes(needle)
-    || group.examples.some((example) => example.text.toLowerCase().includes(needle)));
+    || group.items.some((item) => item.text.toLowerCase().includes(needle)));
 }
 
 // Blocs par fichier tirés de la saisie : entier >= 0 (partie entière ; vide, négatif ou

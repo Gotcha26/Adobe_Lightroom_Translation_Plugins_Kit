@@ -26,8 +26,8 @@ const texts = [
   shared,
 ];
 const functions = [
-  { name: "utils.handleError", arg: 1, count: 9, examples: [{ text: "Cannot connect", file: "a.lua", line: 3 }] },
-  { name: "mkInfoRow", arg: 0, count: 30, examples: [{ text: "Server version", file: "b.lua", line: 8 }] },
+  { name: "utils.handleError", arg: 1, count: 1, items: [{ id: "T7", text: "Cannot connect", file: "a.lua", line: 3 }] },
+  { name: "mkInfoRow", arg: 0, count: 1, items: [{ id: "T8", text: "Server version", file: "b.lua", line: 8 }] },
 ];
 
 // decisionItems : une décision par fichier distinct, ou une seule pour tout le plugin
@@ -40,7 +40,7 @@ assert.deepEqual(filterTexts(texts, "encod").map((e) => e.id), ["T1"]);
 assert.deepEqual(filterTexts(texts, "B.LUA").map((e) => e.id), ["T3"]);
 assert.equal(filterTexts(texts, "  ").length, 3);
 
-// filterFunctions : nom de fonction ou texte d'un exemple
+// filterFunctions : nom de fonction ou un de ses textes
 assert.deepEqual(filterFunctions(functions, "handle").map((f) => f.name), ["utils.handleError"]);
 assert.deepEqual(filterFunctions(functions, "server").map((f) => f.name), ["mkInfoRow"]);
 assert.equal(filterFunctions(functions, "").length, 2);

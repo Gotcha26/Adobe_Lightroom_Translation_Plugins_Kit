@@ -93,8 +93,10 @@ def _review_pending(session: str) -> int:
 
     try:
         with open(os.path.join(session, REVIEW_FILE_NAME), encoding="utf-8") as f:
-            return int(json.load(f).get("count", 0))
-    except (OSError, ValueError, AttributeError):
+            items = json.load(f).get("items", [])
+        # Textes distincts, l'unité des décisions (un même texte peut figurer à plusieurs endroits)
+        return len({item.get("text") for item in items if isinstance(item, dict)})
+    except (OSError, ValueError, AttributeError, TypeError):
         return 0
 
 

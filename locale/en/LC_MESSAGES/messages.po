@@ -7151,10 +7151,6 @@ msgid "Aucune fonction ne reçoit de texte à vérifier."
 msgstr "No function receives a text to review."
 
 #: gui/api.py
-msgid "Exemples"
-msgstr "Examples"
-
-#: gui/api.py
 msgid "Toujours traduire"
 msgstr "Always translate"
 
@@ -7209,3 +7205,23 @@ msgstr "function changed"
 #: gui/review_export.py
 msgid "manifeste invalide"
 msgstr "invalid manifest"
+
+#: gui/api.py
+msgid "Textes ({n})"
+msgstr "Texts ({n})"
+
+#: gui/api.py
+msgid "+{n} autre(s) endroit(s)"
+msgstr "+{n} other place(s)"
+
+#: gui/api.py
+msgid "Tout déplier"
+msgstr "Expand all"
+
+#: gui/api.py
+msgid "Tout replier"
+msgstr "Collapse all"
+
+#: gui/api.py
+msgid "{n} texte(s)"
+msgstr "{n} text(s)"

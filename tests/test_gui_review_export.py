@@ -211,3 +211,11 @@ def test_pasted_answers_never_overwrite_each_other(plugin):
     first, second = store_pasted(plugin, "one"), store_pasted(plugin, "two")
     assert first != second
     assert open(first, encoding="utf-8").read() == "one" and open(second, encoding="utf-8").read() == "two"
+
+
+def test_function_block_lists_every_text(plugin):
+    with open(os.path.join(plugin, "C.lua"), "w", encoding="utf-8") as f:
+        f.write("".join('logIt(a, "Log number %d here")\n' % n for n in range(1, 9)))
+    _result, (text,) = _export(plugin)
+    block = text.split("### F1 ")[1].split("###")[0]
+    assert block.count('"Log number ') == 8 and "…" not in block

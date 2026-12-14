@@ -79,11 +79,9 @@ def _function_block(block_id: str, group: Dict[str, Any]) -> str:
     lines = ["### {id} {name} arg {arg} ({count} {unit})".format(
         id=block_id, name=group["name"], arg=group["arg"], count=group["count"],
         unit="text" if group["count"] == 1 else "texts")]
-    for example in group["examples"]:
+    for item in group["items"]:
         lines.append("- {text}  {file}:{line}".format(
-            text=json.dumps(example["text"], ensure_ascii=False), file=example["file"], line=example["line"]))
-    if group["count"] > len(group["examples"]):
-        lines.append("- …")
+            text=json.dumps(item["text"], ensure_ascii=False), file=item["file"], line=item["line"]))
     lines.append("DECISION:")
     return "\n".join(lines) + "\n"
 

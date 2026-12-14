@@ -6770,10 +6770,6 @@ msgid "Aucune fonction ne reçoit de texte à vérifier."
 msgstr ""
 
 #: gui/api.py
-msgid "Exemples"
-msgstr ""
-
-#: gui/api.py
 msgid "Toujours traduire"
 msgstr ""
 
@@ -6827,4 +6823,24 @@ msgstr ""
 
 #: gui/review_export.py
 msgid "manifeste invalide"
+msgstr ""
+
+#: gui/api.py
+msgid "Textes ({n})"
+msgstr ""
+
+#: gui/api.py
+msgid "+{n} autre(s) endroit(s)"
+msgstr ""
+
+#: gui/api.py
+msgid "Tout déplier"
+msgstr ""
+
+#: gui/api.py
+msgid "Tout replier"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s)"
 msgstr ""

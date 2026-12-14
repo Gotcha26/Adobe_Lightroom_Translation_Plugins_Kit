@@ -27,7 +27,10 @@ function functionLabel(name, arg) {
 }
 
 export function renderReview(ctx) {
-  const st = { data: null, tab: "functions", query: "", banner: false, error: null, sending: false, panel: "" };
+  const st = {
+    data: null, tab: "functions", query: "", banner: false, error: null, sending: false, panel: "",
+    expanded: false,
+  };
   // chemin → texte des fichiers déjà lus pour les extraits de code
   const sources = new Map();
   const root = h("main", { class: "page review" });
@@ -47,6 +50,16 @@ export function renderReview(ctx) {
     t("review.export"));
   const importButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("import") },
     t("review.import"));
+
+  // Tout déplier / tout replier : les listes de textes de chaque fonction
+  const expandButton = h("button", {
+    type: "button", class: "btn small",
+    onclick: () => {
+      st.expanded = !st.expanded;
+      drawTabs();
+      drawList();
+    },
+  });
 
   const busy = () => Boolean(ctx.state.busy) || st.sending;
 
@@ -232,6 +245,9 @@ export function renderReview(ctx) {
         drawList();
       },
     }, label);
+    expandButton.hidden = st.tab !== "functions";
+    expandButton.textContent = t(st.expanded ? "review.collapse_all" : "review.expand_all");
+    expandButton.setAttribute("aria-pressed", String(st.expanded));
     tabsBox.replaceChildren(
       tab("functions", fmt(t("review.tab.functions"), { n: counts.functions })),
       tab("texts", fmt(t("review.tab.texts"), { n: counts.texts })),
@@ -257,13 +273,34 @@ export function renderReview(ctx) {
     if (!st.data.functions.length) return h("p", { class: "note" }, t("review.no_function"));
     if (!groups.length) return h("p", { class: "note" }, t("review.no_match"));
     const disabled = busy();
+    const byId = new Map(st.data.texts.map((entry) => [entry.id, entry]));
+    // Un texte de la fonction : décision sur ce texte seul, à tous ses endroits (par fichier)
+    const itemRow = (item) => {
+      const entry = byId.get(item.id);
+      const others = entry ? entry.places.length - 1 : 0;
+      const actions = entry && h("span", { class: "rv-actions inline" },
+        h("button", {
+          type: "button", class: "btn small", disabled,
+          onclick: () => decide(decisionItems(entry, false), "translate"),
+        }, t("review.translate")),
+        h("button", {
+          type: "button", class: "btn small", disabled,
+          onclick: () => decide(decisionItems(entry, false), "ignore"),
+        }, t("review.ignore")));
+      // h() ignore les enfants false / null
+      return h("li", { class: "rv-fn-text" },
+        h("q", {}, item.text), " ",
+        h("span", { class: "muted" }, `${item.file}:${item.line}`),
+        others > 0 && h("span", { class: "muted" }, " ", fmt(t("review.places_more"), { n: others })),
+        actions);
+    };
     return h("ul", { class: "rv-items" }, ...groups.map((group) => h("li", { class: "rv-item" },
       h("div", { class: "rv-head" },
         h("code", { class: "rv-owner" }, functionLabel(group.name, group.arg)),
         h("span", { class: "muted" }, fmt(t("review.fn.count"), { n: group.count }))),
-      h("details", { class: "rv-snippet" }, h("summary", {}, t("review.fn.examples")),
-        h("ul", { class: "rv-examples" }, ...group.examples.map((example) => h("li", {},
-          h("q", {}, example.text), " ", h("span", { class: "muted" }, `${example.file}:${example.line}`))))),
+      h("details", { class: "rv-snippet", open: st.expanded },
+        h("summary", {}, fmt(t("review.fn.texts"), { n: group.count })),
+        h("ul", { class: "rv-examples" }, ...group.items.map(itemRow))),
       h("div", { class: "rv-actions" },
         h("button", {
           type: "button", class: "btn small primary", disabled,
@@ -381,7 +418,7 @@ export function renderReview(ctx) {
       h("h1", {}, t("review.title"))),
     h("p", { class: "muted" }, t("review.intro")),
     ctx.state.busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
-    h("div", { class: "rv-toolbar" }, tabsBox, search, exportButton, importButton),
+    h("div", { class: "rv-toolbar" }, tabsBox, expandButton, search, exportButton, importButton),
     panelBox,
     messageBox,
     listBox,
