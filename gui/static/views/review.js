@@ -30,6 +30,10 @@ export function renderReview(ctx) {
   const st = {
     data: null, tab: "functions", query: "", banner: false, error: null, sending: false, panel: "",
     expanded: false,
+    // Dernière décision (libellé + annulation), montrée dans le bandeau collant
+    last: null,
+    // Listes dépliées à la main, gardées ouvertes quand la liste est redessinée
+    open: new Set(),
   };
   // chemin → texte des fichiers déjà lus pour les extraits de code
   const sources = new Map();
@@ -88,23 +92,51 @@ export function renderReview(ctx) {
     }
   }
 
-  async function afterWrite(ok, translated) {
+  // Après une écriture : liste relue sans bouger la page (le texte décidé en sort, le reste
+  // ne doit pas sauter), dernière décision affichée dans le bandeau collant avec « Annuler »
+  async function afterWrite(ok, translated, last) {
     if (ok) {
       if (translated) st.banner = true;
+      st.last = last;
+      const y = window.scrollY;
       await load();
-      messageBox.focus();
+      window.scrollTo(0, y);
+      messageBox.focus({ preventScroll: true });
     } else {
       drawList();
     }
   }
 
   async function decide(items, decision) {
-    await afterWrite(await send("/api/review/decide", { items, decision }), decision === "translate");
+    const last = decision === "undo" ? null : {
+      label: fmt(t(decision === "translate" ? "review.last.translate" : "review.last.ignore"),
+        { text: items[0].text }),
+      undo: () => decide(items, "undo"),
+    };
+    await afterWrite(await send("/api/review/decide", { items, decision }), decision === "translate", last);
   }
 
   async function rule(kind, name, arg, mode, remove) {
     const body = { kind, name, arg: kind === "function" ? arg : null, mode, remove };
-    await afterWrite(await send("/api/review/rule", body), !remove && mode === "display");
+    const label = kind === "function" ? functionLabel(name, arg) : `${name} =`;
+    const last = remove ? null : {
+      label: fmt(t(mode === "display" ? "review.last.always" : "review.last.never"), { name: label }),
+      undo: () => rule(kind, name, arg, mode, true),
+    };
+    await afterWrite(await send("/api/review/rule", body), !remove && mode === "display", last);
+  }
+
+  // Liste dépliable dont l'état ouvert survit aux redessins (clé stable : texte ou fonction)
+  function remembered(key, attrs, ...children) {
+    return h("details", {
+      ...attrs,
+      open: st.open.has(key) || (key.startsWith("fn:") && st.expanded),
+      ontoggle: (event) => {
+        if (event.target.open) st.open.add(key);
+        else st.open.delete(key);
+        if (attrs.ontoggle) attrs.ontoggle(event);
+      },
+    }, ...children);
   }
 
   // -- extraits de code -----------------------------------------------------
@@ -255,17 +287,23 @@ export function renderReview(ctx) {
   }
 
   function drawBanner() {
-    if (!st.banner || !st.data) {
+    if (!st.data) {
       messageBox.replaceChildren();
       return;
     }
     const prepared = st.data.prepared;
-    messageBox.replaceChildren(h("p", { class: "note" },
-      t(prepared ? "review.banner.update" : "review.banner.prepare"), " ",
-      h("button", {
-        type: "button", class: "btn small primary", disabled: busy(),
-        onclick: () => ctx.navigate("action", { name: prepared ? "autosync" : "prepare", params: {} }),
-      }, t(prepared ? "review.go.update" : "review.go.prepare"))));
+    const lines = [
+      st.last && h("p", { class: "rv-last" }, st.last.label, " ",
+        h("button", { type: "button", class: "btn small", disabled: busy(), onclick: st.last.undo },
+          t("review.undo"))),
+      st.banner && h("p", { class: "note" },
+        t(prepared ? "review.banner.update" : "review.banner.prepare"), " ",
+        h("button", {
+          type: "button", class: "btn small primary", disabled: busy(),
+          onclick: () => ctx.navigate("action", { name: prepared ? "autosync" : "prepare", params: {} }),
+        }, t(prepared ? "review.go.update" : "review.go.prepare"))),
+    ].filter(Boolean);
+    messageBox.replaceChildren(...lines);
   }
 
   function functionsList() {
@@ -298,7 +336,7 @@ export function renderReview(ctx) {
       h("div", { class: "rv-head" },
         h("code", { class: "rv-owner" }, functionLabel(group.name, group.arg)),
         h("span", { class: "muted" }, fmt(t("review.fn.count"), { n: group.count }))),
-      h("details", { class: "rv-snippet", open: st.expanded },
+      remembered(`fn:${group.name}:${group.arg}`, { class: "rv-snippet" },
         h("summary", {}, fmt(t("review.fn.texts"), { n: group.count })),
         h("ul", { class: "rv-examples" }, ...group.items.map(itemRow))),
       h("div", { class: "rv-actions" },
@@ -315,7 +353,7 @@ export function renderReview(ctx) {
   function textRow(entry) {
     const everywhere = h("input", { type: "checkbox", id: `rv-all-${entry.id}` });
     const placesBox = h("ul", { class: "rv-places" });
-    const places = h("details", {
+    const places = remembered(`tx:${entry.text}`, {
       class: "rv-snippet",
       ontoggle: (event) => {
         if (!event.target.open || placesBox.childElementCount) return;

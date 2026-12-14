@@ -283,7 +283,8 @@ pre.src {
 .rv-toolbar .input[type="search"] { flex: 1; min-width: 180px; }
 .rv-tabs { display: flex; gap: 6px; }
 .rv-message:empty { display: none; }
-.rv-message { margin-bottom: 12px; }
+.rv-message { margin-bottom: 12px; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 6px 0; }
+.rv-last { margin: 0 0 4px; }
 .rv-message:focus { outline: none; }
 .rv-list > .rv-items { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 0 16px; }
 .rv-list > .rv-items > .rv-item:first-child { border-top: 0; }

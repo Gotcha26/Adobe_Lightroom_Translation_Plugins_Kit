@@ -6844,3 +6844,19 @@ msgstr ""
 #: gui/api.py
 msgid "{n} texte(s)"
 msgstr ""
+
+#: gui/api.py
+msgid "« {text} » : à traduire."
+msgstr ""
+
+#: gui/api.py
+msgid "« {text} » : à ne pas traduire."
+msgstr ""
+
+#: gui/api.py
+msgid "{name} : toujours traduit."
+msgstr ""
+
+#: gui/api.py
+msgid "{name} : jamais traduit."
+msgstr ""

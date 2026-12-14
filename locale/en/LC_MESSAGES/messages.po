@@ -7225,3 +7225,19 @@ msgstr "Collapse all"
 #: gui/api.py
 msgid "{n} texte(s)"
 msgstr "{n} text(s)"
+
+#: gui/api.py
+msgid "« {text} » : à traduire."
+msgstr "\"{text}\": to translate."
+
+#: gui/api.py
+msgid "« {text} » : à ne pas traduire."
+msgstr "\"{text}\": not to translate."
+
+#: gui/api.py
+msgid "{name} : toujours traduit."
+msgstr "{name}: always translated."
+
+#: gui/api.py
+msgid "{name} : jamais traduit."
+msgstr "{name}: never translated."
