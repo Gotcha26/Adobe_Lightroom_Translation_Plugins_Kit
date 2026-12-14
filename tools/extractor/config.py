@@ -23,7 +23,7 @@ import sys
 import re
 import json
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from core.defaults import PLUGIN_RULES_FILE
@@ -107,6 +107,24 @@ UI_CONTEXT_PATTERNS: List[tuple] = [
     # (`value = ok and "Prêt" or "Erreur"`)
     ('value', re.compile(r'\bvalue\s*=(?!=)')),
 ]
+
+
+# Contextes sûrs reconnus par le propriétaire du littéral (ui_slot), et non par
+# un motif de ligne : `withWriteAccessDo("x", function()` ouvrirait sinon un bloc
+# multi-ligne englobant tout le corps de la fonction (#51).
+# Fonction -> rangs d'argument affichés (correspondance sur le dernier segment)
+SAFE_OWNER_ARGS: Dict[str, Set[int]] = {
+    'setCaption': {0},               # progressScope:setCaption("…")
+    'withWriteAccessDo': {0},        # nom d'action visible dans Édition > Annuler
+    'withPrivateWriteAccessDo': {0},
+}
+# Propriétés affichées absentes de UI_CONTEXT_PATTERNS
+SAFE_PROPERTIES: Set[str] = {'synopsis'}
+# Fonctions dont les arguments sont techniques (modules, chemins, HTTP, shell) :
+# nom exact, ou préfixe terminé par '.'
+TECHNICAL_OWNER_PREFIXES: Tuple[str, ...] = (
+    'require', 'import', 'LrPathUtils.', 'LrFileUtils.', 'LrHttp.', 'LrShell.',
+)
 
 
 # =============================================================================

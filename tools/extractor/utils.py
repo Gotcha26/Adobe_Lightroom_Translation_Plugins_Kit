@@ -27,7 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from .config import (
     COMMON_SUFFIXES, STOP_WORDS,
     TECHNICAL_CONTEXT_PATTERNS, BLOCK_COMMENT_OPEN_PATTERN, LOG_LINE_REGEX,
-    PluginRules
+    SAFE_OWNER_ARGS, SAFE_PROPERTIES, TECHNICAL_OWNER_PREFIXES,
+    PluginRules, owner_matches
 )
 
 # Échappements simples d'un littéral Lua (forme source -> caractère)
@@ -530,6 +531,43 @@ def ui_slot(line: str, start: int) -> Tuple[str | None, int | None]:
                 return (name.group(1), None) if name else (None, None)
         index -= 1
     return None, None
+
+
+def literal_owner(text: str, start: int) -> Tuple[str | None, int | None]:
+    """Propriétaire du littéral en start (voir ui_slot), pour le classement (#51)."""
+    return ui_slot(text, start)
+
+
+def is_table_index(text: str, start: int, end: int) -> bool:
+    """Vrai si le littéral text[start:end] est un index de table : t["k"], { ["k"] = … }."""
+    return text[:start].rstrip().endswith('[') and text[end:].lstrip().startswith(']')
+
+
+def is_safe_owner(owner: str | None, arg: int | None, rules: PluginRules) -> str | None:
+    """
+    Nom de motif si le propriétaire désigne à coup sûr un texte affiché, sinon None.
+
+    Contextes du kit (SAFE_OWNER_ARGS, SAFE_PROPERTIES), puis fonctions et
+    propriétés déclarées par le plugin (display_functions, display_properties).
+    """
+    if owner is None:
+        return None
+    if arg is None:
+        if owner in SAFE_PROPERTIES:
+            return owner
+        return 'display_property' if owner in rules.display_properties else None
+    for name, args in SAFE_OWNER_ARGS.items():
+        if owner_matches({name: args}, owner, arg):
+            return 'withWriteAccessDo' if name.startswith('with') else name
+    return 'display_function' if owner_matches(rules.display_functions, owner, arg) else None
+
+
+def is_technical_owner(owner: str | None) -> bool:
+    """Vrai si le littéral est l'argument d'une fonction technique (require, LrPathUtils.…)."""
+    if owner is None:
+        return False
+    return any(owner == prefix or (prefix.endswith('.') and owner.startswith(prefix))
+               for prefix in TECHNICAL_OWNER_PREFIXES)
 
 
 _BUTTON_PROPERTIES = {'actionVerb', 'cancelVerb', 'otherVerb', 'title', 'label'}
