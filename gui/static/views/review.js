@@ -2,11 +2,13 @@
 //
 // Description :
 // Page « À vérifier » (#51) : textes du plugin que l'Extractor n'a su ni extraire ni écarter
-// d'office. Onglets Par fonction (décision en bloc : toujours / jamais traduire les textes
-// passés à un argument), Par texte (une entrée par texte distinct, décision appliquée à tous
-// ses endroits, par fichier ou pour tout le plugin) et Décidés (annulables). Panneaux
-// « Exporter pour une IA » et « Importer une réponse » pour confier le tri à un agent. Les
-// décisions sont écrites dans .i18n_kit.json par /api/review/* ; la liste est relue après.
+// d'office, présentés en un tableau unique type tableur. Une ligne par texte distinct ;
+// filtres (recherche, décision, fichier, fonction), tri par colonne, regroupement (fonction,
+// fichier ou aucun), décision par ligne (– / Traduire / Non, écrite par fichier), endroits et
+// code dépliables sous la ligne. Regroupé par fonction, l'en-tête de groupe porte les règles
+// « toujours / jamais traduire ». Panneaux « Exporter pour une IA » et « Importer une réponse ».
+// Les décisions sont écrites dans .i18n_kit.json par /api/review/* ; la liste est relue après.
+// Logique pure (lignes, filtres, tri, groupes) : review_rules.js.
 //
 // Date : 2026-12-14
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -16,38 +18,54 @@ import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 import { normalizeNewlines, splitLines, tokenizeLua } from "../lua.js";
-import { chunkValue, decisionItems, filterFunctions, filterTexts } from "./review_rules.js";
+import {
+  chunkValue, decisionItems, fileOptions, filterRows, fnOptions, groupRows, rowsOf, sortRows, undoItems,
+} from "./review_rules.js";
 
 // Lignes de code montrées avant et après un endroit
 const CONTEXT_BEFORE = 3;
 const CONTEXT_AFTER = 2;
 
+// Colonnes du tableau : ☐ (sélection, Task 3), texte, fonction, endroit, décision, détail
+const COLUMNS = 5;
+
 function functionLabel(name, arg) {
   return fmt(t("review.owner_fn"), { name, arg });
 }
 
+// Libellé de la fonction d'une ligne : fonction (rang), propriété « nom = », ou rien
+function ownerLabel(row) {
+  if (row.fn) return functionLabel(row.owner, row.arg);
+  const property = row.entry.places.find((place) => place.owner && place.arg == null);
+  return property ? `${property.owner} =` : "";
+}
+
 export function renderReview(ctx) {
   const st = {
-    data: null, tab: "functions", query: "", banner: false, error: null, sending: false, panel: "",
-    expanded: false,
-    // Dernière décision (libellé + annulation), montrée dans le bandeau collant
+    data: null, rows: [], banner: false, error: null, sending: false, panel: "",
+    // Filtres, tri et regroupement du tableau
+    query: "", decision: "pending", file: "", fn: "",
+    sort: { key: "text", dir: 1 }, group: "fn",
+    // Lignes décidées pendant la session : restent affichées (grisées) jusqu'au prochain filtre
+    keep: new Set(),
+    // Groupes repliés à la main ; lignes dont les endroits et le code sont dépliés
+    closed: new Set(), open: new Set(),
+    // Dernière action (libellé + annulation), montrée dans le bandeau collant
     last: null,
-    // Listes dépliées à la main, gardées ouvertes quand la liste est redessinée
-    open: new Set(),
   };
   // chemin → texte des fichiers déjà lus pour les extraits de code
   const sources = new Map();
   const root = h("main", { class: "page review" });
   const messageBox = h("div", { class: "rv-message", role: "status", tabindex: "-1" });
   const panelBox = h("div", { class: "rv-panel", hidden: true });
+  const filtersBox = h("div", { class: "rv-filters" });
   const listBox = h("div", { class: "rv-list" });
-  const tabsBox = h("div", { class: "rv-tabs", role: "group" });
   const search = h("input", {
     type: "search", class: "input", id: "rv-search", autocomplete: "off",
     placeholder: t("review.search"), "aria-label": t("review.search"),
     oninput: (event) => {
       st.query = event.target.value;
-      drawList();
+      filtersChanged();
     },
   });
   const exportButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("export") },
@@ -55,21 +73,12 @@ export function renderReview(ctx) {
   const importButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("import") },
     t("review.import"));
 
-  // Tout déplier / tout replier : les listes de textes de chaque fonction
-  const expandButton = h("button", {
-    type: "button", class: "btn small",
-    onclick: () => {
-      st.expanded = !st.expanded;
-      drawTabs();
-      drawList();
-    },
-  });
-
   const busy = () => Boolean(ctx.state.busy) || st.sending;
 
   async function load() {
     try {
       st.data = await get("/api/review");
+      st.rows = rowsOf(st.data);
       st.error = null;
     } catch (e) {
       st.error = e.message;
@@ -92,51 +101,67 @@ export function renderReview(ctx) {
     }
   }
 
-  // Après une écriture : liste relue sans bouger la page (le texte décidé en sort, le reste
-  // ne doit pas sauter), dernière décision affichée dans le bandeau collant avec « Annuler »
-  async function afterWrite(ok, translated, last) {
+  // Ligne qui sert de repère pendant un redessin : celle visée, sinon la première visible
+  function anchorRow(id) {
+    const rows = [...listBox.querySelectorAll("tr[data-id]")];
+    const row = (id && rows.find((tr) => tr.dataset.id === id))
+      || rows.find((tr) => tr.getBoundingClientRect().bottom > 0);
+    return row ? { id: row.dataset.id, top: row.getBoundingClientRect().top } : null;
+  }
+
+  // Redessin qui garde le repère à la même hauteur d'écran (le bandeau qui apparaît ou
+  // disparaît au-dessus du tableau ne doit pas faire sauter la page)
+  async function keepingPlace(id, redraw) {
+    const anchor = anchorRow(id);
+    const y = window.scrollY;
+    await redraw();
+    window.scrollTo(0, y);
+    const row = anchor && listBox.querySelector(`tr[data-id="${CSS.escape(anchor.id)}"]`);
+    if (row) window.scrollBy(0, row.getBoundingClientRect().top - anchor.top);
+  }
+
+  // Après une écriture : liste relue sans bouger la page (les lignes décidées restent en place,
+  // grisées), dernière action affichée dans le bandeau collant avec « Annuler »
+  async function afterWrite(ok, translated, last, id = null) {
     if (ok) {
       if (translated) st.banner = true;
       st.last = last;
-      const y = window.scrollY;
-      await load();
-      window.scrollTo(0, y);
+      await keepingPlace(id, load);
       messageBox.focus({ preventScroll: true });
     } else {
       drawList();
     }
   }
 
-  async function decide(items, decision) {
-    const last = decision === "undo" ? null : {
-      label: fmt(t(decision === "translate" ? "review.last.translate" : "review.last.ignore"),
-        { text: items[0].text }),
-      undo: () => decide(items, "undo"),
+  // Décision sur une ligne : par fichier ; « – » retire toute décision du texte. L'annulation
+  // remet la décision d'avant.
+  async function decideRow(row, decision) {
+    if ((row.decision || null) === (decision || null)) return;
+    const before = row.decision || null;
+    const entry = row.entry;
+    // Retrait : décisions par fichier et celle « dans tout le plugin » (import IA)
+    const apply = (value) => send("/api/review/decide", value
+      ? { items: decisionItems(entry, false), decision: value }
+      : { items: undoItems([{ ...entry, decision: "any" }]), decision: "undo" });
+    st.keep.add(row.id);
+    const label = fmt(t(decision === "translate" ? "review.last.translate"
+      : decision === "ignore" ? "review.last.ignore" : "review.last.reset"), { text: row.text });
+    const last = {
+      label,
+      undo: async () => afterWrite(await apply(before), before === "translate", null, row.id),
     };
-    await afterWrite(await send("/api/review/decide", { items, decision }), decision === "translate", last);
+    await afterWrite(await apply(decision), decision === "translate", last, row.id);
   }
 
-  async function rule(kind, name, arg, mode, remove) {
+  async function rule(kind, name, arg, mode, remove, ids = []) {
     const body = { kind, name, arg: kind === "function" ? arg : null, mode, remove };
     const label = kind === "function" ? functionLabel(name, arg) : `${name} =`;
+    for (const id of ids) st.keep.add(id);
     const last = remove ? null : {
       label: fmt(t(mode === "display" ? "review.last.always" : "review.last.never"), { name: label }),
       undo: () => rule(kind, name, arg, mode, true),
     };
     await afterWrite(await send("/api/review/rule", body), !remove && mode === "display", last);
-  }
-
-  // Liste dépliable dont l'état ouvert survit aux redessins (clé stable : texte ou fonction)
-  function remembered(key, attrs, ...children) {
-    return h("details", {
-      ...attrs,
-      open: st.open.has(key) || (key.startsWith("fn:") && st.expanded),
-      ontoggle: (event) => {
-        if (event.target.open) st.open.add(key);
-        else st.open.delete(key);
-        if (attrs.ontoggle) attrs.ontoggle(event);
-      },
-    }, ...children);
   }
 
   // -- extraits de code -----------------------------------------------------
@@ -162,6 +187,19 @@ export function renderReview(ctx) {
     } catch (e) {
       box.replaceChildren(h("p", { class: "warning" }, e.message));
     }
+  }
+
+  // Endroits d'un texte avec leur extrait de code
+  function placesList(entry) {
+    return h("ul", { class: "rv-places" }, ...entry.places.map((place) => {
+      const code = h("div", { class: "rv-code-box" });
+      fillCode(code, place.file, place.line);
+      return h("li", {},
+        h("span", { class: "muted" }, `${place.file}:${place.line}`),
+        place.owner ? h("span", { class: "muted rv-owner" }, " · ",
+          place.arg == null ? `${place.owner} =` : functionLabel(place.owner, place.arg)) : null,
+        code);
+    }));
   }
 
   // -- panneaux IA ----------------------------------------------------------
@@ -264,27 +302,56 @@ export function renderReview(ctx) {
       result);
   }
 
-  // -- onglets --------------------------------------------------------------
+  // -- filtres --------------------------------------------------------------
 
-  function drawTabs() {
-    const counts = st.data ? st.data.counts : { functions: 0, texts: 0 };
-    const tab = (id, label) => h("button", {
-      type: "button", class: "btn small" + (st.tab === id ? " primary" : ""),
-      "aria-pressed": String(st.tab === id),
-      onclick: () => {
-        st.tab = id;
-        drawTabs();
-        drawList();
-      },
-    }, label);
-    expandButton.hidden = st.tab !== "functions";
-    expandButton.textContent = t(st.expanded ? "review.collapse_all" : "review.expand_all");
-    expandButton.setAttribute("aria-pressed", String(st.expanded));
-    tabsBox.replaceChildren(
-      tab("functions", fmt(t("review.tab.functions"), { n: counts.functions })),
-      tab("texts", fmt(t("review.tab.texts"), { n: counts.texts })),
-      tab("decided", t("review.tab.decided")));
+  // Un filtre change : les lignes gardées pendant la session suivent de nouveau le filtre
+  function filtersChanged() {
+    st.keep.clear();
+    drawList();
   }
+
+  // Liste déroulante libellée ; la valeur courante est présélectionnée
+  function choice(id, label, value, options, onchange) {
+    const select = h("select", {
+      id, class: "input",
+      onchange: (event) => onchange(event.target.value),
+    }, ...options.map(([v, text]) => h("option", { value: v, selected: v === value }, text)));
+    return h("label", { class: "rv-filter", for: id }, h("span", {}, label), select);
+  }
+
+  function drawFilters() {
+    const rows = st.rows;
+    filtersBox.replaceChildren(
+      choice("rv-f-decision", t("review.col.decision"), st.decision, [
+        ["pending", t("review.opt.pending")],
+        ["translate", t("review.decided.translate")],
+        ["ignore", t("review.decided.ignore")],
+        ["all", t("review.opt.all")],
+      ], (value) => {
+        st.decision = value;
+        filtersChanged();
+      }),
+      choice("rv-f-file", t("review.filter.file"), st.file,
+        [["", t("review.opt.all_files")], ...fileOptions(rows).map((file) => [file, file])], (value) => {
+          st.file = value;
+          filtersChanged();
+        }),
+      choice("rv-f-fn", t("review.col.fn"), st.fn,
+        [["", t("review.opt.all_fns")], ...fnOptions(rows).map((fn) => [fn, fn])], (value) => {
+          st.fn = value;
+          filtersChanged();
+        }),
+      choice("rv-f-group", t("review.filter.group"), st.group, [
+        ["fn", t("review.col.fn")],
+        ["file", t("review.filter.file")],
+        ["none", t("review.opt.no_group")],
+      ], (value) => {
+        st.group = value;
+        drawList();
+      }));
+  }
+
+  // -- bandeau ----------------------------------------------------------------
 
   function drawBanner() {
     if (!st.data) {
@@ -295,7 +362,7 @@ export function renderReview(ctx) {
     const lines = [
       st.last && h("p", { class: "rv-last" }, st.last.label, " ",
         h("button", { type: "button", class: "btn small", disabled: busy(), onclick: st.last.undo },
-          t("review.undo"))),
+          t("review.cancel"))),
       st.banner && h("p", { class: "note" },
         t(prepared ? "review.banner.update" : "review.banner.prepare"), " ",
         h("button", {
@@ -306,159 +373,93 @@ export function renderReview(ctx) {
     messageBox.replaceChildren(...lines);
   }
 
-  // Décision déjà prise sur un texte : libellé + retour, à la place des boutons. Le retour
-  // retire la décision par fichier comme celle « dans tout le plugin »
-  function decidedTag(entry) {
-    const undo = [...decisionItems(entry, false), { text: entry.text, file: null }];
-    return h("span", { class: "rv-actions inline" },
-      h("span", { class: "rv-state" },
-        t(entry.decision === "translate" ? "review.state.translate" : "review.state.ignore")),
-      h("button", { type: "button", class: "btn small", disabled: busy(), onclick: () => decide(undo, "undo") },
-        t("review.undo")));
-  }
+  // -- tableau ----------------------------------------------------------------
 
-  function functionsList() {
-    const groups = filterFunctions(st.data.functions, st.query);
-    if (!st.data.functions.length) return h("p", { class: "note" }, t("review.no_function"));
-    if (!groups.length) return h("p", { class: "note" }, t("review.no_match"));
-    const disabled = busy();
-    const byId = new Map(st.data.texts.map((entry) => [entry.id, entry]));
-    // Un texte de la fonction : décision sur ce texte seul, à tous ses endroits (par fichier) ;
-    // décidé, il reste affiché grisé avec sa décision
-    const itemRow = (item) => {
-      const entry = byId.get(item.id);
-      const others = entry ? entry.places.length - 1 : 0;
-      let actions = null;
-      if (entry && entry.decision) {
-        actions = decidedTag(entry);
-      } else if (entry) {
-        actions = h("span", { class: "rv-actions inline" },
-          h("button", {
-            type: "button", class: "btn small", disabled,
-            onclick: () => decide(decisionItems(entry, false), "translate"),
-          }, t("review.translate")),
-          h("button", {
-            type: "button", class: "btn small", disabled,
-            onclick: () => decide(decisionItems(entry, false), "ignore"),
-          }, t("review.ignore")));
-      }
-      // h() ignore les enfants false / null
-      // Trois colonnes alignées : texte, endroit, décision
-      return h("li", { class: entry && entry.decision ? "rv-fn-text rv-done" : "rv-fn-text" },
-        h("span", { class: "rv-col-text" }, h("q", {}, item.text)),
-        h("span", { class: "rv-col-where muted" }, `${item.file}:${item.line}`,
-          others > 0 && h("span", { class: "rv-more" }, fmt(t("review.places_more"), { n: others }))),
-        h("span", { class: "rv-col-actions" }, actions));
-    };
-    // Boutons de la fonction sur sa ligne de titre, avec le nombre de textes qu'ils règlent
-    return h("ul", { class: "rv-items" }, ...groups.map((group) => h("li", {
-      class: group.count ? "rv-item" : "rv-item rv-done",
-    },
-      h("div", { class: "rv-head" },
-        h("code", { class: "rv-owner" }, functionLabel(group.name, group.arg)),
-        h("span", { class: "muted" }, fmt(t("review.fn.progress"), { n: group.count, total: group.total })),
-        h("span", { class: "rv-actions inline" },
-          h("button", {
-            type: "button", class: "btn small primary", disabled: disabled || !group.count,
-            onclick: () => rule("function", group.name, group.arg, "display", false),
-          }, fmt(t("review.fn.always_n"), { n: group.count })),
-          h("button", {
-            type: "button", class: "btn small", disabled: disabled || !group.count,
-            onclick: () => rule("function", group.name, group.arg, "ignore", false),
-          }, fmt(t("review.fn.never_n"), { n: group.count })))),
-      remembered(`fn:${group.name}:${group.arg}`, { class: "rv-snippet" },
-        h("summary", {}, fmt(t("review.fn.texts"), { n: group.total })),
-        h("ul", { class: "rv-examples rv-grid" },
-          h("li", { class: "rv-fn-text rv-grid-head", "aria-hidden": "true" },
-            h("span", {}, t("review.col.text")), h("span", {}, t("review.col.where")),
-            h("span", { class: "rv-col-actions" }, t("review.col.decision"))),
-          ...group.items.map(itemRow))))));
-  }
-
-  function textRow(entry) {
-    const everywhere = h("input", { type: "checkbox", id: `rv-all-${entry.id}` });
-    const placesBox = h("ul", { class: "rv-places" });
-    const places = remembered(`tx:${entry.text}`, {
-      class: "rv-snippet",
-      ontoggle: (event) => {
-        if (!event.target.open || placesBox.childElementCount) return;
-        placesBox.append(...entry.places.map((place) => {
-          const code = h("div", { class: "rv-code-box" });
-          fillCode(code, place.file, place.line);
-          return h("li", {},
-            h("span", { class: "muted" }, `${place.file}:${place.line}`),
-            place.owner ? h("span", { class: "muted rv-owner" }, " · ",
-              place.arg === null ? `${place.owner} =` : functionLabel(place.owner, place.arg)) : null,
-            code);
-        }));
-      },
-    }, h("summary", {}, t("review.show_places")), placesBox);
-    const disabled = busy();
-    if (entry.decision) {
-      return h("li", { class: "rv-item rv-done" },
-        h("div", { class: "rv-head" },
-          h("q", { class: "rv-text" }, entry.text),
-          h("span", { class: "muted" }, fmt(t("review.places"), { n: entry.places.length })),
-          decidedTag(entry)),
-        places);
-    }
-    return h("li", { class: "rv-item" },
-      h("div", { class: "rv-head" },
-        h("q", { class: "rv-text" }, entry.text),
-        h("span", { class: "muted" }, fmt(t("review.places"), { n: entry.places.length }))),
-      places,
-      h("div", { class: "rv-actions" },
-        h("button", {
-          type: "button", class: "btn small primary", disabled,
-          onclick: () => decide(decisionItems(entry, everywhere.checked), "translate"),
-        }, t("review.translate")),
-        h("button", {
-          type: "button", class: "btn small", disabled,
-          onclick: () => decide(decisionItems(entry, everywhere.checked), "ignore"),
-        }, t("review.ignore")),
-        h("span", { class: "rv-scope" }, everywhere,
-          h("label", { for: everywhere.id }, t("review.everywhere")))));
-  }
-
-  function textsList() {
-    const entries = filterTexts(st.data.texts, st.query);
-    if (!st.data.texts.length) return h("p", { class: "note" }, t("review.none"));
-    if (!entries.length) return h("p", { class: "note" }, t("review.no_match"));
-    return h("ul", { class: "rv-items" }, ...entries.map(textRow));
-  }
-
-  function decidedList() {
-    const d = st.data.decided;
-    const disabled = busy();
-    const decisionRows = (entries) => entries.map((entry) => h("li", { class: "rv-item" },
-      h("q", { class: "rv-text" }, entry.text), " ",
-      h("span", { class: "muted" }, entry.file || t("review.all_files")), " ",
+  // En-tête de colonne triable : un clic trie, un second inverse
+  function sortHeader(key, label) {
+    const active = st.sort.key === key;
+    const ariaSort = active ? (st.sort.dir === 1 ? "ascending" : "descending") : "none";
+    return h("th", { scope: "col", "aria-sort": ariaSort },
       h("button", {
-        type: "button", class: "btn small", disabled,
-        onclick: () => decide([{ text: entry.text, file: entry.file || null }], "undo"),
-      }, t("review.undo"))));
-    const functionRows = (rules, mode) => Object.entries(rules).flatMap(([name, args]) =>
-      args.map((arg) => h("li", { class: "rv-item" },
-        h("code", {}, functionLabel(name, arg)), " ",
+        type: "button", class: "rv-sort",
+        onclick: () => {
+          st.sort = { key, dir: active ? -st.sort.dir : 1 };
+          drawList();
+        },
+      }, label, active ? (st.sort.dir === 1 ? " ▲" : " ▼") : ""));
+  }
+
+  // Sélecteur à trois positions : – (à décider) / Traduire / Non
+  function decisionSwitch(row, disabled) {
+    const option = (value, text, label) => h("button", {
+      type: "button", class: "rv-seg-btn", disabled,
+      "aria-pressed": String((row.decision || null) === value), "aria-label": label,
+      onclick: () => decideRow(row, value),
+    }, text);
+    return h("span", { class: "rv-seg", role: "group", "aria-label": t("review.col.decision") },
+      option(null, "–", t("review.opt.pending")),
+      option("translate", t("review.translate"), t("review.translate")),
+      option("ignore", t("review.seg.no"), t("review.ignore")));
+  }
+
+  function rowLines(row, disabled) {
+    const open = st.open.has(row.id);
+    const owner = ownerLabel(row);
+    const line = h("tr", { class: row.decision ? "rv-row rv-done" : "rv-row", "data-id": row.id },
+      h("td", { class: "rv-c-text" }, h("q", {}, row.text)),
+      h("td", { class: "rv-c-fn" }, owner && h("code", {}, owner)),
+      h("td", { class: "rv-c-where muted" }, `${row.file}:${row.line}`,
+        row.others > 0 && h("span", { class: "rv-more" }, fmt(t("review.places_more"), { n: row.others }))),
+      h("td", { class: "rv-c-decision" }, decisionSwitch(row, disabled)),
+      h("td", { class: "rv-c-more" },
         h("button", {
-          type: "button", class: "btn small", disabled, onclick: () => rule("function", name, arg, mode, true),
-        }, t("review.undo")))));
-    const propertyRows = d.properties.map((name) => h("li", { class: "rv-item" },
-      h("code", {}, `${name} =`), " ",
-      h("button", {
-        type: "button", class: "btn small", disabled, onclick: () => rule("property", name, null, "display", true),
-      }, t("review.undo"))));
-    // Section vide : false, retiré par filter(Boolean)
-    const section = (title, rows) => rows.length > 0
-      && h("section", { class: "rv-decided" }, h("h3", {}, title), h("ul", { class: "rv-items" }, ...rows));
-    const sections = [
-      section(t("review.decided.translate"), decisionRows(d.translate)),
-      section(t("review.decided.ignore"), decisionRows(d.ignore)),
-      section(t("review.decided.functions"), functionRows(d.functions, "display")),
-      section(t("review.decided.ignored_functions"), functionRows(d.ignored_functions, "ignore")),
-      section(t("review.decided.properties"), propertyRows),
-    ].filter(Boolean);
-    return sections.length ? h("div", {}, ...sections) : h("p", { class: "note" }, t("review.decided.none"));
+          type: "button", class: "btn small", "aria-expanded": String(open), title: t("review.show_places"),
+          "aria-label": `${t("review.show_places")} : ${row.text}`,
+          onclick: () => {
+            if (open) st.open.delete(row.id);
+            else st.open.add(row.id);
+            drawList();
+          },
+        }, open ? "▾ " : "▸ ", t("review.code"))));
+    if (!open) return [line];
+    return [line, h("tr", { class: "rv-detail" }, h("td", { colspan: String(COLUMNS) }, placesList(row.entry)))];
+  }
+
+  function groupLines(group, disabled) {
+    if (st.group === "none") return group.rows.flatMap((row) => rowLines(row, disabled));
+    const closed = st.closed.has(group.key);
+    let label = group.label;
+    if (st.group === "fn") label = group.rule ? functionLabel(group.rule.name, group.rule.arg) : t("review.group.nofn");
+    const fnRule = group.rule;
+    const ids = group.rows.map((row) => row.id);
+    const head = h("tr", { class: "rv-group" },
+      h("td", { colspan: String(COLUMNS) },
+        h("button", {
+          type: "button", class: "rv-group-toggle", "aria-expanded": String(!closed),
+          onclick: () => {
+            if (closed) st.closed.delete(group.key);
+            else st.closed.add(group.key);
+            drawList();
+          },
+        }, closed ? "▸ " : "▾ ", st.group === "fn" && group.rule ? h("code", {}, label) : label),
+        h("span", { class: "muted" }, " — ", fmt(t("review.fn.progress"), { n: group.pending, total: group.total })),
+        fnRule && h("span", { class: "rv-actions inline" },
+          h("button", {
+            type: "button", class: "btn small primary", disabled: disabled || !fnRule.pending,
+            onclick: () => rule("function", fnRule.name, fnRule.arg, "display", false, ids),
+          }, fmt(t("review.fn.always_n"), { n: fnRule.pending })),
+          h("button", {
+            type: "button", class: "btn small", disabled: disabled || !fnRule.pending,
+            onclick: () => rule("function", fnRule.name, fnRule.arg, "ignore", false, ids),
+          }, fmt(t("review.fn.never_n"), { n: fnRule.pending })))));
+    if (closed) return [head];
+    return [head, ...group.rows.flatMap((row) => rowLines(row, disabled))];
+  }
+
+  // Lignes affichées : filtrées puis triées
+  function shownRows() {
+    const filters = { query: st.query, decision: st.decision, file: st.file, fn: st.fn };
+    return sortRows(filterRows(st.rows, filters, st.keep), st.sort);
   }
 
   function drawList() {
@@ -471,12 +472,29 @@ export function renderReview(ctx) {
       return;
     }
     drawBanner();
-    const lists = { functions: functionsList, texts: textsList, decided: decidedList };
-    listBox.replaceChildren(lists[st.tab]());
+    if (!st.rows.length) {
+      listBox.replaceChildren(h("p", { class: "note" }, t("review.none")));
+      return;
+    }
+    const rows = shownRows();
+    if (!rows.length) {
+      listBox.replaceChildren(h("p", { class: "note" }, t("review.no_match")));
+      return;
+    }
+    const disabled = busy();
+    const groups = groupRows(rows, st.group, st.data.functions);
+    listBox.replaceChildren(h("table", { class: "rv-table" },
+      h("thead", {}, h("tr", {},
+        sortHeader("text", t("review.col.text")),
+        sortHeader("fn", t("review.col.fn")),
+        sortHeader("where", t("review.col.where")),
+        sortHeader("decision", t("review.col.decision")),
+        h("th", { scope: "col" }, h("span", { class: "sr-only" }, t("review.show_places"))))),
+      h("tbody", {}, ...groups.flatMap((group) => groupLines(group, disabled)))));
   }
 
   function draw() {
-    drawTabs();
+    drawFilters();
     drawList();
   }
 
@@ -489,7 +507,7 @@ export function renderReview(ctx) {
       h("h1", {}, t("review.title"))),
     h("p", { class: "muted" }, t("review.intro")),
     ctx.state.busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
-    h("div", { class: "rv-toolbar" }, tabsBox, expandButton, search, exportButton, importButton),
+    h("div", { class: "rv-toolbar" }, search, filtersBox, exportButton, importButton),
     panelBox,
     messageBox,
     listBox,

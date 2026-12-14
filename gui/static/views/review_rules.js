@@ -24,27 +24,13 @@ function needleOf(query) {
   return String(query || "").trim().toLowerCase();
 }
 
-// Vues à onglets (retirées avec elles) : texte ou fichier d'un endroit / nom ou texte de fonction
-export function filterTexts(texts, query) {
-  const needle = needleOf(query);
-  if (!needle) return texts.slice();
-  return texts.filter((entry) => entry.text.toLowerCase().includes(needle)
-    || entry.places.some((place) => place.file.toLowerCase().includes(needle)));
-}
-
-export function filterFunctions(functions, query) {
-  const needle = needleOf(query);
-  if (!needle) return functions.slice();
-  return functions.filter((group) => group.name.toLowerCase().includes(needle)
-    || group.items.some((item) => item.text.toLowerCase().includes(needle)));
-}
-
 // Clé « fonction·rang » d'un endroit, "" s'il n'est pas un argument de fonction
 function fnOf(place) {
   return place.owner != null && place.arg != null ? `${place.owner}·${place.arg}` : "";
 }
 
-const collator = new Intl.Collator("fr", { sensitivity: "base" });
+// Ordre « naturel » : accents ignorés, nombres comparés par valeur (2 avant 10)
+const collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
 
 // Une ligne par texte distinct : premier endroit, première fonction qui le reçoit
 export function rowsOf(data) {

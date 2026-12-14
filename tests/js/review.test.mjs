@@ -80,6 +80,9 @@ assert.deepEqual(ids(sortRows(rows, { key: "where", dir: 1 })), ["T3", "T5", "T1
 assert.deepEqual(ids(sortRows(rows, { key: "decision", dir: 1 })), ["T1", "T2", "T3", "T5", "T4"]);
 assert.deepEqual(ids(sortRows(rows, { key: "fn", dir: 1 })), ["T2", "T4", "T3", "T1", "T5"]);
 assert.deepEqual(ids(rows), ["T1", "T2", "T3", "T4", "T5"]); // tri sans effet sur l'entrée
+// ordre naturel : « label 2 » avant « label 10 »
+assert.deepEqual(sortRows([{ id: "a", text: "label 10" }, { id: "b", text: "label 2" }], { key: "text", dir: 1 })
+  .map((row) => row.id), ["b", "a"]);
 
 // groupRows : par fonction (sans fonction en dernier, compteur de règle du serveur), fichier, aucun
 const byFn = groupRows(rows, "fn", data.functions);

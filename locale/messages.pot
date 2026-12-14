@@ -6666,23 +6666,11 @@ msgid "Analyse du code…"
 msgstr ""
 
 #: gui/api.py
-msgid "Filtrer par texte ou par fichier"
-msgstr ""
-
-#: gui/api.py
-msgid "Décidés"
-msgstr ""
-
-#: gui/api.py
 msgid "{name} (arg. {arg})"
 msgstr ""
 
 #: gui/api.py
 msgid "Ne pas traduire"
-msgstr ""
-
-#: gui/api.py
-msgid "dans tout le plugin"
 msgstr ""
 
 #: gui/api.py
@@ -6722,10 +6710,6 @@ msgid "Aucune décision pour l'instant."
 msgstr ""
 
 #: gui/api.py
-msgid "tout le plugin"
-msgstr ""
-
-#: gui/api.py
 msgid "Revenir sur ce choix"
 msgstr ""
 
@@ -6755,22 +6739,6 @@ msgstr ""
 
 #: gui/review_export.py
 msgid "identifiant inconnu"
-msgstr ""
-
-#: gui/api.py
-msgid "Par fonction ({n})"
-msgstr ""
-
-#: gui/api.py
-msgid "Par texte ({n})"
-msgstr ""
-
-#: gui/api.py
-msgid "Aucune fonction ne reçoit de texte à vérifier."
-msgstr ""
-
-#: gui/api.py
-msgid "{n} endroit(s)"
 msgstr ""
 
 #: gui/api.py
@@ -6818,19 +6786,7 @@ msgid "manifeste invalide"
 msgstr ""
 
 #: gui/api.py
-msgid "Textes ({n})"
-msgstr ""
-
-#: gui/api.py
 msgid "+{n} autre(s) endroit(s)"
-msgstr ""
-
-#: gui/api.py
-msgid "Tout déplier"
-msgstr ""
-
-#: gui/api.py
-msgid "Tout replier"
 msgstr ""
 
 #: gui/api.py
@@ -6862,14 +6818,6 @@ msgid "Ne jamais traduire ({n})"
 msgstr ""
 
 #: gui/api.py
-msgid "à traduire"
-msgstr ""
-
-#: gui/api.py
-msgid "à ne pas traduire"
-msgstr ""
-
-#: gui/api.py
 msgid "Texte"
 msgstr ""
 
@@ -6879,4 +6827,48 @@ msgstr ""
 
 #: gui/api.py
 msgid "Décision"
+msgstr ""
+
+#: gui/api.py
+msgid "Rechercher un texte, un fichier, une fonction"
+msgstr ""
+
+#: gui/api.py
+msgid "Fonction"
+msgstr ""
+
+#: gui/api.py
+msgid "Grouper par"
+msgstr ""
+
+#: gui/api.py
+msgid "À décider"
+msgstr ""
+
+#: gui/api.py
+msgid "Toutes"
+msgstr ""
+
+#: gui/api.py
+msgid "Tous les fichiers"
+msgstr ""
+
+#: gui/api.py
+msgid "Toutes les fonctions"
+msgstr ""
+
+#: gui/api.py
+msgid "Aucun"
+msgstr ""
+
+#: gui/api.py
+msgid "code"
+msgstr ""
+
+#: gui/api.py
+msgid "Sans fonction (return, variables…)"
+msgstr ""
+
+#: gui/api.py
+msgid "« {text} » : à décider."
 msgstr ""

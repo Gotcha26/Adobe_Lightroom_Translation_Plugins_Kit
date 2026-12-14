@@ -278,54 +278,59 @@ pre.src {
 .tok-number { color: var(--tok-number); }
 .tok-loc-key { color: var(--tok-loc-key); font-weight: 600; }
 
-/* Page « À vérifier » (#51) */
-.rv-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
-.rv-toolbar .input[type="search"] { flex: 1; min-width: 180px; }
-.rv-tabs { display: flex; gap: 6px; }
+/* Page « À vérifier » (#51) : tableau unique */
+.rv-toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 12px 0; }
+.rv-toolbar .input[type="search"] { flex: 1; min-width: 220px; }
+.rv-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.rv-filter { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--muted); }
+.rv-filter select { max-width: 16rem; padding: 4px 6px; font-size: 0.9rem; }
 .rv-message:empty { display: none; }
-.rv-message { margin-bottom: 12px; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 6px 0; }
+.rv-message { margin-bottom: 12px; position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 6px 0; }
 .rv-last { margin: 0 0 4px; }
 .rv-message:focus { outline: none; }
-.rv-list > .rv-items { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 0 16px; }
-.rv-list > .rv-items > .rv-item:first-child { border-top: 0; }
-.rv-items { list-style: none; margin: 0; padding: 0; }
-.rv-item { border-top: 1px solid var(--border); padding: 10px 0; }
-.rv-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; }
-.rv-text { font-weight: 600; }
 .rv-owner { font-family: ui-monospace, Consolas, monospace; }
-.rv-snippet > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; margin: 4px 0; }
 pre.rv-code {
   margin: 4px 0; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
   padding: 6px 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; line-height: 1.5; tab-size: 4;
 }
-.rv-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
-.rv-scope { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); font-size: 0.9rem; }
-.rv-decided h3 { margin: 16px 0 4px; }
+.rv-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rv-actions.inline { display: inline-flex; margin: 0 0 0 12px; vertical-align: middle; }
 .rv-panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 16px; margin-bottom: 12px; }
 .rv-panel .actions { margin-top: 8px; }
 .rv-ai-result:empty { display: none; }
-.rv-examples, .rv-places, .rv-rejected { margin: 4px 0; padding-left: 20px; }
+.rv-places, .rv-rejected { margin: 4px 0; padding-left: 20px; }
 .rv-places > li { margin: 6px 0; }
-.rv-actions.inline { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; }
-.rv-done { opacity: 0.55; }
-.rv-done .rv-actions button { opacity: 1; }
-.rv-state { font-style: italic; color: var(--muted); margin-right: 6px; }
-.rv-head .rv-actions.inline { margin-left: auto; }
-/* Textes d'une fonction : tableau à trois colonnes (texte, endroit, décision) */
-.rv-grid { list-style: none; padding: 0; margin: 6px 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.rv-fn-text {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, 16rem) 16rem; gap: 12px;
-  align-items: center; padding: 5px 10px; border-top: 1px solid var(--border);
+.rv-table {
+  width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); font-size: 0.92rem;
 }
-.rv-fn-text:nth-child(even) { background: var(--surface-2); }
-.rv-grid-head { border-top: 0; font-size: 0.85rem; color: var(--muted); font-weight: 600; background: var(--surface); }
-.rv-col-text { overflow-wrap: anywhere; }
-.rv-col-where { font-size: 0.9rem; overflow-wrap: anywhere; }
-.rv-more { display: block; font-size: 0.85rem; }
-.rv-col-actions { justify-self: end; display: flex; gap: 6px; align-items: center; }
-.rv-col-actions .rv-actions.inline { margin: 0; }
+.rv-table th, .rv-table td { border-bottom: 1px solid var(--border); padding: 5px 8px; text-align: left; vertical-align: middle; }
+.rv-table thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); font-weight: 600; white-space: nowrap; }
+.rv-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.rv-sort:hover { color: var(--accent); }
+.rv-group td { background: var(--surface-2); font-weight: 600; }
+.rv-group-toggle { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.rv-c-text { overflow-wrap: anywhere; }
+.rv-c-fn code { font-size: 0.85rem; overflow-wrap: break-word; }
+.rv-c-where { font-size: 0.88rem; overflow-wrap: anywhere; }
+.rv-c-decision, .rv-c-more { white-space: nowrap; width: 1%; }
+.rv-more { display: block; font-size: 0.82rem; }
+.rv-done > td { opacity: 0.5; }
+.rv-done > td.rv-c-decision { opacity: 0.85; }
+.rv-detail > td { background: var(--bg); }
+/* Sélecteur à trois positions : – / Traduire / Non */
+.rv-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.rv-seg-btn {
+  background: var(--surface); color: var(--text); border: 0; border-left: 1px solid var(--border);
+  padding: 2px 9px; font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+.rv-seg-btn:first-child { border-left: 0; }
+.rv-seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.rv-seg-btn:first-child[aria-pressed="true"] { background: var(--surface-2); color: var(--text); font-weight: 600; }
+.rv-seg-btn:disabled { cursor: not-allowed; opacity: 0.6; }
 @media (max-width: 800px) {
-  .rv-fn-text { grid-template-columns: 1fr; gap: 4px; }
-  .rv-col-actions { justify-self: start; }
-  .rv-grid-head { display: none; }
+  .rv-table thead { display: none; }
+  .rv-table tr.rv-row { display: grid; grid-template-columns: 1fr auto; }
+  .rv-table tr.rv-row > td { border-bottom: 0; }
 }
+

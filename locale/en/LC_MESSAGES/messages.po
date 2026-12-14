@@ -7047,24 +7047,12 @@ msgid "Analyse du code…"
 msgstr "Analysing the code…"
 
 #: gui/api.py
-msgid "Filtrer par texte ou par fichier"
-msgstr "Filter by text or file"
-
-#: gui/api.py
-msgid "Décidés"
-msgstr "Decided"
-
-#: gui/api.py
 msgid "{name} (arg. {arg})"
 msgstr "{name} (arg. {arg})"
 
 #: gui/api.py
 msgid "Ne pas traduire"
 msgstr "Do not translate"
-
-#: gui/api.py
-msgid "dans tout le plugin"
-msgstr "in the whole plugin"
 
 #: gui/api.py
 msgid "Décision enregistrée"
@@ -7103,10 +7091,6 @@ msgid "Aucune décision pour l'instant."
 msgstr "No decision yet."
 
 #: gui/api.py
-msgid "tout le plugin"
-msgstr "whole plugin"
-
-#: gui/api.py
 msgid "Revenir sur ce choix"
 msgstr "Undo this choice"
 
@@ -7137,22 +7121,6 @@ msgstr "text changed"
 #: gui/review_export.py
 msgid "identifiant inconnu"
 msgstr "unknown identifier"
-
-#: gui/api.py
-msgid "Par fonction ({n})"
-msgstr "By function ({n})"
-
-#: gui/api.py
-msgid "Par texte ({n})"
-msgstr "By text ({n})"
-
-#: gui/api.py
-msgid "Aucune fonction ne reçoit de texte à vérifier."
-msgstr "No function receives a text to review."
-
-#: gui/api.py
-msgid "{n} endroit(s)"
-msgstr "{n} place(s)"
 
 #: gui/api.py
 msgid "Voir les endroits et le code"
@@ -7199,20 +7167,8 @@ msgid "manifeste invalide"
 msgstr "invalid manifest"
 
 #: gui/api.py
-msgid "Textes ({n})"
-msgstr "Texts ({n})"
-
-#: gui/api.py
 msgid "+{n} autre(s) endroit(s)"
 msgstr "+{n} other place(s)"
-
-#: gui/api.py
-msgid "Tout déplier"
-msgstr "Expand all"
-
-#: gui/api.py
-msgid "Tout replier"
-msgstr "Collapse all"
 
 #: gui/api.py
 msgid "« {text} » : à traduire."
@@ -7243,14 +7199,6 @@ msgid "Ne jamais traduire ({n})"
 msgstr "Never translate ({n})"
 
 #: gui/api.py
-msgid "à traduire"
-msgstr "to translate"
-
-#: gui/api.py
-msgid "à ne pas traduire"
-msgstr "not to translate"
-
-#: gui/api.py
 msgid "Texte"
 msgstr "Text"
 
@@ -7261,3 +7209,47 @@ msgstr "Place"
 #: gui/api.py
 msgid "Décision"
 msgstr "Decision"
+
+#: gui/api.py
+msgid "Rechercher un texte, un fichier, une fonction"
+msgstr "Search a text, a file, a function"
+
+#: gui/api.py
+msgid "Fonction"
+msgstr "Function"
+
+#: gui/api.py
+msgid "Grouper par"
+msgstr "Group by"
+
+#: gui/api.py
+msgid "À décider"
+msgstr "To decide"
+
+#: gui/api.py
+msgid "Toutes"
+msgstr "All"
+
+#: gui/api.py
+msgid "Tous les fichiers"
+msgstr "All files"
+
+#: gui/api.py
+msgid "Toutes les fonctions"
+msgstr "All functions"
+
+#: gui/api.py
+msgid "Aucun"
+msgstr "None"
+
+#: gui/api.py
+msgid "code"
+msgstr "code"
+
+#: gui/api.py
+msgid "Sans fonction (return, variables…)"
+msgstr "No function (return, variables…)"
+
+#: gui/api.py
+msgid "« {text} » : à décider."
+msgstr "\"{text}\": to decide."
