@@ -17,7 +17,7 @@ toujours `{"error": <message traduit>}`. Le flux SSE des jobs est servi par gui.
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-14
+Date : 2026-12-15
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -350,6 +350,7 @@ UI_STRINGS = {
     "review.reason.command": N_("ligne de commande"),
     "review.reason.template": N_("gabarit"),
     "review.reason.sql": N_("ordre de tri SQL"),
+    "review.reason.system": N_("argument d'une fonction système de Lua (os, io)"),
     "review.reason.log": N_("argument de {fn} : journal seulement ({where})"),
     "review.reason.compare": N_("argument de {fn} : comparaison seulement ({where})"),
     "review.reason.unused": N_("argument de {fn} : inutilisé ({where})"),

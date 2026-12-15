@@ -97,3 +97,9 @@ def test_local_function_of_another_file_does_not_decide(tmp_path):
     extractor.extract_all()
     assert _texts(extractor.to_review) == ["Upload finished successfully"]
     assert _texts(extractor.auto_ignored) == ["Debug only"]
+
+
+def test_system_function_argument_is_auto_ignored(tmp_path):
+    extractor = _run(tmp_path, 'local user = os.getenv("USERNAME")\n')
+    [item] = extractor.auto_ignored
+    assert item.reason == {"kind": "system", "function": "os.getenv", "file": None, "line": None}

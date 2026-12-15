@@ -7417,3 +7417,7 @@ msgstr "Show"
 #: gui/api.py
 msgid "affiché ({where})"
 msgstr "shown ({where})"
+
+#: tools/extractor/report.py
+msgid "argument d'une fonction système de Lua (os, io)"
+msgstr "argument of a Lua system function (os, io)"

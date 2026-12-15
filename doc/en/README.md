@@ -422,9 +422,10 @@ Keyboard shortcuts (outside input fields; `?` or the "Keyboard shortcuts" button
 | / | Go to the search box |
 | ? | Show / hide the help |
 
-**Auto-ignored**: a text that would be to review but cannot be displayed does not reach the list. Two kinds of evidence:
+**Auto-ignored**: a text that would be to review but cannot be displayed does not reach the list. Three kinds of evidence:
 
-- its shape: format without words (`%.1f`, `%%%02X`), identifier with `_` (`LR_size_maxWidth`), path or address template (`C:/Program Files/…`, `%s/picture.php?/%s`), file type (`video/mp4`), command line (` --log-file "`, ` 2>nul`), template (`{{title}}`, `<nil>`), SQL sort order (`rank ASC`);
+- its shape: format without words (`%.1f`, `%%%02X`, date format `%Y-%m-%d %H:%M`), identifier with `_` (`LR_size_maxWidth`), path or address template (`C:/Program Files/…`, `%s/picture.php?/%s`), file type (`video/mp4`), command line (` --log-file "`, ` 2>nul`, `winget install …`), template (`{{title}}`, `<nil>`), SQL sort order (`rank ASC`);
+- an argument of a Lua system function (`os.date`, `os.getenv`, `io.open`…);
 - the plugin function receiving it: the tool reads its definition and follows the argument; if it only goes to the log (`log:info`…), only to a comparison (`value == mode`) or nowhere, the text is ignored. The function is found by its exact name (`utils.handleError`); a call through `self:` or an alias leaves the text to review.
 
 The page gives their count under the introduction, and the "Auto-ignored" Decision filter shows them, greyed out, with their reason ("argument of PiwigoAPI.withTokenRetry: log only (PiwigoAPI.lua:2441)"). **Translate** on one of these rows recovers a mistake: the decision wins over the auto-ignore. The extraction report lists them too ("AUTO-IGNORED" section).
