@@ -7086,34 +7086,6 @@ msgstr "Show the places and the code"
 msgid "Fonctions dont le texte n'est jamais traduit"
 msgstr "Functions whose text is never translated"
 
-#: gui/api.py
-msgid "L'agent trie seulement : pour chaque fonction et chaque texte, il indique s'il s'agit d'un texte affiché. Il ne traduit rien."
-msgstr "The agent only sorts: for each function and each text, it says whether it is displayed text. It translates nothing."
-
-#: gui/api.py
-msgid "Blocs par fichier (0 = tout)"
-msgstr "Blocks per file (0 = all)"
-
-#: gui/api.py
-msgid "{n} fichier(s), {blocks} blocs, écrits dans :"
-msgstr "{n} file(s), {blocks} blocks, written to:"
-
-#: gui/api.py
-msgid "Importer une réponse"
-msgstr "Import an answer"
-
-#: gui/api.py
-msgid "Collez ici la réponse de l'IA, ou un chemin de fichier par ligne"
-msgstr "Paste the AI answer here, or one file path per line"
-
-#: gui/api.py
-msgid "{applied} décisions appliquées, {empty} vides, {rejected} refusées"
-msgstr "{applied} decisions applied, {empty} empty, {rejected} refused"
-
-#: gui/api.py
-msgid "{id} : {reason}"
-msgstr "{id}: {reason}"
-
 #: gui/review_export.py
 msgid "fonction modifiée"
 msgstr "function changed"
@@ -7443,10 +7415,6 @@ msgid "{n} texte(s) à décider (voir l'étape Trier)"
 msgstr "{n} text(s) to decide (see the Sort step)"
 
 #: gui/api.py
-msgid "{n} texte(s) à décider affiché(s) seront exportés"
-msgstr "{n} displayed text(s) to decide will be exported"
-
-#: gui/api.py
 msgid "{n} texte(s) à traduire attendent « Mettre à jour » (étape 3)."
 msgstr "{n} text(s) to translate are waiting for \"Update\" (step 3)."
 
@@ -7465,3 +7433,11 @@ msgstr "{n} text(s) to translate are waiting for \"Prepare\" to enter the plugin
 #: gui/api.py
 msgid "Étape {n}"
 msgstr "Step {n}"
+
+#: gui/api.py
+msgid "Actions"
+msgstr "Actions"
+
+#: gui/api.py
+msgid "Filtrer"
+msgstr "Filter"

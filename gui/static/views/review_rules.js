@@ -186,19 +186,6 @@ export function moveIndex(index, delta, length) {
   return Math.min(Math.max(index + delta, 0), length - 1);
 }
 
-// Blocs par fichier tirés de la saisie : entier >= 0 (partie entière ; vide, négatif ou
-// illisible → 0, un seul fichier) — le serveur refuse tout autre nombre
-export function chunkValue(text) {
-  const value = Number.parseInt(String(text), 10);
-  return Number.isFinite(value) && value > 0 ? value : 0;
-}
-
-// Textes à envoyer à l'agent de tri : ceux des lignes données encore à décider (les
-// décidés et les écartés d'office ne repartent pas)
-export function exportTexts(rows) {
-  return rows.filter((row) => !row.decision).map((row) => row.text);
-}
-
 // Action globale : une décision par fichier pour chaque texte encore à décider de la liste
 export function bulkItems(entries) {
   return entries.filter((entry) => !entry.decision).flatMap((entry) => decisionItems(entry, false));

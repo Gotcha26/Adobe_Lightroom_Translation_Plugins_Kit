@@ -1,11 +1,11 @@
 // Nom du fichier : ai_panel.js
 //
 // Description :
-// Briques communes des allers-retours avec une IA, partagées par l'éditeur de traduction
-// (translate.js) et la page de tri (review.js) : résultat d'un export (phrase, chemin du
+// Briques de l'aller-retour avec une IA de l'éditeur de traduction (translate.js), seul
+// endroit où il se fait — une fois, à la fin du parcours : résultat d'un export (phrase, chemin du
 // dossier en lecture seule, Copier, Ouvrir le dossier) et panneau d'import (zone de collage
 // qui accepte la réponse elle-même ou un chemin de fichier par ligne, bouton d'envoi,
-// résultat ou erreur). Chaque page garde ses routes et ses textes.
+// résultat ou erreur). La vue fournit ses routes et ses textes.
 //
 // Date : 2026-12-15
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit

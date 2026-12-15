@@ -187,13 +187,29 @@ code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 
 /* Éditeur de traduction */
 .link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; }
-.tr-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+/* Zones nommées d'une barre d'outils : « Filtrer » (neutre) et « Actions » (accent) */
+.zone {
+  min-width: 0; margin: 0 0 12px; padding: 6px 12px 10px; background: var(--surface);
+  border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 8px;
+}
+.zone > legend {
+  padding: 0 6px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--muted);
+}
+.zone-actions { border-left-color: var(--accent); }
+.zone-actions > legend { color: var(--accent); }
+.zone-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.zone-sep { align-self: stretch; width: 1px; background: var(--border); margin: 0 4px; }
+.zone .rv-toolbar { margin: 0; }
+.zone .rv-bar:last-child { margin-bottom: 0; }
+.zone .zone-row + .rv-bars { margin-top: 8px; }
+.tr-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin-bottom: 12px; }
+.tr-toolbar .zone { margin: 0; }
+.tr-toolbar .zone-filters { flex: 1 1 420px; }
 .tr-filters { display: flex; gap: 6px; }
 .tr-toolbar .input[type="search"] { flex: 1; min-width: 180px; }
 .tr-progress { display: flex; align-items: center; gap: 8px; }
 .tr-progress progress { width: 140px; accent-color: var(--success); }
-.tr-save { display: flex; gap: 8px; margin-left: auto; }
-.tr-ai-buttons { display: flex; gap: 8px; }
 .tr-ai { margin-bottom: 12px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
 .tr-ai .field { margin-bottom: 8px; }
 .tr-ai-result:not(:empty) { margin-top: 12px; }

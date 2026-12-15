@@ -130,6 +130,8 @@ UI_STRINGS = {
                       "fichiers de traduction avec le code."),
     "update.waiting": N_("{n} texte(s) triés « à traduire » à faire entrer dans le plugin."),
     "step.label": N_("Étape {n}"),
+    "zone.filters": N_("Filtrer"),
+    "zone.actions": N_("Actions"),
     "update.disabled": N_("Ce plugin n'est pas encore préparé : utilisez Préparer mon plugin"),
     "translate.title": N_("Traduire"),
     "translate.desc": N_("Ouvre l'éditeur de traductions d'une langue installée."),
@@ -301,7 +303,6 @@ UI_STRINGS = {
     "review.tile.done": N_("Tri terminé : aucun texte à décider."),
     "review.tile.waiting": N_("{n} texte(s) à traduire attendent « Mettre à jour » (étape 3)."),
     "review.tile.waiting_prepare": N_("{n} texte(s) à traduire attendent « Préparer » (étape 1)."),
-    "review.export.rows": N_("{n} texte(s) à décider affiché(s) seront exportés"),
     "review.open_file": N_("Ouvrir le fichier à cet endroit"),
     "review.src.missing": N_("Ce texte n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."),
     "tr.waiting": N_("{n} texte(s) n'apparaissent pas encore ici : ils sont à trier ou attendent « Mettre à jour »."),
@@ -390,16 +391,6 @@ UI_STRINGS = {
     "review.places_more": N_("+{n} autre(s) endroit(s)"),
     "review.show_places": N_("Voir les endroits et le code"),
     "review.decided.ignored_functions": N_("Fonctions dont le texte n'est jamais traduit"),
-    "review.export": N_("Exporter pour une IA"),
-    "review.export.desc": N_("L'agent trie seulement : pour chaque fonction et chaque texte, il indique s'il s'agit d'un texte affiché. Il ne traduit rien."),
-    "review.export.chunk": N_("Blocs par fichier (0 = tout)"),
-    "review.export.send": N_("Écrire le fichier"),
-    "review.export.done": N_("{n} fichier(s), {blocks} blocs, écrits dans :"),
-    "review.import": N_("Importer une réponse"),
-    "review.import.content": N_("Collez ici la réponse de l'IA, ou un chemin de fichier par ligne"),
-    "review.import.send": N_("Appliquer"),
-    "review.import.done": N_("{applied} décisions appliquées, {empty} vides, {rejected} refusées"),
-    "review.import.rejected": N_("{id} : {reason}"),
 }
 
 

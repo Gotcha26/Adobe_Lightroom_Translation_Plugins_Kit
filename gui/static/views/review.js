@@ -6,9 +6,9 @@
 // filtres (recherche, décision, fichier, fonction), tri par colonne, regroupement (fonction,
 // fichier ou aucun), décision par ligne (– / Traduire / Non, écrite par fichier), endroits et
 // code dépliables sous la ligne. Regroupé par fonction, l'en-tête de groupe porte les règles
-// « toujours / jamais traduire ». Panneaux « Exporter pour une IA » (lignes affichées) et
-// « Importer une réponse », communs avec l'éditeur de traduction (ai_panel.js). Chaque endroit
-// ouvre le lecteur de code modal (source.js). Tant que des textes décidés « à traduire » ne
+// « toujours / jamais traduire ». Barre en deux zones nommées, « Filtrer » et « Actions ».
+// Pas d'aller-retour IA ici : il se fait une seule fois, à la fin, dans l'éditeur de traduction.
+// Chaque endroit ouvre le lecteur de code modal (source.js). Tant que des textes décidés « à traduire » ne
 // sont pas entrés dans le plugin, un rappel propose « Mettre à jour » (ou « Préparer »).
 // Les décisions sont écrites dans .i18n_kit.json par /api/review/* ; la liste est relue après.
 // Logique pure (lignes, filtres, tri, groupes) : review_rules.js.
@@ -18,12 +18,11 @@
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
 import { get, post } from "../api.js";
-import { fmt, h, notify } from "../dom.js";
+import { fmt, h, notify, zone } from "../dom.js";
 import { t } from "../i18n.js";
 import { locateText, normalizeNewlines, splitLines, tokenizeLua } from "../lua.js";
-import { exportResult, importPanel as sharedImportPanel } from "./ai_panel.js";
 import {
-  chunkValue, decisionRequests, exportTexts, fileOptions, filterRows, fnOptions, groupRows, keptOption, keyAction, moveIndex,
+  decisionRequests, fileOptions, filterRows, fnOptions, groupRows, keptOption, keyAction, moveIndex,
   openRows, restoreValue, rowsOf, sameDecision, sortRows,
 } from "./review_rules.js";
 import { createSourceViewer } from "./source.js";
@@ -73,8 +72,6 @@ export function renderReview(ctx) {
     active: null, visible: [], help: false,
     // Numéro de la dernière relecture demandée
     seq: 0,
-    // Lignes affichées (hors groupes repliés) ; textes annoncés par le panneau d'export ouvert
-    shown: [], exported: "",
   };
   // Lecteur modal du code, le même que dans « Traduire » : ici la ligne est repérée par le
   // texte brut, faute de clé
@@ -97,10 +94,6 @@ export function renderReview(ctx) {
       filtersChanged();
     },
   });
-  const exportButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("export") },
-    t("review.export"));
-  const importButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("import") },
-    t("review.import"));
   const rulesButton = h("button", { type: "button", class: "btn small", onclick: () => togglePanel("rules") });
   // Barres d'action au-dessus du tableau : sélection, décision par défaut
   const actionsBox = h("div", { class: "rv-bars" });
@@ -291,25 +284,10 @@ export function renderReview(ctx) {
     drawPanel();
   }
 
-  const openShown = () => st.shown;
-
-  // Le panneau d'export annonce les lignes affichées : il est redessiné quand cette liste
-  // change (filtre, recherche, décision), et seulement alors, pour garder son résultat
-  function refreshExport() {
-    if (st.panel !== "export") return;
-    const now = exportTexts(st.shown).join("\n");
-    if (now !== st.exported) drawPanel();
-  }
-
   function drawPanel() {
-    st.exported = exportTexts(st.shown).join("\n");
     panelBox.hidden = !st.panel;
-    exportButton.setAttribute("aria-expanded", String(st.panel === "export"));
-    importButton.setAttribute("aria-expanded", String(st.panel === "import"));
     rulesButton.setAttribute("aria-expanded", String(st.panel === "rules"));
-    if (st.panel === "export") panelBox.replaceChildren(exportPanel());
-    else if (st.panel === "import") panelBox.replaceChildren(importPanel());
-    else if (st.panel === "rules") panelBox.replaceChildren(rulesPanel());
+    if (st.panel === "rules") panelBox.replaceChildren(rulesPanel());
     else panelBox.replaceChildren();
   }
 
@@ -343,55 +321,6 @@ export function renderReview(ctx) {
           type: "button", class: "btn small", disabled,
           onclick: () => rule(r.kind, r.name, r.arg, r.mode, true),
         }, t("review.undo"))))))));
-  }
-
-  // Comme dans « Traduire » : l'export annonce et envoie les lignes affichées (filtres et
-  // recherche compris), et parmi elles seulement les textes encore à décider
-  function exportPanel() {
-    const texts = exportTexts(openShown());
-    const chunk = h("input", { type: "number", id: "rv-chunk", class: "input", min: "0", step: "1", value: "150" });
-    const result = h("div", { class: "tr-ai-result" });
-    const sendButton = h("button", {
-      type: "button", class: "btn primary", disabled: texts.length === 0,
-      onclick: async () => {
-        sendButton.disabled = true;
-        try {
-          const data = await post("/api/review/export", { chunk: chunkValue(chunk.value), texts });
-          result.replaceChildren(...exportResult(data.dir,
-            fmt(t("review.export.done"), { n: data.files.length, blocks: data.blocks })));
-        } catch (e) {
-          result.replaceChildren(h("p", { class: "warning", role: "alert" }, e.message));
-        } finally {
-          sendButton.disabled = false;
-        }
-      },
-    }, t("review.export.send"));
-    return h("div", {},
-      h("p", { class: "muted" }, t("review.export.desc")),
-      h("p", { class: texts.length ? "muted" : "note" }, fmt(t("review.export.rows"), { n: texts.length })),
-      h("div", { class: "field" }, h("label", { for: "rv-chunk" }, t("review.export.chunk")), chunk),
-      h("div", { class: "actions" }, sendButton),
-      result);
-  }
-
-  function importPanel() {
-    return sharedImportPanel({
-      id: "rv-paste", placeholder: t("review.import.content"), sendLabel: t("review.import.send"),
-      // Lignes du format : toutes commencent par # (en-tête, blocs ###). Sans aucune d'elles,
-      // ce sont des chemins de fichiers écrits par un agent
-      isContentLine: (line) => line.startsWith("#"),
-      send: async (payload) => {
-        const data = await post("/api/review/import", payload);
-        await load();
-        return [
-          h("p", {}, fmt(t("review.import.done"), {
-            applied: data.applied, empty: data.empty, rejected: data.rejected.length,
-          })),
-          h("ul", { class: "rv-rejected" }, ...data.rejected.map((r) =>
-            h("li", {}, fmt(t("review.import.rejected"), { id: r.id, reason: r.reason })))),
-        ];
-      },
-    });
   }
 
   // -- filtres --------------------------------------------------------------
@@ -694,8 +623,6 @@ export function renderReview(ctx) {
     drawBanner();
     drawAutoNote();
     if (!st.rows.length) {
-      st.shown = [];
-      refreshExport();
       actionsBox.replaceChildren();
       listBox.replaceChildren(h("p", { class: "note" }, t("review.none")));
       return;
@@ -707,8 +634,6 @@ export function renderReview(ctx) {
     // décision par défaut, la case d'en-tête et le parcours au clavier.
     const open = openRows(groups, st.closed, st.group);
     st.visible = open.map((row) => row.key);
-    st.shown = open;
-    refreshExport();
     actionsBox.replaceChildren(fallbackBar(open, disabled), selectionBar(open, disabled));
     if (!rows.length) {
       listBox.replaceChildren(h("p", { class: "note" }, t("review.no_match")));
@@ -817,8 +742,7 @@ export function renderReview(ctx) {
   }
   document.addEventListener("keydown", onKey);
 
-  exportButton.setAttribute("aria-expanded", "false");
-  importButton.setAttribute("aria-expanded", "false");
+  rulesButton.setAttribute("aria-expanded", "false");
   // append (méthode DOM) écrirait « null » : enfants optionnels filtrés
   root.append(...[
     h("header", { class: "topbar" },
@@ -827,11 +751,14 @@ export function renderReview(ctx) {
     h("p", { class: "muted" }, t("review.intro")),
     autoNote,
     ctx.state.busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
-    h("div", { class: "rv-toolbar" }, search, filtersBox, rulesButton, helpButton, exportButton, importButton),
+    // Deux zones nommées : ce qui choisit les lignes montrées, puis ce qui agit sur elles
+    zone("filters", t("zone.filters"), h("div", { class: "rv-toolbar" }, search, filtersBox)),
+    // Barre de sélection en dernier : vide, elle garde sa place sans trouer la zone
+    zone("actions", t("zone.actions"),
+      h("div", { class: "zone-row" }, rulesButton, helpButton), actionsBox),
     helpBox,
     panelBox,
     messageBox,
-    actionsBox,
     listBox,
   ].filter(Boolean));
   draw();

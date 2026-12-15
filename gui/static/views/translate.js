@@ -17,7 +17,7 @@
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
 import { get, post } from "../api.js";
-import { fmt, h, notify } from "../dom.js";
+import { fmt, h, notify, zone } from "../dom.js";
 import { t } from "../i18n.js";
 import {
   buildChanges, bulkTargets, defaultFilter, isShown, isValidatable, keepValidated, pendingNeighbour,
@@ -140,19 +140,22 @@ export function renderTranslate(ctx, params) {
     }, `${label} (${n})`);
     const forceKeys = Object.keys(st.errors);
     drawBulk();
+    // Mêmes zones nommées que la page de tri : ce qui choisit les lignes, puis ce qui agit
     toolbar.replaceChildren(
-      h("div", { class: "tr-filters" },
-        filter("todo", t("tr.filter.todo"), c.todo),
-        filter("review", t("tr.filter.review"), c.review),
-        filter("changed", t("tr.filter.changed"), c.changed),
-        filter("all", t("tr.filter.all"), c.all)),
-      h("label", { for: "tr-search", class: "sr-only" }, t("tr.search")),
-      search,
+      zone("filters", t("zone.filters"),
+        h("div", { class: "zone-row" },
+          h("div", { class: "tr-filters" },
+            filter("todo", t("tr.filter.todo"), c.todo),
+            filter("review", t("tr.filter.review"), c.review),
+            filter("changed", t("tr.filter.changed"), c.changed),
+            filter("all", t("tr.filter.all"), c.all)),
+          h("label", { for: "tr-search", class: "sr-only" }, t("tr.search")),
+          search)),
       h("div", { class: "tr-progress" },
         h("progress", { max: Math.max(c.all, 1), value: done, "aria-label": t("tr.progress.label") }),
         h("span", { class: "muted" }, fmt(t("tr.progress"), { ok: done, total: c.all, percent })
           + (c.review ? ` · ${fmt(t("tr.progress.review"), { n: c.review })}` : ""))),
-      h("div", { class: "tr-save" },
+      zone("actions", t("zone.actions"), h("div", { class: "zone-row" },
         bulkBox,
         forceKeys.length ? h("button", {
           type: "button", class: "btn", disabled: ctx.state.busy || saving,
@@ -161,8 +164,8 @@ export function renderTranslate(ctx, params) {
         h("button", {
           type: "button", class: "btn primary", disabled: ctx.state.busy || saving || c.changed === 0,
           onclick: () => save([]),
-        }, fmt(t("tr.save"), { n: c.changed }))),
-      h("div", { class: "tr-ai-buttons" },
+        }, fmt(t("tr.save"), { n: c.changed })),
+        h("span", { class: "zone-sep", "aria-hidden": "true" }),
         h("button", {
           type: "button", class: "btn", disabled: ctx.state.busy || saving,
           onclick: () => toggleAi("export"),
@@ -170,7 +173,7 @@ export function renderTranslate(ctx, params) {
         h("button", {
           type: "button", class: "btn", disabled: ctx.state.busy || saving,
           onclick: () => toggleAi("import"),
-        }, t("tr.import"))));
+        }, t("tr.import")))));
   }
 
   // Bouton de validation en masse : il compte les lignes affichées, donc suit la table

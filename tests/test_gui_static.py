@@ -138,16 +138,25 @@ def test_no_conditional_null_is_passed_to_replace_children():
         assert ": null);" not in _read(path), path
 
 
-def test_both_ai_round_trips_share_their_panels():
-    """« Traduire » et « Trier » utilisent les mêmes briques d'export et d'import IA, et
-    l'export du tri n'envoie que les lignes affichées, comme celui de la traduction."""
+def test_ai_round_trip_lives_only_in_the_translation_editor():
+    """L'aller-retour IA se fait une seule fois, à la fin : dans l'éditeur de traduction, pas
+    dans la page de tri."""
+    translate = _read(os.path.join(STATIC, "views", "translate.js"))
+    assert 'from "./ai_panel.js"' in translate
+    assert "exportResult(" in translate and "sharedImportPanel(" in translate
+    review = _read(os.path.join(STATIC, "views", "review.js"))
+    for needle in ("ai_panel", "/api/review/export", "/api/review/import"):
+        assert needle not in review, needle
+
+
+def test_toolbars_name_their_filters_and_actions():
+    """Tri et traduction : mêmes zones nommées « Filtrer » et « Actions »."""
     for name in ("translate.js", "review.js"):
         source = _read(os.path.join(STATIC, "views", name))
-        assert 'from "./ai_panel.js"' in source, name
-        assert "exportResult(" in source and "sharedImportPanel(" in source, name
-    review = _read(os.path.join(STATIC, "views", "review.js"))
-    assert "exportTexts(" in review and "texts }" in review
-    assert 't("review.export.rows")' in review
+        assert 'zone("filters", t("zone.filters")' in source, name
+        assert 'zone("actions", t("zone.actions")' in source, name
+    css = _read(os.path.join(STATIC, "app.css"))
+    assert ".zone-actions" in css and ".zone > legend" in css
 
 
 def test_review_view_opens_the_source_viewer():
