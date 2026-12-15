@@ -128,7 +128,10 @@ UI_STRINGS = {
     "update.short": N_("Mettre à jour"),
     "update.desc": N_("Fait entrer dans le plugin les textes triés « à traduire » et resynchronise les "
                       "fichiers de traduction avec le code."),
-    "update.waiting": N_("{n} texte(s) triés « à traduire » à faire entrer dans le plugin."),
+    "update.waiting": N_("{n} nouveau(x) texte(s) à faire entrer dans le plugin : {r} issu(s) du tri, "
+                         "{a} reconnu(s) d'office dans le code."),
+    "update.reused": N_("{n} texte(s) trié(s) reprennent une traduction déjà présente : ils n'ajoutent rien "
+                        "à traduire."),
     "step.label": N_("Étape {n}"),
     "zone.filters": N_("Filtrer"),
     "zone.actions": N_("Actions"),

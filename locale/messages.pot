@@ -7022,10 +7022,6 @@ msgid "{n} texte(s) n'apparaissent pas encore ici : ils sont à trier ou attende
 msgstr ""
 
 #: gui/api.py
-msgid "{n} texte(s) triés « à traduire » à faire entrer dans le plugin."
-msgstr ""
-
-#: gui/api.py
 msgid "{n} texte(s) à décider"
 msgstr ""
 
@@ -7059,4 +7055,16 @@ msgstr ""
 
 #: gui/api.py
 msgid "Filtrer"
+msgstr ""
+
+#: gui/actions.py
+msgid "dont {r} issu(s) de vos décisions de tri et {a} reconnu(s) d'office dans le code"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} nouveau(x) texte(s) à faire entrer dans le plugin : {r} issu(s) du tri, {a} reconnu(s) d'office dans le code."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) trié(s) reprennent une traduction déjà présente : ils n'ajoutent rien à traduire."
 msgstr ""

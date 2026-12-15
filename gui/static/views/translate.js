@@ -62,7 +62,8 @@ export function renderTranslate(ctx, params) {
   const waitingBox = h("p", { class: "note tr-waiting", role: "status", hidden: true });
   if (!ctx.state.busy) {
     get("/api/review").then((data) => {
-      const n = data.counts.texts + (data.counts.to_apply || 0);
+      // Textes à décider + clés que la mise à jour ajoutera (tri et reconnus d'office)
+      const n = data.counts.texts + (data.counts.new_keys || 0);
       if (!n) return;
       waitingBox.hidden = false;
       waitingBox.replaceChildren(fmt(t("tr.waiting"), { n }), " ",

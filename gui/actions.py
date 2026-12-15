@@ -146,6 +146,28 @@ def _dry_run(plugin_path: str, compare: bool) -> Dict[str, Any]:
                 os.rmdir(d)
 
 
+def _origin_line(plugin_path: str, added: int) -> List[str]:
+    """
+    D'où viennent les nouveaux textes : du tri, ou reconnus d'office (#51). La ligne n'est
+    donnée que si des décisions de tri y contribuent et si ce décompte retombe exactement
+    sur le nombre annoncé au-dessus.
+    """
+    from gui.review import compute_review
+    from tools.translator.config_loader import load_config
+
+    if not added:
+        return []
+    try:
+        counts = compute_review(plugin_path, load_config())["counts"]
+    except Exception:  # explication facultative : jamais un échec de l'analyse
+        return []
+    # Sans décision de tri en attente, rien à expliquer : tout vient du code
+    if counts["new_keys"] != added or not counts["new_from_review"]:
+        return []
+    return [_("dont {r} issu(s) de vos décisions de tri et {a} reconnu(s) d'office dans le code").format(
+        r=counts["new_from_review"], a=counts["new_auto"])]
+
+
 def _analyze_prepare(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]:
     from tools.translator.config_loader import get_reference_lang
 
@@ -180,6 +202,7 @@ def _analyze_autosync(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any
     backup_dir = _backup_parent(plugin_path)
     lines = [
         _("{a} nouveaux textes → ajoutés aux langues {langs}").format(a=len(data["added"]), langs=langs),
+    ] + _origin_line(plugin_path, len(data["added"])) + [
         _("{c} textes modifiés → marqués à relire").format(c=len(data["changed"])),
         _("{m} fichiers Lua recevront des appels LOC").format(m=len(data["files"])),
         _("Sauvegarde automatique dans {dir}").format(dir=backup_dir),

@@ -92,19 +92,27 @@ function extractorForm(busy) {
 
 function updateTile(ctx, plugin, review, busy) {
   const note = h("p", { class: "note", id: "update-note" }, t("update.disabled"));
-  // Textes triés « à traduire » que cette étape fera entrer dans le plugin
+  // Ce que cette étape ajoutera aux fichiers de langue : le même nombre que son analyse
+  // (« N nouveaux textes »), avec sa provenance. Il diffère du nombre de textes triés : un
+  // texte trié déjà traduit ailleurs reprend sa clé, et des textes reconnus d'office
+  // (boutons, légendes de progression…) peuvent attendre aussi
   const waiting = h("p", { class: "note", role: "status", hidden: true });
+  const reused = h("p", { class: "muted small-note", hidden: true });
   review.then((data) => {
-    const n = data && plugin.prepared ? data.counts.to_apply || 0 : 0;
-    waiting.hidden = !n;
-    waiting.textContent = fmt(t("update.waiting"), { n });
+    if (!data || !plugin.prepared) return;
+    const c = data.counts;
+    waiting.hidden = !c.new_keys;
+    waiting.textContent = fmt(t("update.waiting"), { n: c.new_keys, r: c.new_from_review, a: c.new_auto });
+    const same = Math.max((c.to_apply || 0) - c.new_from_review, 0);
+    reused.hidden = !same;
+    reused.textContent = fmt(t("update.reused"), { n: same });
   }, () => {});
   const button = h("button", {
     type: "button", class: "btn big primary", disabled: !plugin.prepared || busy,
     "aria-describedby": plugin.prepared ? false : "update-note",
     onclick: () => ctx.navigate("action", { name: "autosync", params: {} }),
   }, h("span", { "aria-hidden": "true" }, "↻ "), t("update.short"));
-  return tile(3, t("update.title"), t("update.desc"), button, plugin.prepared ? null : note, waiting);
+  return tile(3, t("update.title"), t("update.desc"), button, plugin.prepared ? null : note, waiting, reused);
 }
 
 function translateTile(ctx, plugin, review, busy) {
@@ -112,7 +120,8 @@ function translateTile(ctx, plugin, review, busy) {
   // des textes sont à trier ou attendent l'étape 3, la tuile le dit
   const waiting = h("p", { class: "note", role: "status", hidden: true });
   review.then((data) => {
-    const n = data ? data.counts.texts + (data.counts.to_apply || 0) : 0;
+    // Textes à décider + clés que la mise à jour ajoutera (tri et reconnus d'office)
+    const n = data ? data.counts.texts + (data.counts.new_keys || 0) : 0;
     waiting.hidden = !n || !plugin.languages.length;
     waiting.textContent = fmt(t("translate.waiting"), { n });
   }, () => {});
