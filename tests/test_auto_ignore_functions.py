@@ -153,3 +153,12 @@ def test_method_call_on_expression_is_not_a_plugin_function():
     index = _index({"a.lua": 'function format(x)\n    log:info(x)\nend\n'
                              'function M.f(label)\n    local s = ("%s"):format(label)\nend'})
     assert index.verdict("M.f", 0).kind == "unknown"
+
+
+def test_http_parameter_is_not_ui():
+    # { name = "image_order", value = x } est un paramètre de requête, pas un champ affiché
+    index = _index({"a.lua": 'function M.setOrder(p, id, order)\n'
+                             '    local params = {\n'
+                             '        { name = "image_order", value = tostring(order) },\n'
+                             '    }\n    return LrHttp.postMultipart(p.url, params)\nend'})
+    assert index.verdict("M.setOrder", 2).kind != "ui"

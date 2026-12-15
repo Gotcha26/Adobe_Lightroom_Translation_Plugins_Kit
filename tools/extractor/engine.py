@@ -33,7 +33,7 @@ from core.i18n import _
 from .config import (IGNORE_EXACT, UI_CONTEXT_PATTERNS, decision_matches, load_plugin_rules,
                      normalize_rel_path, owner_matches)
 from core.defaults import DEFAULT_PREFIX
-from .auto_ignore import FunctionIndex, form_reason
+from .auto_ignore import FunctionIndex, form_reason, owner_reason
 from .models import ExtractedString, ExtractionStats, ReviewItem
 from .utils import (
     all_quoted_literals, literal_owner, mask_literals, is_table_index, is_safe_owner, is_technical_owner,
@@ -461,6 +461,8 @@ class LocalizableStringExtractor:
         kind = form_reason(text)
         if kind is not None:
             return {"kind": kind, "function": None, "file": None, "line": None}
+        if arg is not None and owner_reason(owner):
+            return {"kind": owner_reason(owner), "function": owner, "file": None, "line": None}
         if owner and arg is not None:
             verdict = self.functions.verdict(owner, arg, rel_path)
             if verdict.kind == "technical":

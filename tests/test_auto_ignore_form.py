@@ -4,7 +4,7 @@ Un texte d'interface ne doit jamais être pris (garde-fous).
 
 import pytest
 
-from tools.extractor.auto_ignore import FORM_KINDS, form_reason
+from tools.extractor.auto_ignore import FORM_KINDS, form_reason, owner_reason
 
 TECHNICAL = [
     ("%.1f", "format"), ("%%%02X", "format"), ("%s=%s", "format"),
@@ -19,6 +19,9 @@ TECHNICAL = [
     ("{{title}}", "template"), ("<nil>", "template"),
     ("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx", "template"),
     ("rank ASC", "sql"),
+    # Codes de date (os.date, LrDate) ; commandes d'installation
+    ("%Y-%m-%d %H:%M", "format"), ("%H:%M:%S", "format"), ("%Y%m%d-%H%M%S", "format"),
+    ("winget install --id Gyan.FFmpeg", "command"), ("brew install ffmpeg", "command"),
 ]
 
 UI_TEXTS = [
@@ -28,6 +31,7 @@ UI_TEXTS = [
     # Relecture finale : textes d'interface pris à tort par une première version des règles
     "Загрузка завершена", "保存する", "Où ?", "À %s", "Album/Category:", "Width/Height:",
     "Yes/No?", "KB/s:", "<none>", "<unknown>", 'Go to File > "Plug-in Manager"', "-none-",
+    "Use --help for details", "Brew install guide", "Date: %Y",
 ]
 
 
@@ -40,3 +44,13 @@ def test_form_reason_kinds(text, kind):
 @pytest.mark.parametrize("text", UI_TEXTS)
 def test_form_reason_keeps_ui_text(text):
     assert form_reason(text) is None
+
+
+def test_owner_reason_system_functions():
+    # Arguments des fonctions système de Lua (os.*, io.*) : jamais des textes affichés
+    assert owner_reason("os.getenv") == "system"
+    assert owner_reason("os.date") == "system"
+    assert owner_reason("io.open") == "system"
+    assert owner_reason("LrDialogs.message") is None
+    assert owner_reason("utils.os.helper") is None
+    assert owner_reason(None) is None

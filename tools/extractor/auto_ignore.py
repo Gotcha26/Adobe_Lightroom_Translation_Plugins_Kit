@@ -29,15 +29,19 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from .config import UI_CONTEXT_PATTERNS  # noqa: E402
-from .utils import blank_spans, log_call_spans, mask_literals, non_code_spans  # noqa: E402
+from .utils import (blank_spans, is_in_technical_context, log_call_spans, mask_literals,  # noqa: E402
+                    non_code_spans)
 
 FORM_KINDS = ("format", "identifier", "path", "mime", "command", "template", "sql")
+OWNER_KINDS = ("system",)
 
 # Spécificateur de format Lua / C (%d, %.1f, %02X, %%…)
 _FORMAT_SPEC = re.compile(r'%[-+ #0]*\d*(?:\.\d+)?[sdifgeEoxXcqu%]')
 # Une lettre, toutes écritures (Où, Загрузка, 保存) : un texte sans aucune lettre hors
 # spécificateurs de format n'a rien à traduire
 _LETTER = re.compile(r'[^\W\d_]')
+# Codes de date (os.date, LrDate.format…) : %Y, %m, %d, %H, %M, %S…
+_DATE_SPEC = re.compile(r'%[aAbBcdHIjmMpSUwWxXyYZ]')
 _IDENTIFIER = re.compile(r'^_*[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]*)+$|^_+[A-Za-z0-9]+$')
 _DRIVE_PATH = re.compile(r'^[A-Za-z]:[/\\]')
 # Marque d'adresse ou de fichier : extension (.php, .exe), spécificateur %, requête « ?/ »
@@ -49,6 +53,11 @@ _MIME = re.compile(r'^(video|audio|font|model)/[\w.+-]+$')
 _OPTION = re.compile(r'^\s*"?\s*(--[a-z][\w-]*|-[a-z])(?=\s|"|$)')
 _REDIRECT = re.compile(r'\s\d?>\s*(nul|/dev/null)\b')
 _CMD = re.compile(r'^\s*"?\s*cmd /c\b')
+# Commande d'installation ou d'interpréteur suivie de ses arguments (en minuscules)
+_INSTALL = re.compile(r'^\s*(winget|brew|choco|apt|apt-get|pip|pip3|npm|sh|bash|powershell|sudo)\s+\S')
+# Fonctions système de Lua : leurs arguments (variable d'environnement, format de date, chemin,
+# mode d'ouverture…) ne sont jamais des textes affichés
+_SYSTEM_OWNER = re.compile(r'^(os|io)\.\w+$')
 # Gabarits : {{champ}}, valeur nil affichée par tostring, modèle d'UUID (<none> est un libellé)
 _TEMPLATE = re.compile(r'^(\{\{\w+\}\}|<nil>|[xy0-9-]{30,})$')
 _SQL_ORDER = re.compile(r'^\w+ (ASC|DESC)$')
@@ -57,7 +66,7 @@ _SQL_ORDER = re.compile(r'^\w+ (ASC|DESC)$')
 def form_reason(text: str) -> Optional[str]:
     """Famille technique (une valeur de FORM_KINDS) d'un texte réel, ou None s'il peut être affiché."""
     stripped = text.strip()
-    if not _LETTER.search(_FORMAT_SPEC.sub('', text)):
+    if not _LETTER.search(_DATE_SPEC.sub('', _FORMAT_SPEC.sub('', text))):
         return "format"
     if _IDENTIFIER.match(stripped):
         return "identifier"
@@ -66,13 +75,18 @@ def form_reason(text: str) -> Optional[str]:
         return "path"
     if _MIME.match(stripped):
         return "mime"
-    if _OPTION.match(text) or _REDIRECT.search(text) or _CMD.match(text):
+    if _OPTION.match(text) or _REDIRECT.search(text) or _CMD.match(text) or _INSTALL.match(text):
         return "command"
     if _TEMPLATE.match(stripped):
         return "template"
     if _SQL_ORDER.match(stripped):
         return "sql"
     return None
+
+
+def owner_reason(owner: Optional[str]) -> Optional[str]:
+    """« system » si owner est une fonction système de Lua (os.*, io.*), sinon None."""
+    return "system" if owner and _SYSTEM_OWNER.match(owner) else None
 
 
 # -- lecture des fonctions du plugin ---------------------------------------------
@@ -96,6 +110,7 @@ _CLOSERS = re.compile(r'\b(end|until)\b')
 # print global seulement (UI.print, obj:print sont d'autres fonctions)
 _PRINT = re.compile(r'(?<![\w.:])print\s*\(')
 _LOC = re.compile(r'\bLOC\b')
+_REQUEST_PARAM = re.compile(r'\bname\s*=.*\bvalue\s*=')
 _CALLEE = re.compile(r'([A-Za-z_][\w.:]*)\s*$')
 # Appels transparents : on regarde l'appel qui les contient
 _TRANSPARENT = {"tostring"}
@@ -269,7 +284,11 @@ class FunctionIndex:
         before, after = masked[:start].rstrip(), masked[end:].lstrip()
         if before.endswith(("==", "~=")) or after.startswith(("==", "~=")):
             return "compare", None
-        if _LOC.search(masked) or any(pattern.search(masked) for _name, pattern in UI_CONTEXT_PATTERNS):
+        # Paramètre de requête ({ name = …, value = … }) ou contexte HTTP : « value = » n'y est
+        # pas un champ affiché
+        request = _REQUEST_PARAM.search(masked) or is_in_technical_context(masked)
+        if not request and (_LOC.search(masked)
+                            or any(pattern.search(masked) for _name, pattern in UI_CONTEXT_PATTERNS)):
             return "ui", None
         call = _enclosing_call(masked, start)
         while call and call[0] in _TRANSPARENT:

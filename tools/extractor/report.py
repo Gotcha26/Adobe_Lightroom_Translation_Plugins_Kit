@@ -105,6 +105,7 @@ class ReportGenerator:
             "command": _("ligne de commande"),
             "template": _("gabarit"),
             "sql": _("ordre de tri SQL"),
+            "system": _("argument d'une fonction système de Lua (os, io)"),
         }
         kind = reason.get("kind")
         if kind in forms:
