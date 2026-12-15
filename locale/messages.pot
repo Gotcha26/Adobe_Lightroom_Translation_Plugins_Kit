@@ -2763,14 +2763,6 @@ msgstr ""
 msgid "Membres de concaténation   : {var0}\n"
 msgstr ""
 
-#: tools/extractor/report.py:113
-#, python-brace-format
-msgid ""
-"Clés LOC existantes        : {existing_loc_count} (déjà localisées, non "
-"modifiées)\n"
-"\n"
-msgstr ""
-
 #: tools/extractor/report.py:116
 msgid "PATTERNS DÉTECTÉS\n"
 msgstr ""
@@ -6426,10 +6418,6 @@ msgid "Aucune extraction exploitable : export sans rôle ni ligne de code"
 msgstr ""
 
 #: gui/api.py
-msgid "Collez ici le fichier revenu de l'IA"
-msgstr ""
-
-#: gui/api.py
 msgid "Entrées par fichier (0 = tout)"
 msgstr ""
 
@@ -6575,4 +6563,476 @@ msgstr ""
 
 #: gui/api.py
 msgid "Le texte de référence a changé depuis la traduction : elle est à refaire."
+msgstr ""
+
+#: tools/extractor/config.py
+msgid "AVERTISSEMENT: entrée invalide ignorée dans '{key}' ({value}) ({path})"
+msgstr ""
+
+#: tools/extractor/output.py
+msgid "✓ Textes à vérifier     : {path} ({n})"
+msgstr ""
+
+#: tools/extractor/main.py
+msgid "{n} textes"
+msgstr ""
+
+#: tools/extractor/main.py
+msgid "Textes à vérifier"
+msgstr ""
+
+#: tools/extractor/main.py
+msgid "Ignorés par décision"
+msgstr ""
+
+#: tools/extractor/main.py
+msgid "⚠ {n} textes à vérifier : voir extraction_report.txt ou la page « À vérifier » de la GUI"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Clés LOC existantes        : {existing_loc_count} (déjà localisées, non modifiées)\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Textes à vérifier          : {var0}\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "À VÉRIFIER ({n}) : textes peut-être affichés, laissés tels quels\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Trancher dans la page « À vérifier » de la GUI, ou dans .i18n_kit.json :\n  review.translate / review.ignore : [{\"file\": \"x.lua\", \"text\": \"…\"}]\n  display_functions : {\"maFonction\": [rang de l'argument affiché]}\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "{owner} (arg. {arg})"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "      Propriétaire : {owner}\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "      LIGNE        : {line}\n"
+msgstr ""
+
+#: gui/review.py
+msgid "Impossible de lire {path} : {error}"
+msgstr ""
+
+#: gui/review.py
+msgid "{path} doit contenir un objet JSON"
+msgstr ""
+
+#: gui/actions.py
+msgid "{n} textes à vérifier (voir la page À vérifier)"
+msgstr ""
+
+#: gui/api.py
+msgid "À vérifier"
+msgstr ""
+
+#: gui/api.py
+msgid "Textes que l'outil n'a pas su classer : à traduire ou non, c'est vous qui décidez."
+msgstr ""
+
+#: gui/api.py
+msgid "Ces textes sont peut-être affichés dans Lightroom. Rien n'est remplacé tant que vous n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."
+msgstr ""
+
+#: gui/api.py
+msgid "Voir les textes à vérifier"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} textes à vérifier"
+msgstr ""
+
+#: gui/api.py
+msgid "Aucun texte à vérifier."
+msgstr ""
+
+#: gui/api.py
+msgid "Aucun texte ne correspond au filtre."
+msgstr ""
+
+#: gui/api.py
+msgid "Analyse du code…"
+msgstr ""
+
+#: gui/api.py
+msgid "{name} (arg. {arg})"
+msgstr ""
+
+#: gui/api.py
+msgid "Ne pas traduire"
+msgstr ""
+
+#: gui/api.py
+msgid "Décision enregistrée"
+msgstr ""
+
+#: gui/api.py
+msgid "Les textes à traduire seront remplacés au prochain « Mettre à jour »."
+msgstr ""
+
+#: gui/api.py
+msgid "Les textes à traduire seront remplacés au prochain « Préparer »."
+msgstr ""
+
+#: gui/api.py
+msgid "Mettre à jour maintenant"
+msgstr ""
+
+#: gui/api.py
+msgid "Préparer maintenant"
+msgstr ""
+
+#: gui/api.py
+msgid "À ne pas traduire"
+msgstr ""
+
+#: gui/api.py
+msgid "Fonctions dont le texte est toujours traduit"
+msgstr ""
+
+#: gui/api.py
+msgid "Propriétés dont le texte est toujours traduit"
+msgstr ""
+
+#: gui/api.py
+msgid "Aucune décision pour l'instant."
+msgstr ""
+
+#: gui/api.py
+msgid "Revenir sur ce choix"
+msgstr ""
+
+#: gui/review.py
+msgid "Impossible d'écrire {path} : {error}"
+msgstr ""
+
+#: gui/review_export.py
+msgid "Réponse sans en-tête « {tag}… » : ce n'est pas un export de tri"
+msgstr ""
+
+#: gui/review_export.py
+msgid "Export {stamp} introuvable dans {dir}"
+msgstr ""
+
+#: gui/review_export.py
+msgid "ligne DECISION absente"
+msgstr ""
+
+#: gui/review_export.py
+msgid "décision inconnue : {decision}"
+msgstr ""
+
+#: gui/review_export.py
+msgid "texte modifié"
+msgstr ""
+
+#: gui/review_export.py
+msgid "identifiant inconnu"
+msgstr ""
+
+#: gui/api.py
+msgid "Voir les endroits et le code"
+msgstr ""
+
+#: gui/api.py
+msgid "Fonctions dont le texte n'est jamais traduit"
+msgstr ""
+
+#: gui/api.py
+msgid "L'agent trie seulement : pour chaque fonction et chaque texte, il indique s'il s'agit d'un texte affiché. Il ne traduit rien."
+msgstr ""
+
+#: gui/api.py
+msgid "Blocs par fichier (0 = tout)"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} fichier(s), {blocks} blocs, écrits dans :"
+msgstr ""
+
+#: gui/api.py
+msgid "Importer une réponse"
+msgstr ""
+
+#: gui/api.py
+msgid "Collez ici la réponse de l'IA, ou un chemin de fichier par ligne"
+msgstr ""
+
+#: gui/api.py
+msgid "{applied} décisions appliquées, {empty} vides, {rejected} refusées"
+msgstr ""
+
+#: gui/api.py
+msgid "{id} : {reason}"
+msgstr ""
+
+#: gui/review_export.py
+msgid "fonction modifiée"
+msgstr ""
+
+#: gui/review_export.py
+msgid "manifeste invalide"
+msgstr ""
+
+#: gui/api.py
+msgid "+{n} autre(s) endroit(s)"
+msgstr ""
+
+#: gui/api.py
+msgid "« {text} » : à traduire."
+msgstr ""
+
+#: gui/api.py
+msgid "« {text} » : à ne pas traduire."
+msgstr ""
+
+#: gui/api.py
+msgid "{name} : toujours traduit."
+msgstr ""
+
+#: gui/api.py
+msgid "{name} : jamais traduit."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} à décider sur {total}"
+msgstr ""
+
+#: gui/api.py
+msgid "Toujours traduire ({n})"
+msgstr ""
+
+#: gui/api.py
+msgid "Ne jamais traduire ({n})"
+msgstr ""
+
+#: gui/api.py
+msgid "Texte"
+msgstr ""
+
+#: gui/api.py
+msgid "Endroit"
+msgstr ""
+
+#: gui/api.py
+msgid "Décision"
+msgstr ""
+
+#: gui/api.py
+msgid "Rechercher un texte, un fichier, une fonction"
+msgstr ""
+
+#: gui/api.py
+msgid "Fonction"
+msgstr ""
+
+#: gui/api.py
+msgid "Grouper par"
+msgstr ""
+
+#: gui/api.py
+msgid "À décider"
+msgstr ""
+
+#: gui/api.py
+msgid "Toutes"
+msgstr ""
+
+#: gui/api.py
+msgid "Tous les fichiers"
+msgstr ""
+
+#: gui/api.py
+msgid "Toutes les fonctions"
+msgstr ""
+
+#: gui/api.py
+msgid "Aucun"
+msgstr ""
+
+#: gui/api.py
+msgid "code"
+msgstr ""
+
+#: gui/api.py
+msgid "Sans fonction (return, variables…)"
+msgstr ""
+
+#: gui/api.py
+msgid "« {text} » : à décider."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} sélectionné(s) :"
+msgstr ""
+
+#: gui/api.py
+msgid "Revenir à « à décider »"
+msgstr ""
+
+#: gui/api.py
+msgid "Tout décocher"
+msgstr ""
+
+#: gui/api.py
+msgid "Cocher les lignes affichées"
+msgstr ""
+
+#: gui/api.py
+msgid "Cocher « {text} »"
+msgstr ""
+
+#: gui/api.py
+msgid "Pour les {n} textes non tranchés affichés :"
+msgstr ""
+
+#: gui/api.py
+msgid "Décider « {decision} » pour {n} texte(s) non tranché(s) affiché(s) ?"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) : à traduire."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) : à ne pas traduire."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) : à décider."
+msgstr ""
+
+#: gui/api.py
+msgid "Règles ({n})"
+msgstr ""
+
+#: gui/api.py
+msgid "Raccourcis clavier (?)"
+msgstr ""
+
+#: gui/api.py
+msgid "ligne précédente / suivante"
+msgstr ""
+
+#: gui/api.py
+msgid "traduire, puis ligne suivante"
+msgstr ""
+
+#: gui/api.py
+msgid "ne pas traduire, puis ligne suivante"
+msgstr ""
+
+#: gui/api.py
+msgid "Suppr ou 0"
+msgstr ""
+
+#: gui/api.py
+msgid "remettre à décider"
+msgstr ""
+
+#: gui/api.py
+msgid "Espace"
+msgstr ""
+
+#: gui/api.py
+msgid "cocher / décocher la ligne"
+msgstr ""
+
+#: gui/api.py
+msgid "Entrée"
+msgstr ""
+
+#: gui/api.py
+msgid "déplier / replier les endroits et le code"
+msgstr ""
+
+#: gui/api.py
+msgid "aller à la recherche"
+msgstr ""
+
+#: gui/api.py
+msgid "afficher / masquer cette aide"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "format sans mot"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "identifiant technique"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "chemin ou adresse"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "type de fichier"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "ligne de commande"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "gabarit"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "ordre de tri SQL"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "argument de {fn} : journal seulement ({where})"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "argument de {fn} : comparaison seulement ({where})"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "argument de {fn} : inutilisé ({where})"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "ÉCARTÉS D'OFFICE ({n}) : textes techniques, laissés tels quels\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Rattraper un texte : « Traduire » dans la page « À vérifier » (filtre « Écartés d'office »), ou review.translate dans .i18n_kit.json\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "      Raison       : {reason}\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Écartés d'office           : {var0}\n\n"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "Ignorés par décision       : {var0}\n"
+msgstr ""
+
+#: gui/api.py
+msgid "Écartés d'office"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) écarté(s) d'office (techniques)."
+msgstr ""
+
+#: gui/api.py
+msgid "Voir"
+msgstr ""
+
+#: gui/api.py
+msgid "affiché ({where})"
 msgstr ""

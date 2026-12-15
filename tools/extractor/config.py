@@ -12,7 +12,7 @@ Les règles propres à un plugin sont lues dans <plugin>/.i18n_kit.json (load_pl
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -23,7 +23,7 @@ import sys
 import re
 import json
 from dataclasses import dataclass, field
-from typing import List, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from core.defaults import PLUGIN_RULES_FILE
@@ -109,6 +109,24 @@ UI_CONTEXT_PATTERNS: List[tuple] = [
 ]
 
 
+# Contextes sûrs reconnus par le propriétaire du littéral (ui_slot), et non par
+# un motif de ligne : `withWriteAccessDo("x", function()` ouvrirait sinon un bloc
+# multi-ligne englobant tout le corps de la fonction (#51).
+# Fonction -> rangs d'argument affichés (correspondance sur le dernier segment)
+SAFE_OWNER_ARGS: Dict[str, Set[int]] = {
+    'setCaption': {0},               # progressScope:setCaption("…")
+    'withWriteAccessDo': {0},        # nom d'action visible dans Édition > Annuler
+    'withPrivateWriteAccessDo': {0},
+}
+# Propriétés affichées absentes de UI_CONTEXT_PATTERNS
+SAFE_PROPERTIES: Set[str] = {'synopsis'}
+# Fonctions dont les arguments sont techniques (modules, chemins, HTTP, shell) :
+# nom exact, ou préfixe terminé par '.'
+TECHNICAL_OWNER_PREFIXES: Tuple[str, ...] = (
+    'require', 'import', 'LrPathUtils.', 'LrFileUtils.', 'LrHttp.', 'LrShell.',
+)
+
+
 # =============================================================================
 # LISTES D'EXCLUSION
 # =============================================================================
@@ -149,6 +167,7 @@ TECHNICAL_PATTERNS: List[re.Pattern] = [
     re.compile(r'^text/'),                # MIME types text/*
     re.compile(r'^image/'),               # MIME types image/*
     re.compile(r'^[a-z_]+(\[\])?$'),      # snake_case pur, ou paramètre tableau PHP (image_ids[])
+    re.compile(r'^[a-z][a-z0-9]*(_[a-z0-9]+)+(\[\])?$'),  # snake_case avec chiffres (key_12, image_2x)
     re.compile(r'^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$'),  # Identifiant à points (pwg.images.getInfo)
     re.compile(r'^[a-z]+[A-Z][A-Za-z0-9]*$'),         # camelCase sans espace (vtkGeneratePoster)
     re.compile(r'^[a-z]{3,15}$'),         # Mots courts minuscules = variables (boundary, length, etc.)
@@ -203,6 +222,13 @@ IGNORE_LOC_VALUES: Set[str] = {
 # RÈGLES PROPRES À UN PLUGIN (<plugin>/.i18n_kit.json, optionnel)
 # =============================================================================
 
+@dataclass(frozen=True)
+class ReviewDecision:
+    """Décision prise sur un texte à vérifier (#51)."""
+    text: str             # texte réel (dés-échappé)
+    file: Optional[str]   # chemin relatif au plugin, séparateur '/' ; None : tout le plugin
+
+
 @dataclass
 class PluginRules:
     """Règles d'extraction : défauts génériques fusionnés avec celles du plugin."""
@@ -212,6 +238,90 @@ class PluginRules:
     ignore_loc_values: Set[str] = field(default_factory=lambda: set(IGNORE_LOC_VALUES))
     technical_context_patterns: List[re.Pattern] = field(default_factory=lambda: list(TECHNICAL_CONTEXT_PATTERNS))
     strip_file_prefixes: List[str] = field(default_factory=list)
+    # Fonctions maison dont un argument est affiché : nom -> rangs (rang brut de ui_slot)
+    display_functions: Dict[str, Set[int]] = field(default_factory=dict)
+    # Fonctions maison dont un argument n'est jamais affiché (l'emporte sur display_functions)
+    ignore_functions: Dict[str, Set[int]] = field(default_factory=dict)
+    # Propriétés affichées en plus des contextes du kit (`nom = "texte"`)
+    display_properties: Set[str] = field(default_factory=set)
+    # Décisions de la relecture « À vérifier »
+    review_translate: List[ReviewDecision] = field(default_factory=list)
+    review_ignore: List[ReviewDecision] = field(default_factory=list)
+
+
+def normalize_rel_path(path: str) -> str:
+    """Chemin relatif au plugin, séparateur '/'."""
+    return path.replace("\\", "/")
+
+
+def decision_matches(decisions: List[ReviewDecision], text: str, rel_path: str) -> bool:
+    """Vrai si une décision vise ce texte (réel) dans ce fichier (relatif au plugin)."""
+    rel_path = normalize_rel_path(rel_path)
+    return any(d.text == text and (d.file is None or d.file == rel_path) for d in decisions)
+
+
+def owner_matches(display_functions: Dict[str, Set[int]], owner: Optional[str],
+                  arg: Optional[int], exact: bool = False) -> bool:
+    """
+    Vrai si l'argument de rang arg de la fonction owner figure dans la règle.
+
+    Correspondance sur le nom complet, ou sur le dernier segment quand la clé
+    n'a ni '.' ni ':' (`mkInfoRow` vise aussi `self:mkInfoRow`). exact : nom
+    complet seul (règle qui supprime des textes : `addRow` ne vise pas `ui.addRow`).
+    """
+    if owner is None or arg is None:
+        return False
+    last = re.split(r'[.:]', owner)[-1]
+    for name, args in display_functions.items():
+        if arg not in args:
+            continue
+        if name == owner or (not exact and '.' not in name and ':' not in name and name == last):
+            return True
+    return False
+
+
+def _warn_invalid(key: str, value, path: str) -> None:
+    print(_("AVERTISSEMENT: entrée invalide ignorée dans '{key}' ({value}) ({path})").format(
+        key=key, value=repr(value), path=path))
+
+
+def _function_rules(data: dict, key: str, path: str) -> Dict[str, Set[int]]:
+    """Lit une règle de fonctions {nom: [rangs entiers >= 0]} ; entrées invalides signalées."""
+    value = data.get(key, {})
+    if not isinstance(value, dict):
+        _warn_invalid(key, value, path)
+        return {}
+    result: Dict[str, Set[int]] = {}
+    for name, args in value.items():
+        if (not isinstance(name, str) or not name or not isinstance(args, list) or not args
+                or not all(isinstance(a, int) and not isinstance(a, bool) and a >= 0 for a in args)):
+            _warn_invalid(key, {name: args}, path)
+            continue
+        result[name.replace(" ", "")] = set(args)
+    return result
+
+
+def _review_decisions(data: dict, kind: str, path: str) -> List[ReviewDecision]:
+    """Lit review.<kind> : [{"text": …, "file"?: …}] ; entrées invalides signalées."""
+    review = data.get("review", {})
+    if not isinstance(review, dict):
+        if kind == "translate":  # un seul avertissement pour l'objet entier
+            _warn_invalid("review", review, path)
+        return []
+    entries = review.get(kind, [])
+    key = "review." + kind
+    if not isinstance(entries, list):
+        _warn_invalid(key, entries, path)
+        return []
+    decisions = []
+    for entry in entries:
+        text = entry.get("text") if isinstance(entry, dict) else None
+        file = entry.get("file") if isinstance(entry, dict) else None
+        if not isinstance(text, str) or not text or (file is not None and not isinstance(file, str)):
+            _warn_invalid(key, entry, path)
+            continue
+        decisions.append(ReviewDecision(text, normalize_rel_path(file) if file else None))
+    return decisions
 
 
 def _str_list(data: dict, key: str, path: str) -> List[str]:
@@ -265,4 +375,9 @@ def load_plugin_rules(plugin_path: str) -> PluginRules:
     rules.ignore_loc_key_patterns += _compile_list(
         _str_list(data, "ignore_loc_key_patterns", path), "ignore_loc_key_patterns", path)
     rules.strip_file_prefixes = _str_list(data, "strip_file_prefixes", path)
+    rules.display_functions = _function_rules(data, "display_functions", path)
+    rules.ignore_functions = _function_rules(data, "ignore_functions", path)
+    rules.display_properties = set(_str_list(data, "display_properties", path))
+    rules.review_translate = _review_decisions(data, "translate", path)
+    rules.review_ignore = _review_decisions(data, "ignore", path)
     return rules

@@ -21,7 +21,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-@pytest.mark.parametrize("script", ["rows.test.mjs", "lua.test.mjs"])
+@pytest.mark.parametrize("script", ["rows.test.mjs", "lua.test.mjs", "review.test.mjs"])
 def test_pure_rules_under_node(script):
     node = shutil.which("node")
     if node is None:

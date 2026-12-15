@@ -6,7 +6,7 @@ Styles de l'interface : thème sombre par défaut, thème clair via prefers-colo
 variables CSS, tuiles en grille (deux colonnes dès 900 px), focus visible, lecteur modal
 du code d'origine (coloration Lua, ligne visée surlignée, flash coupé en mouvement réduit).
 
-Date : 2026-12-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 */
@@ -277,3 +277,81 @@ pre.src {
 .tok-keyword { color: var(--tok-keyword); font-weight: 600; }
 .tok-number { color: var(--tok-number); }
 .tok-loc-key { color: var(--tok-loc-key); font-weight: 600; }
+
+/* Page « À vérifier » (#51) : tableau unique */
+.rv-toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 12px 0; }
+.rv-toolbar .input[type="search"] { flex: 1; min-width: 220px; }
+.rv-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.rv-filter { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--muted); }
+.rv-filter select { max-width: 16rem; padding: 4px 6px; font-size: 0.9rem; }
+.rv-message:empty { display: none; }
+.rv-message { margin-bottom: 12px; position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 6px 0; }
+.rv-last { margin: 0 0 4px; }
+.rv-message:focus { outline: none; }
+.rv-owner { font-family: ui-monospace, Consolas, monospace; }
+pre.rv-code {
+  margin: 4px 0; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 6px 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; line-height: 1.5; tab-size: 4;
+}
+.rv-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rv-actions.inline { display: inline-flex; margin: 0 0 0 12px; vertical-align: middle; }
+.rv-panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 16px; margin-bottom: 12px; }
+.rv-panel .actions { margin-top: 8px; }
+.rv-ai-result:empty { display: none; }
+.rv-places, .rv-rejected { margin: 4px 0; padding-left: 20px; }
+.rv-places > li { margin: 6px 0; }
+.rv-table {
+  width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); font-size: 0.92rem;
+}
+.rv-table th, .rv-table td { border-bottom: 1px solid var(--border); padding: 5px 8px; text-align: left; vertical-align: middle; }
+.rv-table thead th { position: sticky; top: var(--rv-top, 0px); z-index: 2; background: var(--surface); font-weight: 600; white-space: nowrap; }
+.rv-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.rv-sort:hover { color: var(--accent); }
+.rv-group td { background: var(--surface-2); font-weight: 600; }
+.rv-group-toggle { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.rv-c-text { overflow-wrap: anywhere; }
+.rv-c-fn code { font-size: 0.85rem; white-space: nowrap; }
+.rv-c-where { font-size: 0.88rem; overflow-wrap: anywhere; }
+.rv-c-decision, .rv-c-more { white-space: nowrap; width: 1%; }
+.rv-more { display: block; font-size: 0.82rem; }
+.rv-done > td { opacity: 0.5; }
+.rv-done > td.rv-c-decision { opacity: 0.85; }
+.rv-detail > td { background: var(--bg); }
+/* Sélecteur à trois positions : – / Traduire / Non */
+.rv-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.rv-seg-btn {
+  background: var(--surface); color: var(--text); border: 0; border-left: 1px solid var(--border);
+  padding: 2px 9px; font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+.rv-seg-btn:first-child { border-left: 0; }
+.rv-seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.rv-seg-btn:first-child[aria-pressed="true"] { background: var(--surface-2); color: var(--text); font-weight: 600; }
+.rv-seg-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+/* Barres au-dessus du tableau : décision par défaut, sélection */
+.rv-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; font-size: 0.92rem; }
+.rv-bar select { width: auto; padding: 3px 6px; }
+.rv-selection { background: var(--surface-2); border: 1px solid var(--accent); border-radius: 6px; padding: 6px 10px; }
+.rv-selection.rv-empty { visibility: hidden; }
+.rv-c-check { width: 1%; text-align: center; }
+.rv-rules h3 { margin: 8px 0 4px; font-size: 0.95rem; }
+.rv-rules ul { margin: 0 0 8px; padding-left: 20px; }
+.rv-rules li { margin: 4px 0; }
+/* Écartés d'office : raison sous le texte ; preuve d'affichage d'une fonction */
+.rv-reason { display: block; font-size: 0.8rem; color: var(--muted); }
+.rv-proof { margin-left: 8px; font-size: 0.85rem; color: var(--success); font-weight: normal; }
+.rv-auto-note { margin: 0 0 8px; }
+/* Clavier : ligne active, aide */
+.rv-table tr.rv-active > td { background: var(--surface-2); }
+.rv-table tr.rv-row { scroll-margin-top: calc(var(--rv-top, 0px) + 2.6rem); }
+.rv-table tr.rv-active > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.rv-help { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 8px 16px; margin-bottom: 12px; }
+.rv-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; font-size: 0.9rem; }
+.rv-help dd { margin: 0; }
+.rv-help kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-family: inherit; font-size: 0.85rem; background: var(--bg); }
+@media (max-width: 800px) {
+  .rv-table thead { display: none; }
+  .rv-table tr.rv-row { display: grid; grid-template-columns: 1fr auto; }
+  .rv-table tr.rv-row > td { border-bottom: 0; }
+}
+

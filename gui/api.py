@@ -17,7 +17,7 @@ toujours `{"error": <message traduit>}`. Le flux SSE des jobs est servi par gui.
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -34,7 +34,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import core
 from core.i18n import _, get_current_language, get_supported_languages, set_language
 from core.paths import backup_once, fresh_backup_dir, get_i18n_kit_path, set_i18n_dir, validate_plugin_path
-from gui import actions, explorer, sources, translate_export
+from gui import actions, explorer, review, review_export, sources, translate_export
 from gui.actions import NotAllowed, is_prepared, list_backup_sources
 from gui.jobs import Busy, JobManager
 from gui.translations import (_CONTROL_RE, InvalidValue, StaleVersion, UnknownKey,
@@ -279,6 +279,105 @@ UI_STRINGS = {
     "src.close": N_("Fermer"),
     "src.moved": N_("Indiquée ligne {from} par l'extraction, trouvée ligne {to}."),
     "src.missing": N_("La clé n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."),
+    # Page « À vérifier » (#51)
+    "review.title": N_("À vérifier"),
+    "review.desc": N_("Textes que l'outil n'a pas su classer : à traduire ou non, c'est vous qui décidez."),
+    "review.intro": N_("Ces textes sont peut-être affichés dans Lightroom. Rien n'est remplacé tant que vous "
+                       "n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."),
+    "review.open": N_("Voir les textes à vérifier"),
+    "review.count": N_("{n} textes à vérifier"),
+    "review.none": N_("Aucun texte à vérifier."),
+    "review.no_match": N_("Aucun texte ne correspond au filtre."),
+    "review.loading": N_("Analyse du code…"),
+    "review.search": N_("Rechercher un texte, un fichier, une fonction"),
+    "review.owner_fn": N_("{name} (arg. {arg})"),
+    "review.translate": N_("Traduire"),
+    "review.ignore": N_("Ne pas traduire"),
+    "review.saved": N_("Décision enregistrée"),
+    "review.banner.update": N_("Les textes à traduire seront remplacés au prochain « Mettre à jour »."),
+    "review.banner.prepare": N_("Les textes à traduire seront remplacés au prochain « Préparer »."),
+    "review.go.update": N_("Mettre à jour maintenant"),
+    "review.go.prepare": N_("Préparer maintenant"),
+    "review.decided.translate": N_("À traduire"),
+    "review.decided.ignore": N_("À ne pas traduire"),
+    "review.decided.functions": N_("Fonctions dont le texte est toujours traduit"),
+    "review.decided.properties": N_("Propriétés dont le texte est toujours traduit"),
+    "review.decided.none": N_("Aucune décision pour l'instant."),
+    "review.undo": N_("Revenir sur ce choix"),
+    "review.last.translate": N_("« {text} » : à traduire."),
+    "review.last.ignore": N_("« {text} » : à ne pas traduire."),
+    "review.last.always": N_("{name} : toujours traduit."),
+    "review.last.never": N_("{name} : jamais traduit."),
+    "review.fn.progress": N_("{n} à décider sur {total}"),
+    "review.fn.always_n": N_("Toujours traduire ({n})"),
+    "review.fn.never_n": N_("Ne jamais traduire ({n})"),
+    "review.col.text": N_("Texte"),
+    "review.col.where": N_("Endroit"),
+    "review.col.decision": N_("Décision"),
+    "review.col.fn": N_("Fonction"),
+    "review.filter.file": N_("Fichier"),
+    "review.filter.group": N_("Grouper par"),
+    "review.opt.pending": N_("À décider"),
+    "review.opt.all": N_("Toutes"),
+    "review.opt.all_files": N_("Tous les fichiers"),
+    "review.opt.all_fns": N_("Toutes les fonctions"),
+    "review.opt.no_group": N_("Aucun"),
+    "review.seg.no": N_("Non"),
+    "review.code": N_("code"),
+    "review.group.nofn": N_("Sans fonction (return, variables…)"),
+    "review.last.reset": N_("« {text} » : à décider."),
+    "review.cancel": N_("Annuler"),
+    "review.sel.count": N_("{n} sélectionné(s) :"),
+    "review.sel.reset": N_("Revenir à « à décider »"),
+    "review.sel.clear": N_("Tout décocher"),
+    "review.sel.all": N_("Cocher les lignes affichées"),
+    "review.sel.row": N_("Cocher « {text} »"),
+    "review.default.label": N_("Pour les {n} textes non tranchés affichés :"),
+    "review.default.apply": N_("Appliquer"),
+    "review.default.confirm": N_("Décider « {decision} » pour {n} texte(s) non tranché(s) affiché(s) ?"),
+    "review.last.bulk_translate": N_("{n} texte(s) : à traduire."),
+    "review.last.bulk_ignore": N_("{n} texte(s) : à ne pas traduire."),
+    "review.last.bulk_reset": N_("{n} texte(s) : à décider."),
+    "review.rules": N_("Règles ({n})"),
+    "review.opt.auto": N_("Écartés d'office"),
+    "review.auto.count": N_("{n} texte(s) écarté(s) d'office (techniques)."),
+    "review.auto.show": N_("Voir"),
+    "review.fn.shown": N_("affiché ({where})"),
+    "review.reason.format": N_("format sans mot"),
+    "review.reason.identifier": N_("identifiant technique"),
+    "review.reason.path": N_("chemin ou adresse"),
+    "review.reason.mime": N_("type de fichier"),
+    "review.reason.command": N_("ligne de commande"),
+    "review.reason.template": N_("gabarit"),
+    "review.reason.sql": N_("ordre de tri SQL"),
+    "review.reason.log": N_("argument de {fn} : journal seulement ({where})"),
+    "review.reason.compare": N_("argument de {fn} : comparaison seulement ({where})"),
+    "review.reason.unused": N_("argument de {fn} : inutilisé ({where})"),
+    "review.keys.button": N_("Raccourcis clavier (?)"),
+    "review.keys.move": N_("ligne précédente / suivante"),
+    "review.keys.translate": N_("traduire, puis ligne suivante"),
+    "review.keys.ignore": N_("ne pas traduire, puis ligne suivante"),
+    "review.keys.reset_key": N_("Suppr ou 0"),
+    "review.keys.reset": N_("remettre à décider"),
+    "review.keys.space": N_("Espace"),
+    "review.keys.toggle": N_("cocher / décocher la ligne"),
+    "review.keys.enter": N_("Entrée"),
+    "review.keys.expand": N_("déplier / replier les endroits et le code"),
+    "review.keys.search": N_("aller à la recherche"),
+    "review.keys.help": N_("afficher / masquer cette aide"),
+    "review.places_more": N_("+{n} autre(s) endroit(s)"),
+    "review.show_places": N_("Voir les endroits et le code"),
+    "review.decided.ignored_functions": N_("Fonctions dont le texte n'est jamais traduit"),
+    "review.export": N_("Exporter pour une IA"),
+    "review.export.desc": N_("L'agent trie seulement : pour chaque fonction et chaque texte, il indique s'il s'agit d'un texte affiché. Il ne traduit rien."),
+    "review.export.chunk": N_("Blocs par fichier (0 = tout)"),
+    "review.export.send": N_("Écrire le fichier"),
+    "review.export.done": N_("{n} fichier(s), {blocks} blocs, écrits dans :"),
+    "review.import": N_("Importer une réponse"),
+    "review.import.content": N_("Collez ici la réponse de l'IA, ou un chemin de fichier par ligne"),
+    "review.import.send": N_("Appliquer"),
+    "review.import.done": N_("{applied} décisions appliquées, {empty} vides, {rejected} refusées"),
+    "review.import.rejected": N_("{id} : {reason}"),
 }
 
 
@@ -326,6 +425,11 @@ class Api:
             ("GET", "/api/backups"): self._backups,
             ("GET", "/api/revert"): self._revert_info,
             ("GET", "/api/source"): self._source,
+            ("GET", "/api/review"): self._review_get,
+            ("POST", "/api/review/decide"): self._review_decide,
+            ("POST", "/api/review/rule"): self._review_rule,
+            ("POST", "/api/review/export"): self._review_export,
+            ("POST", "/api/review/import"): self._review_import,
         }
         # Routes paramétrées, essayées dans l'ordre après la table exacte
         self._patterns: List[Tuple[str, "re.Pattern[str]", Callable[..., Response]]] = [
@@ -491,6 +595,120 @@ class Api:
         except sources.SourceRefused as e:
             return _error(e.status, e.message)
         return 200, {"path": rel.replace("\\", "/"), "text": text}
+
+    # -- textes à vérifier (#51) -----------------------------------------
+
+    def _review_call(self, operation: Callable[[str], Dict]) -> Response:
+        """Exécute une opération de revue sur le plugin configuré, sans action en cours."""
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        try:
+            with self.jobs.exclusive():
+                return 200, operation(plugin)
+        except Busy as e:
+            return _error(409, str(e))
+        except review.RulesFileError as e:
+            return _error(422, str(e))
+
+    def _review_get(self, query, body) -> Response:
+        # Lecture seule, sans le verrou : une extraction complète prend quelques secondes et
+        # bloquerait sinon analyses, enregistrements et lancements. Seule une action en cours
+        # (qui peut réécrire les fichiers Lua) la refuse.
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        if self.jobs.current() is not None:
+            return _error(409, str(Busy()))
+        return 200, review.compute_review(plugin, self.config)
+
+    def _review_decide(self, query, body) -> Response:
+        data = body or {}
+        decision = data.get("decision")
+        if "items" in data:
+            raw = data.get("items")
+            if not isinstance(raw, list) or not all(isinstance(i, dict) for i in raw):
+                return _error(400, _("Requête invalide"))
+            items = [(i.get("text"), i.get("file")) for i in raw]
+        else:
+            items = [(data.get("text"), data.get("file"))]
+        if (decision not in review.DECISIONS or not items
+                or not all(isinstance(t, str) and t and (f is None or isinstance(f, str)) for t, f in items)):
+            return _error(400, _("Requête invalide"))
+
+        def run(plugin: str) -> Dict:
+            review.set_decisions(plugin, items, decision)
+            return {"ok": True}
+        return self._review_call(run)
+
+    def _review_rule(self, query, body) -> Response:
+        data = body or {}
+        kind, name, arg, remove = data.get("kind"), data.get("name"), data.get("arg"), data.get("remove", False)
+        mode = data.get("mode", "display")
+        if (kind not in review.RULE_KINDS or not isinstance(name, str) or not name.strip()
+                or mode not in review.RULE_MODES
+                or not isinstance(remove, bool)
+                or (kind == "function" and (not isinstance(arg, int) or isinstance(arg, bool) or arg < 0))):
+            return _error(400, _("Requête invalide"))
+
+        def run(plugin: str) -> Dict:
+            review.set_rule(plugin, kind, name.strip(), arg if kind == "function" else None, remove, mode)
+            return {"ok": True}
+        return self._review_call(run)
+
+    def _review_export(self, query, body) -> Response:
+        """Écrit les fichiers de tri à donner à un agent IA."""
+        chunk = (body or {}).get("chunk", 150)
+        if isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 0:
+            return _error(400, _("Requête invalide"))
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        if self.jobs.current() is not None:
+            return _error(409, str(Busy()))
+        # Calcul sans le verrou (lecture seule, quelques secondes), écriture sous le verrou
+        data = review.compute_review(plugin, self.config)
+        try:
+            with self.jobs.exclusive():
+                return 200, review_export.write_review_export(plugin, data, chunk)
+        except Busy as e:
+            return _error(409, str(e))
+        except OSError as e:
+            return _error(500, str(e))
+
+    def _review_import(self, query, body) -> Response:
+        """Applique la réponse d'un agent IA : texte collé ou chemins de fichiers."""
+        data = body or {}
+        content, paths = data.get("content"), data.get("paths", [])
+        if (not isinstance(paths, list) or not all(isinstance(p, str) for p in paths)
+                or (content is not None and not isinstance(content, str))
+                or (not content and not paths)):
+            return _error(400, _("Requête invalide"))
+        plugin = self._valid_plugin()
+        if plugin is None:
+            return _error(400, _("Aucun plugin valide sélectionné"))
+        try:
+            with self.jobs.exclusive():
+                texts = []
+                if content:
+                    # Le collage est tracé à côté des exports
+                    review_export.store_pasted(plugin, content)
+                    texts.append(content)
+                for path in paths:
+                    if not os.path.isfile(path):
+                        return _error(400, _("Fichier introuvable : {path}").format(path=path))
+                    with open(path, "r", encoding="utf-8", errors="replace") as f:
+                        texts.append(f.read())
+                parsed = review_export.read_review_import(plugin, texts)
+                return 200, review_export.apply_review_import(plugin, parsed)
+        except Busy as e:
+            return _error(409, str(e))
+        except review_export.ReviewImportError as e:
+            return _error(400, str(e))
+        except review.RulesFileError as e:
+            return _error(422, str(e))
+        except OSError as e:
+            return _error(400, str(e))
 
     # -- actions et jobs ------------------------------------------------
 

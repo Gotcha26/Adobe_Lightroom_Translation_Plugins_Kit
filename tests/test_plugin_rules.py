@@ -4,7 +4,8 @@ import json
 import os
 
 from core.defaults import DEFAULT_PREFIX
-from tools.extractor.config import PluginRules, load_plugin_rules
+from tools.extractor.config import (PluginRules, ReviewDecision, decision_matches,
+                                    load_plugin_rules, owner_matches)
 from tools.extractor.engine import LocalizableStringExtractor
 from tools.extractor.utils import generate_loc_key, is_technical_string
 
@@ -72,6 +73,66 @@ def test_generate_loc_key_strip_prefixes_default_empty():
     assert generate_loc_key("Hello world", "PWExport.lua", "$$$/T", set()).split("/")[2] == "PWExport"
     key = generate_loc_key("Hello world", "PWExport.lua", "$$$/T", set(), ["PW"])
     assert key.split("/")[2] == "Export"
+
+
+def test_review_keys_loaded(tmp_path):
+    _write_rules(str(tmp_path), {
+        "display_functions": {"mkInfoRow": [1], "utils.handleError": [1, 2]},
+        "display_properties": ["synopsis"],
+        "review": {
+            "translate": [{"file": "vtk_ui.lua", "text": "Encoding Settings"}],
+            "ignore": [{"file": "sub\\PiwigoAPI.lua", "text": "rank ASC"}, {"text": "Accept"}],
+        },
+    })
+    rules = load_plugin_rules(str(tmp_path))
+    assert rules.display_functions == {"mkInfoRow": {1}, "utils.handleError": {1, 2}}
+    assert rules.display_properties == {"synopsis"}
+    assert rules.review_translate == [ReviewDecision("Encoding Settings", "vtk_ui.lua")]
+    assert rules.review_ignore == [ReviewDecision("rank ASC", "sub/PiwigoAPI.lua"),
+                                   ReviewDecision("Accept", None)]
+
+
+def test_invalid_review_entries_are_skipped(tmp_path, capsys):
+    _write_rules(str(tmp_path), {
+        "display_functions": {"ok": [0], "bad": ["x"], "neg": [-1]},
+        "review": {"translate": [{"file": "a.lua"}, {"text": "Kept text"}, "loose"],
+                   "ignore": {"text": "not a list"}},
+    })
+    rules = load_plugin_rules(str(tmp_path))
+    assert rules.display_functions == {"ok": {0}}
+    assert rules.review_translate == [ReviewDecision("Kept text", None)]
+    assert rules.review_ignore == []
+    assert capsys.readouterr().out.strip()  # un avertissement par entrée invalide
+    _write_rules(str(tmp_path), {"review": []})
+    assert load_plugin_rules(str(tmp_path)).review_translate == []
+
+
+def test_decision_matches():
+    by_file = [ReviewDecision("Status", "A.lua")]
+    assert decision_matches(by_file, "Status", "A.lua")
+    assert decision_matches(by_file, "Status", "A.lua".replace("/", "\\"))
+    assert not decision_matches(by_file, "Status", "B.lua")
+    assert not decision_matches(by_file, "status", "A.lua")
+    everywhere = [ReviewDecision("Status", None)]
+    assert decision_matches(everywhere, "Status", "B.lua")
+    assert decision_matches([ReviewDecision("X y", "d/A.lua")], "X y", "d\\A.lua")
+
+
+def test_owner_matches():
+    rules = {"mkInfoRow": {1}, "utils.handleError": {1}}
+    assert owner_matches(rules, "mkInfoRow", 1)
+    assert owner_matches(rules, "self:mkInfoRow", 1)
+    assert owner_matches(rules, "ui.mkInfoRow", 1)
+    assert not owner_matches(rules, "mkInfoRow", 0)
+    assert owner_matches(rules, "utils.handleError", 1)
+    assert not owner_matches(rules, "handleError", 1)
+    assert not owner_matches(rules, None, 1)
+    assert not owner_matches(rules, "mkInfoRow", None)
+
+
+def test_ignore_functions_loaded(tmp_path):
+    _write_rules(str(tmp_path), {"ignore_functions": {"utils.handleError": [0]}, "display_functions": {}})
+    assert load_plugin_rules(str(tmp_path)).ignore_functions == {"utils.handleError": {0}}
 
 
 def test_example_file_is_valid(toolkit_root):

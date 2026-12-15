@@ -2,11 +2,11 @@
 //
 // Description :
 // Point d'entrée : charge l'état et les chaînes, puis affiche la vue courante.
-// `navigate(view, params)` change de vue ("dashboard", "action", "translate" ; les vues
+// `navigate(view, params)` change de vue ("dashboard", "action", "translate", "review" ; les vues
 // pas encore écrites affichent un message), `refreshState()` relit /api/state et redessine.
 // Sans plugin valide, la page s'ouvre directement sur le volet de choix du plugin.
 //
-// Date : 2026-12-08
+// Date : 2026-12-14
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
@@ -16,11 +16,14 @@ import { load, t } from "./i18n.js";
 import { renderAction } from "./views/action.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { renderExplorer } from "./views/explorer.js";
+import { renderReview } from "./views/review.js";
 import { renderTranslate } from "./views/translate.js";
 
 export const app = { state: null, view: "dashboard", params: {}, picking: false };
 
-const views = { dashboard: renderDashboard, action: renderAction, translate: renderTranslate };
+const views = {
+  dashboard: renderDashboard, action: renderAction, translate: renderTranslate, review: renderReview,
+};
 
 function context() {
   return {

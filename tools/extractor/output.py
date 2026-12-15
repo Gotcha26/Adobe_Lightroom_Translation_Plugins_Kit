@@ -11,7 +11,7 @@ métadonnées d'espaces/suffixes. Classe OutputGenerator pour gérer la sériali
 Usage CLI :
     Non pourvu
 
-Date : 2026-11-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -34,8 +34,11 @@ from tools.translator.common import (
     HEADER_TOTAL_KEYS_PREFIX, HEADER_SOURCE_PREFIX, TRANSLATION_WARNING_NOTE,
 )
 
-from .models import ExtractedString
+from .models import ExtractedString, ReviewItem
 from .utils import build_loc_call, escape_lua_string, pick_literal_position
+
+# Textes à vérifier, dans chaque session de l'Extractor (#51)
+REVIEW_FILE_NAME = "to_review.json"
 
 
 class OutputGenerator:
@@ -108,6 +111,25 @@ class OutputGenerator:
         if not self.silent:
             short_path = self._shorten_path(output_path, self.plugin_path)
             print(_("✓ Spacing metadata      : {path} ({n} clés)").format(path=short_path, n=len(spacing_metadata)))
+
+    def generate_review_json(self, items: List[ReviewItem], output_path: str) -> None:
+        """Génère to_review.json : textes à vérifier, triés par fichier puis ligne (#51)."""
+        ordered = sorted(items, key=lambda i: (i.file_path, i.line_num, i.column or 0))
+        data = {
+            'generated': datetime.now().isoformat(),
+            'count': len(ordered),
+            'items': [{
+                'file': i.file_path, 'line': i.line_num, 'column': i.column, 'quote': i.quote,
+                'text': i.text, 'original_text': i.original_text, 'line_content': i.line_content,
+                'owner': i.owner, 'arg': i.arg,
+            } for i in ordered],
+        }
+        with open(output_path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+
+        if not self.silent:
+            short_path = self._shorten_path(output_path, self.plugin_path)
+            print(_("✓ Textes à vérifier     : {path} ({n})").format(path=short_path, n=len(ordered)))
 
     def generate_replacements_json(self, extracted: List[ExtractedString], output_path: str,
                                    text_to_key: Dict[str, str]):

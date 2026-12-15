@@ -360,7 +360,7 @@ If your plugin still produces stray strings, there is no need to touch the kit. 
 
 | Key | Effect |
 | --- | --- |
-| `ignore_exact` | Strings to skip as they are (plugin name, brand…) |
+| `ignore_exact` | Strings to skip as they are, case included (plugin name, brand…): `error` does not skip `Error` |
 | `technical_patterns` | Regular expressions: any matching string is skipped (here, `UPPER_CASE` constants) |
 | `ignore_loc_key_patterns` | Regular expressions on the `LOC` **keys** already in the code: matching entries are not picked up |
 | `ignore_loc_values` | Values of `LOC` calls already in the code that must not be picked up |
@@ -369,6 +369,90 @@ If your plugin still produces stray strings, there is no need to touch the kit. 
 Every key is optional. An invalid regular expression is reported then ignored, without stopping the extraction. A complete example lives in [`doc/examples/.i18n_kit.json`](../examples/.i18n_kit.json).
 
 > **Note**: a rule that is too broad makes a legitimate string untranslatable, and nobody notices. A precise pattern beats a wide net.
+
+### Texts to review
+
+A displayed text is not always easy to recognise. `title = "Export"` certainly is; `return "Upload failed"` or `addRow("Server:", value)` maybe, maybe not. Rather than guess, ***Extractor*** puts every string of the code (outside `LOC`, comments and logs) into one of three boxes:
+
+```
+          string in the Lua code
+                  │
+     ┌────────────┼──────────────────────┐
+     ▼            ▼                      ▼
+  EXTRACTED     IGNORED              TO REVIEW
+  safe          technical,           everything else:
+  context,      comparison,          listed, never
+  plugin rule   require, index…      replaced on its own
+```
+
+| Box | Examples | What happens |
+| --- | --- | --- |
+| Extracted | `title = "…"`, `LrDialogs.message(…)`, `progressScope:setCaption("…")`, action name of `withWriteAccessDo("…", …)`, `synopsis = "…"` | Replaced by a `LOC` call |
+| Ignored | `x == "ok"`, `require("x")`, `t["key"]`, `LrPathUtils.child(dir, "a.txt")`, identifiers | Nothing |
+| To review | `return "…"`, `local msg = "…"`, `table.insert(t, "…")`, `string.format("…", n)`, home-made functions | Listed, **left as it is** |
+
+As long as texts remain to review, the tool says so: a warning at the end of the extraction, a "TO REVIEW" section at the top of `extraction_report.txt`, a `to_review.json` file in the session, a counter in the graphical interface.
+
+**Deciding in the graphical interface**: the "To review" tile opens the page, a single table as in a spreadsheet. One row per distinct text; columns Text, Function (the one receiving the text), Place (the first one, "+N other place(s)") and Decision.
+
+| Tool | Use |
+| --- | --- |
+| Search | Text, file or function |
+| Filters | Decision (To decide by default, To translate, Not to translate, All), File, Function |
+| Sort | Click the Text, Function, Place or Decision header; a second click reverses the order |
+| Group by | Function (default), File or None; each group folds |
+| Row decision | **–** (to decide) / **Translate** / **No**; "code" unfolds the places and the code around them |
+| Function rule | Grouped by function, the group header offers **Never translate (n)** or **Always translate (n)**: all its texts at once, including future ones. For a function of the plugin, "Never translate" comes first, and the header shows "shown (file:line)" when the tool found where the function displays the text; for `string.format`, `table.insert` or the SDK, no button is highlighted (a rule there would hit many real messages) |
+| Selection | Checkboxes (the header one checks the shown rows), then Translate, Do not translate or Back to "to decide" |
+| Default decision | "For the N undecided texts shown: Do not translate / Translate, Apply", after a confirmation; "Do not translate" comes first, to be safe; exceptions are then fixed row by row |
+| Rules (n) | The function and property rules in place, each one can be undone |
+
+A decided row stays in place, greyed out, until the next filter change; the page does not scroll. The banner at the top recalls the last action with **Cancel**, which restores exactly the previous state. A text decision applies to every file where the text appears; for that text, it wins over the rule of its function. A text set to "Translate" is replaced at the next "Prepare" or "Update".
+
+Keyboard shortcuts (outside input fields; `?` or the "Keyboard shortcuts" button shows the help):
+
+| Key | Effect |
+| --- | --- |
+| ↑ ↓ (or k j) | Previous / next row |
+| T | Translate, then next row |
+| N | Do not translate, then next row |
+| Del or 0 | Back to undecided |
+| Space | Check / uncheck the row |
+| Enter | Show / hide the places and the code |
+| / | Go to the search box |
+| ? | Show / hide the help |
+
+**Auto-ignored**: a text that would be to review but cannot be displayed does not reach the list. Two kinds of evidence:
+
+- its shape: format without words (`%.1f`, `%%%02X`), identifier with `_` (`LR_size_maxWidth`), path or address template (`C:/Program Files/…`, `%s/picture.php?/%s`), file type (`video/mp4`), command line (` --log-file "`, ` 2>nul`), template (`{{title}}`, `<nil>`), SQL sort order (`rank ASC`);
+- the plugin function receiving it: the tool reads its definition and follows the argument; if it only goes to the log (`log:info`…), only to a comparison (`value == mode`) or nowhere, the text is ignored. The function is found by its exact name (`utils.handleError`); a call through `self:` or an alias leaves the text to review.
+
+The page gives their count under the introduction, and the "Auto-ignored" Decision filter shows them, greyed out, with their reason ("argument of PiwigoAPI.withTokenRetry: log only (PiwigoAPI.lua:2441)"). **Translate** on one of these rows recovers a mistake: the decision wins over the auto-ignore. The extraction report lists them too ("AUTO-IGNORED" section).
+
+**Handing the sorting to an AI agent**: "Export for an AI" writes one or more `REVIEW_*.ai.txt` files in `__i18n_tmp__/Review/ai/`. Each block carries an identifier (`F3` for a function, `T12` for a text), its code context and a `DECISION:` line to fill in (`always` / `never` for a function, `translate` / `ignore` for a text). The agent only sorts, it translates nothing. Paste its answer, or the path of its files, into "Import an answer": a block whose text was changed or whose identifier was made up is refused, never applied to another text. Then run "Update", followed by the usual translation export.
+
+**Deciding by hand**: decisions live in the same `.i18n_kit.json`, read by the console and the graphical interface alike.
+
+```json
+{
+  "display_functions": { "mkInfoRow": [1], "utils.handleError": [1] },
+  "display_properties": ["hint"],
+  "review": {
+    "translate": [ { "file": "vtk_ui.lua", "text": "Encoding Settings" } ],
+    "ignore":    [ { "file": "PiwigoAPI.lua", "text": "rank ASC" }, { "text": "Accept" } ]
+  }
+}
+```
+
+| Key | Effect |
+| --- | --- |
+| `display_functions` | Function → indexes of the displayed arguments, counted from 0 over every written argument: in `mkInfoRow(f, "Version")`, the text is argument `1`. A name without `.` or `:` also covers `self:mkInfoRow` |
+| `ignore_functions` | Same shape: arguments never displayed. The name is compared as written: `addRow` does not cover `ui.addRow`. Wins over `display_functions` for the same argument, not over a `review.translate` decision |
+| `display_properties` | Properties whose value is displayed (`hint = "…"`) |
+| `review.translate` | Texts to extract: `text` is the text as displayed, `file` (optional) the file relative to the plugin |
+| `review.ignore` | Texts never to extract, even in a safe context |
+
+> **Note**: a decision is tied to the text, not to the line number: it survives changes to the code. The flip side: the same text in the same file gets only one decision.
 
 ---
 

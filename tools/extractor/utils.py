@@ -11,7 +11,7 @@ Traitement du texte, extraction d'espaces/suffixes, détection des chaînes tech
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-08
+Date : 2026-12-14
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -27,7 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from .config import (
     COMMON_SUFFIXES, STOP_WORDS,
     TECHNICAL_CONTEXT_PATTERNS, BLOCK_COMMENT_OPEN_PATTERN, LOG_LINE_REGEX,
-    PluginRules
+    SAFE_OWNER_ARGS, SAFE_PROPERTIES, TECHNICAL_OWNER_PREFIXES,
+    PluginRules, owner_matches
 )
 
 # Échappements simples d'un littéral Lua (forme source -> caractère)
@@ -298,6 +299,11 @@ def _mask_string_literals(text: str) -> str:
     return _ANY_LUA_LITERAL_PATTERN.sub(lambda m: ' ' * len(m.group(0)), text)
 
 
+def mask_literals(text: str) -> str:
+    """Littéraux Lua remplacés par des espaces (même longueur) : code seul, colonnes gardées."""
+    return _mask_string_literals(text)
+
+
 def block_comment_close_end(line: str, open_level: str, start: int = 0) -> int | None:
     """
     Offset de fin d'un commentaire bloc de niveau open_level dans la ligne.
@@ -532,6 +538,43 @@ def ui_slot(line: str, start: int) -> Tuple[str | None, int | None]:
     return None, None
 
 
+def literal_owner(text: str, start: int) -> Tuple[str | None, int | None]:
+    """Propriétaire du littéral en start (voir ui_slot), pour le classement (#51)."""
+    return ui_slot(text, start)
+
+
+def is_table_index(text: str, start: int, end: int) -> bool:
+    """Vrai si le littéral text[start:end] est un index de table : t["k"], { ["k"] = … }."""
+    return text[:start].rstrip().endswith('[') and text[end:].lstrip().startswith(']')
+
+
+def is_safe_owner(owner: str | None, arg: int | None, rules: PluginRules) -> str | None:
+    """
+    Nom de motif si le propriétaire désigne à coup sûr un texte affiché, sinon None.
+
+    Contextes du kit (SAFE_OWNER_ARGS, SAFE_PROPERTIES), puis fonctions et
+    propriétés déclarées par le plugin (display_functions, display_properties).
+    """
+    if owner is None:
+        return None
+    if arg is None:
+        if owner in SAFE_PROPERTIES:
+            return owner
+        return 'display_property' if owner in rules.display_properties else None
+    for name, args in SAFE_OWNER_ARGS.items():
+        if owner_matches({name: args}, owner, arg):
+            return 'withWriteAccessDo' if name.startswith('with') else name
+    return 'display_function' if owner_matches(rules.display_functions, owner, arg) else None
+
+
+def is_technical_owner(owner: str | None) -> bool:
+    """Vrai si le littéral est l'argument d'une fonction technique (require, LrPathUtils.…)."""
+    if owner is None:
+        return False
+    return any(owner == prefix or (prefix.endswith('.') and owner.startswith(prefix))
+               for prefix in TECHNICAL_OWNER_PREFIXES)
+
+
 _BUTTON_PROPERTIES = {'actionVerb', 'cancelVerb', 'otherVerb', 'title', 'label'}
 # LrDialogs.confirm(message, info, actionVerb, cancelVerb, otherVerb)
 _CONFIRM_BUTTON_ARGS = {2, 3, 4}
@@ -582,6 +625,17 @@ def extract_all_string_literals(line: str) -> List[Tuple[str, int, int]]:
         results.append((text, match.start(), match.end()))
 
     return results
+
+
+def all_quoted_literals(text: str) -> List[Tuple[str, int, int]]:
+    """
+    Tous les littéraux entre guillemets ou apostrophes, affichés ou non (#51).
+
+    Returns:
+        Liste de (texte source échappé, position_debut, position_fin) ;
+        text[position_debut] est le délimiteur
+    """
+    return [(m.group(0)[1:-1], m.start(), m.end()) for m in _QUOTED_LITERAL_PATTERN.finditer(text)]
 
 
 def is_line_concatenated(line: str) -> bool:
@@ -698,6 +752,10 @@ def is_in_technical_context(line: str, rules: PluginRules | None = None) -> bool
     return False
 
 
+# Mot fait de lettres minuscules seules (voir is_technical_string)
+_LOWERCASE_WORD = re.compile(r'^[a-z]+$')
+
+
 def is_technical_string(text: str, line_context: str | None = None,
                         rules: PluginRules | None = None) -> bool:
     """
@@ -713,12 +771,17 @@ def is_technical_string(text: str, line_context: str | None = None,
     """
     if rules is None:
         rules = PluginRules()
-    text_clean = text.strip().lower()
     text_original = text.strip()
 
-    # Chaînes exactes à ignorer (insensible à la casse pour certaines)
-    if text_clean in rules.ignore_exact or text_original in rules.ignore_exact:
+    # Chaînes exactes à ignorer, casse comprise : 'error' (type de LrDialogs.message)
+    # n'écarte pas le titre affiché "Error" (#51)
+    if text_original in rules.ignore_exact:
         return True
+
+    # Mot en minuscules entouré d'espaces (`name .. " created"`) : morceau de phrase
+    # concaténé, pas un identifiant, qui n'a jamais d'espace autour (#51)
+    if text != text_original and _LOWERCASE_WORD.match(text_original):
+        return False
 
     # Patterns techniques
     for pattern in rules.technical_patterns:

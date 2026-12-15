@@ -365,7 +365,7 @@ Si votre plugin produit encore des chaînes parasites, inutile de toucher au kit
 
 | Clé | Effet |
 | --- | --- |
-| `ignore_exact` | Chaînes à écarter telles quelles (nom du plugin, marque…) |
+| `ignore_exact` | Chaînes à écarter telles quelles, casse comprise (nom du plugin, marque…) : `error` n'écarte pas `Error` |
 | `technical_patterns` | Expressions régulières : toute chaîne qui y correspond est écartée (ici, les constantes `EN_MAJUSCULES`) |
 | `ignore_loc_key_patterns` | Expressions régulières sur les **clés** `LOC` déjà présentes dans le code : les entrées correspondantes ne sont pas reprises |
 | `ignore_loc_values` | Valeurs de `LOC` déjà présentes dans le code à ne pas reprendre |
@@ -374,6 +374,90 @@ Si votre plugin produit encore des chaînes parasites, inutile de toucher au kit
 Toutes les clés sont facultatives. Une expression régulière invalide est signalée puis ignorée, sans bloquer l'extraction. Un exemple complet se trouve dans [`doc/examples/.i18n_kit.json`](../examples/.i18n_kit.json).
 
 > **Note** : une règle trop large rend une chaîne légitime non traduisible, sans que personne ne le remarque. Mieux vaut un motif précis qu'un filet trop grand.
+
+### Textes à vérifier
+
+Un texte affiché n'est pas toujours facile à reconnaître. `title = "Export"` l'est à coup sûr ; `return "Upload failed"` ou `addRow("Server:", value)` peut-être, peut-être pas. Plutôt que de deviner, ***Extractor*** range chaque chaîne du code (hors `LOC`, commentaires et journaux) dans l'une de trois cases :
+
+```
+          chaîne du code Lua
+                  │
+     ┌────────────┼──────────────────────┐
+     ▼            ▼                      ▼
+  EXTRAITE     IGNORÉE              À VÉRIFIER
+  contexte     technique,           tout le reste :
+  sûr, règle   comparaison,         listée, jamais
+  du plugin    require, index…      remplacée d'office
+```
+
+| Case | Exemples | Ce qui se passe |
+| --- | --- | --- |
+| Extraite | `title = "…"`, `LrDialogs.message(…)`, `progressScope:setCaption("…")`, nom d'action de `withWriteAccessDo("…", …)`, `synopsis = "…"` | Remplacée par un appel `LOC` |
+| Ignorée | `x == "ok"`, `require("x")`, `t["clé"]`, `LrPathUtils.child(dir, "a.txt")`, identifiants | Rien |
+| À vérifier | `return "…"`, `local msg = "…"`, `table.insert(t, "…")`, `string.format("…", n)`, fonctions maison | Listée, **laissée telle quelle** |
+
+Tant qu'il reste des textes à vérifier, l'outil le dit : avertissement en fin d'extraction, section « À VÉRIFIER » en tête de `extraction_report.txt`, fichier `to_review.json` dans la session, compteur dans l'interface graphique.
+
+**Trancher dans l'interface graphique** : la tuile « À vérifier » ouvre la page, un tableau unique comme dans un tableur. Une ligne par texte distinct ; colonnes Texte, Fonction (celle qui reçoit le texte), Endroit (le premier, « +N autre(s) endroit(s) ») et Décision.
+
+| Outil | Usage |
+| --- | --- |
+| Recherche | Texte, fichier ou fonction |
+| Filtres | Décision (À décider par défaut, À traduire, À ne pas traduire, Toutes), Fichier, Fonction |
+| Tri | Clic sur l'en-tête Texte, Fonction, Endroit ou Décision ; un second clic inverse l'ordre |
+| Grouper par | Fonction (par défaut), Fichier ou Aucun ; chaque groupe se replie |
+| Décision par ligne | **–** (à décider) / **Traduire** / **Non** ; « code » déplie les endroits et le code autour |
+| Règle de fonction | Regroupé par fonction, l'en-tête du groupe propose **Ne jamais traduire (n)** ou **Toujours traduire (n)** : tous ses textes d'un coup, y compris ceux à venir. Pour une fonction du plugin, « Ne jamais traduire » est mis en avant, et l'en-tête montre « affiché (fichier:ligne) » quand l'outil a trouvé où la fonction affiche le texte ; pour `string.format`, `table.insert` ou le SDK, aucun bouton n'est mis en avant (une règle y viserait de nombreux vrais messages) |
+| Sélection | Cases à cocher (celle de l'en-tête coche les lignes affichées), puis Traduire, Ne pas traduire ou Revenir à « à décider » |
+| Décision par défaut | « Pour les N textes non tranchés affichés : Ne pas traduire / Traduire, Appliquer », après confirmation ; « Ne pas traduire » est proposé d'abord, par prudence ; les exceptions se corrigent ensuite ligne par ligne |
+| Règles (n) | Les règles de fonction et de propriété en place, chacune annulable |
+
+Une ligne décidée reste à sa place, grisée, jusqu'au prochain changement de filtre ; la page ne défile pas. Le bandeau du haut rappelle la dernière action avec **Annuler**, qui remet exactement l'état d'avant. Une décision de texte vaut pour chaque fichier où il apparaît ; elle l'emporte sur la règle de sa fonction pour ce texte-là. Un texte « Traduire » est remplacé au prochain « Préparer » ou « Mettre à jour ».
+
+Raccourcis clavier (hors champ de saisie ; `?` ou le bouton « Raccourcis clavier » affiche l'aide) :
+
+| Touche | Effet |
+| --- | --- |
+| ↑ ↓ (ou k j) | Ligne précédente / suivante |
+| T | Traduire, puis ligne suivante |
+| N | Ne pas traduire, puis ligne suivante |
+| Suppr ou 0 | Remettre à décider |
+| Espace | Cocher / décocher la ligne |
+| Entrée | Déplier / replier les endroits et le code |
+| / | Aller à la recherche |
+| ? | Afficher / masquer l'aide |
+
+**Écartés d'office** : un texte qui serait à vérifier mais qui ne peut pas être affiché n'arrive pas dans la liste. Deux sortes de preuves :
+
+- sa forme : format sans mot (`%.1f`, `%%%02X`), identifiant avec `_` (`LR_size_maxWidth`), chemin ou gabarit d'adresse (`C:/Program Files/…`, `%s/picture.php?/%s`), type de fichier (`video/mp4`), ligne de commande (` --log-file "`, ` 2>nul`), gabarit (`{{title}}`, `<nil>`), ordre de tri SQL (`rank ASC`) ;
+- la fonction du plugin qui le reçoit : l'outil lit sa définition et suit l'argument ; s'il ne sert qu'au journal (`log:info`…), qu'à une comparaison (`value == mode`) ou à rien, le texte est écarté. La fonction est retrouvée par son nom exact (`utils.handleError`) ; un appel par `self:` ou par un alias laisse le texte à vérifier.
+
+La page annonce leur nombre sous l'introduction, et le filtre Décision « Écartés d'office » les montre, grisés, avec leur raison (« argument de PiwigoAPI.withTokenRetry : journal seulement (PiwigoAPI.lua:2441) »). **Traduire** sur une de ces lignes rattrape une erreur : la décision l'emporte sur l'écart. Le rapport d'extraction les liste aussi (section « ÉCARTÉS D'OFFICE »).
+
+**Confier le tri à un agent IA** : « Exporter pour une IA » écrit un ou plusieurs fichiers `REVIEW_*.ai.txt` dans `__i18n_tmp__/Review/ai/`. Chaque bloc porte un identifiant (`F3` pour une fonction, `T12` pour un texte), son contexte de code et une ligne `DECISION:` à remplir (`always` / `never` pour une fonction, `translate` / `ignore` pour un texte). L'agent trie seulement, il ne traduit rien. Collez sa réponse, ou le chemin de ses fichiers, dans « Importer une réponse » : un bloc dont le texte a été modifié ou l'identifiant inventé est refusé, jamais appliqué à un autre texte. Viennent ensuite « Mettre à jour », puis l'export de traduction habituel.
+
+**Trancher à la main** : les décisions vivent dans le même `.i18n_kit.json`, lu par la console comme par l'interface graphique.
+
+```json
+{
+  "display_functions": { "mkInfoRow": [1], "utils.handleError": [1] },
+  "display_properties": ["hint"],
+  "review": {
+    "translate": [ { "file": "vtk_ui.lua", "text": "Encoding Settings" } ],
+    "ignore":    [ { "file": "PiwigoAPI.lua", "text": "rank ASC" }, { "text": "Accept" } ]
+  }
+}
+```
+
+| Clé | Effet |
+| --- | --- |
+| `display_functions` | Fonction → rangs des arguments affichés, comptés à partir de 0 avec tous les arguments écrits : dans `mkInfoRow(f, "Version")`, le texte est l'argument `1`. Un nom sans `.` ni `:` vaut aussi pour `self:mkInfoRow` |
+| `ignore_functions` | Même forme : arguments jamais affichés. Le nom est comparé tel quel : `addRow` ne vise pas `ui.addRow`. L'emporte sur `display_functions` pour un même argument, pas sur une décision `review.translate` |
+| `display_properties` | Propriétés dont la valeur est affichée (`hint = "…"`) |
+| `review.translate` | Textes à extraire : `text` est le texte tel qu'affiché, `file` (facultatif) le fichier relatif au plugin |
+| `review.ignore` | Textes à ne jamais extraire, même dans un contexte sûr |
+
+> **Note** : une décision est liée au texte, pas au numéro de ligne : elle survit aux modifications du code. Revers de la médaille, un même texte dans un même fichier ne reçoit qu'une décision.
 
 ---
 
