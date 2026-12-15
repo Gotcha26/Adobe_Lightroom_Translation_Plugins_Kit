@@ -202,6 +202,15 @@ def test_action_view_opens_the_backup_folder():
     assert ".action-body { max-width: 760px; margin: 0 auto; }" in css
 
 
+def test_translate_view_says_how_rows_become_translated():
+    """« À relire » et « À faire » : la page explique valider puis enregistrer."""
+    translate = _read(os.path.join(STATIC, "views", "translate.js"))
+    for key in ("tr.hint.review", "tr.hint.todo", "tr.hint.save"):
+        assert '"%s"' % key in translate, key
+    from gui.api import UI_STRINGS
+    assert {"tr.hint.review", "tr.hint.todo", "tr.hint.save"} <= set(UI_STRINGS)
+
+
 def test_step_number_badge_does_not_reuse_the_action_step_class():
     """« .step » est la ligne d'une étape d'action en cours : la pastille de numéro des tuiles
     porte un autre nom, sinon elle déforme la liste des étapes."""

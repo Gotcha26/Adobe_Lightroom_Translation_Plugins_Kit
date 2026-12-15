@@ -7087,3 +7087,15 @@ msgstr ""
 #: gui/actions.py
 msgid "{a} nouveaux textes → ajoutés, à traduire, aux langues déjà installées ({langs})"
 msgstr ""
+
+#: gui/api.py
+msgid "Ces traductions viennent d'un import : relisez-les. Pour en accepter une, cliquez-la puis Entrée (ou « Valider ») ; pour les accepter toutes, « Valider les lignes à relire affichées ». Terminez par « Enregistrer » : elles sont alors comptées comme traduites."
+msgstr ""
+
+#: gui/api.py
+msgid "Cliquez une traduction pour la saisir, puis Entrée pour la valider — même si le texte reste identique à l'original (nom propre, sigle). Terminez par « Enregistrer »."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} ligne(s) validée(s) ou modifiée(s) : cliquez « Enregistrer » pour les écrire dans le fichier de langue."
+msgstr ""

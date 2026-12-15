@@ -315,6 +315,13 @@ UI_STRINGS = {
     "review.src.missing": N_("Ce texte n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."),
     "tr.waiting": N_("{n} texte(s) n'apparaissent pas encore ici : ils sont à trier ou attendent « Mettre à jour »."),
     "tr.waiting.go": N_("Voir l'étape Trier"),
+    "tr.hint.review": N_("Ces traductions viennent d'un import : relisez-les. Pour en accepter une, cliquez-la "
+                         "puis Entrée (ou « Valider ») ; pour les accepter toutes, « Valider les lignes à relire "
+                         "affichées ». Terminez par « Enregistrer » : elles sont alors comptées comme traduites."),
+    "tr.hint.todo": N_("Cliquez une traduction pour la saisir, puis Entrée pour la valider — même si le texte "
+                       "reste identique à l'original (nom propre, sigle). Terminez par « Enregistrer »."),
+    "tr.hint.save": N_("{n} ligne(s) validée(s) ou modifiée(s) : cliquez « Enregistrer » pour les écrire dans le "
+                       "fichier de langue."),
     "review.no_match": N_("Aucun texte ne correspond au filtre."),
     "review.loading": N_("Analyse du code…"),
     "review.search": N_("Rechercher un texte, un fichier, une fonction"),

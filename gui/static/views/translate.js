@@ -57,6 +57,8 @@ export function renderTranslate(ctx, params) {
   const bulkBox = h("span", { class: "tr-bulk" });
   // Panneaux de l'aller-retour avec une IA, dépliés par les boutons de la barre d'outils
   const aiBox = h("div", { class: "tr-ai", hidden: true });
+  // Mode d'emploi du filtre affiché : comment faire passer ses lignes à « Traduite »
+  const hintBox = h("p", { class: "muted tr-hint", hidden: true });
   // Textes du plugin absents de cette liste : encore à trier, ou triés mais pas entrés dans
   // le plugin (étapes 2 et 3). Lecture non bloquante ; en cas d'échec, pas de note
   const waitingBox = h("p", { class: "note tr-waiting", role: "status", hidden: true });
@@ -141,6 +143,7 @@ export function renderTranslate(ctx, params) {
     }, `${label} (${n})`);
     const forceKeys = Object.keys(st.errors);
     drawBulk();
+    drawHint(c);
     // Mêmes zones nommées que la page de tri : ce qui choisit les lignes, puis ce qui agit
     toolbar.replaceChildren(
       zone("filters", t("zone.filters"),
@@ -175,6 +178,17 @@ export function renderTranslate(ctx, params) {
           type: "button", class: "btn", disabled: ctx.state.busy || saving,
           onclick: () => toggleAi("import"),
         }, t("tr.import")))));
+  }
+
+  // « À relire » et « À faire » ne se vident que par une validation suivie d'un enregistrement :
+  // la page le dit, et rappelle d'enregistrer dès que des lignes validées attendent
+  function drawHint(c) {
+    const key = c.changed > 0 ? "tr.hint.save"
+      : st.filter === "review" && c.review > 0 ? "tr.hint.review"
+        : st.filter === "todo" && c.todo > 0 ? "tr.hint.todo" : "";
+    hintBox.hidden = !key;
+    hintBox.className = key === "tr.hint.save" ? "note tr-hint" : "muted tr-hint";
+    hintBox.textContent = key ? fmt(t(key), { n: c.changed }) : "";
   }
 
   // Bouton de validation en masse : il compte les lignes affichées, donc suit la table
@@ -684,7 +698,7 @@ export function renderTranslate(ctx, params) {
     h("header", { class: "topbar" },
       h("button", { type: "button", class: "btn small", onclick: back }, t("dashboard.back")),
       h("h1", {}, fmt(t("tr.title"), { lang }))),
-    waitingBox, toolbar, aiBox, messageBox,
+    waitingBox, toolbar, hintBox, aiBox, messageBox,
     tableBox);
   drawToolbar();
   reload();

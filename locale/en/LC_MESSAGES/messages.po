@@ -7468,3 +7468,15 @@ msgstr "{a} new texts → added to the reference file (no other language install
 #: gui/actions.py
 msgid "{a} nouveaux textes → ajoutés, à traduire, aux langues déjà installées ({langs})"
 msgstr "{a} new texts → added, to translate, to the languages already installed ({langs})"
+
+#: gui/api.py
+msgid "Ces traductions viennent d'un import : relisez-les. Pour en accepter une, cliquez-la puis Entrée (ou « Valider ») ; pour les accepter toutes, « Valider les lignes à relire affichées ». Terminez par « Enregistrer » : elles sont alors comptées comme traduites."
+msgstr "These translations come from an import: review them. To accept one, click it then press Enter (or \"Validate\"); to accept them all, \"Validate the displayed rows to review\". Finish with \"Save\": they are then counted as translated."
+
+#: gui/api.py
+msgid "Cliquez une traduction pour la saisir, puis Entrée pour la valider — même si le texte reste identique à l'original (nom propre, sigle). Terminez par « Enregistrer »."
+msgstr "Click a translation to type it, then press Enter to validate it — even if the text stays identical to the original (proper noun, acronym). Finish with \"Save\"."
+
+#: gui/api.py
+msgid "{n} ligne(s) validée(s) ou modifiée(s) : cliquez « Enregistrer » pour les écrire dans le fichier de langue."
+msgstr "{n} row(s) validated or changed: click \"Save\" to write them to the language file."

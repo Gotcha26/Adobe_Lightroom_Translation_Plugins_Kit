@@ -224,6 +224,7 @@ code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 .tr-ai-result .actions { display: flex; gap: 8px; margin-top: 8px; }
 .tr-paste { width: 100%; font-family: ui-monospace, monospace; }
 .tr-waiting { margin-bottom: 12px; }
+.tr-hint { margin: 0 0 12px; }
 .tr-message { display: flex; gap: 12px; align-items: center; min-height: 0; margin-bottom: 8px; }
 .tr-message:not(:empty) { padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
 .tr-message.ok { color: var(--success); }
