@@ -393,7 +393,9 @@ A displayed text is not always easy to recognise. `title = "Export"` certainly i
 
 As long as texts remain to review, the tool says so: a warning at the end of the extraction, a "TO REVIEW" section at the top of `extraction_report.txt`, a `to_review.json` file in the session, a counter in the graphical interface.
 
-**Deciding in the graphical interface**: the "To review" tile opens the page, a single table as in a spreadsheet. One row per distinct text; columns Text, Function (the one receiving the text), Place (the first one, "+N other place(s)") and Decision.
+**The workflow in the graphical interface**: the dashboard numbers four steps. **1 Prepare** (once) extracts the texts recognised without help. **2 Sort** submits the uncertain cases to you: depending on how the code is written, the same expression is sometimes shown on screen, sometimes purely technical, and a human decision is still needed. **3 Update** brings the texts sorted as "to translate" into the plugin. **4 Translate** opens the editor. As long as texts are to be sorted or are waiting for "Update", the tiles, the sorting page and the editor say so: the percentage of a language does not count them yet.
+
+**Deciding in the graphical interface**: the "Sort" tile opens the page, a single table as in a spreadsheet. The `file:line` place of a text opens the whole file in the source viewer, the same as in the translation editor; "Export for an AI" only sends the displayed texts to decide (filters and search included). One row per distinct text; columns Text, Function (the one receiving the text), Place (the first one, "+N other place(s)") and Decision.
 
 | Tool | Use |
 | --- | --- |

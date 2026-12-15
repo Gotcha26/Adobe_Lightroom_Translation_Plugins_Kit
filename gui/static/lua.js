@@ -158,16 +158,28 @@ function definesKey(line, key) {
 
 // Ligne (1-based) de la clé : exacte, sinon la plus proche (égalité → la plus haute),
 // sinon introuvable avec la ligne indiquée ramenée dans le fichier
-export function locateKey(lines, key, line) {
-  if (line >= 1 && line <= lines.length && definesKey(lines[line - 1], key)) {
+function locate(lines, line, matches) {
+  if (line >= 1 && line <= lines.length && matches(lines[line - 1])) {
     return { line, status: "exact" };
   }
   let best = -1;
   for (let n = 1; n <= lines.length; n++) {
-    if (definesKey(lines[n - 1], key) && (best < 0 || Math.abs(n - line) < Math.abs(best - line))) {
+    if (matches(lines[n - 1]) && (best < 0 || Math.abs(n - line) < Math.abs(best - line))) {
       best = n;
     }
   }
   if (best > 0) return { line: best, status: "moved" };
   return { line: Math.min(Math.max(line, 1), Math.max(1, lines.length)), status: "missing" };
+}
+
+export function locateKey(lines, key, line) {
+  return locate(lines, line, (text) => definesKey(text, key));
+}
+
+// Ligne (1-based) d'un texte brut du code (page de tri, sans clé) : même contrat que
+// locateKey. Le texte est cherché tel quel, ou sous sa forme échappée en Lua
+export function locateText(lines, text, line) {
+  if (!text) return locate(lines, line, () => false);
+  const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
+  return locate(lines, line, (code) => code.includes(text) || code.includes(escaped));
 }

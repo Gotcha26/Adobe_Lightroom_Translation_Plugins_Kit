@@ -17,7 +17,7 @@ import { readFileSync } from "node:fs";
 // Chargement par une URL data: pour être lu comme module ES quelle que soit la version de
 // Node (voir rows.test.mjs).
 const source = readFileSync(new URL("../../gui/static/lua.js", import.meta.url), "utf-8");
-const { locateKey, normalizeNewlines, splitLines, tokenizeLua } = await import(
+const { locateKey, locateText, normalizeNewlines, splitLines, tokenizeLua } = await import(
   "data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
 const FIXTURES = ["PWExport.lua", "ui/Dialog.lua", "api/Dialog.lua"];
@@ -79,5 +79,13 @@ assert.deepEqual(locateKey(['f(LOC "$$$/A/BC=1", LOC "$$$/A/B=2")'], "$$$/A/B", 
 assert.deepEqual(locateKey([], "$$$/A/B", 5), { line: 1, status: "missing" });
 // clé vide : jamais trouvée, et sans boucle infinie
 assert.deepEqual(locateKey(["a=1"], "", 1), { line: 1, status: "missing" });
+
+// locateText : texte brut du code (page de tri)
+const raw = ['return "Hello there"', "x = 1", 'log("Hello there")', 'say("He said \\"hi\\"")'];
+assert.deepEqual(locateText(raw, "Hello there", 3), { line: 3, status: "exact" });
+assert.deepEqual(locateText(raw, "Hello there", 2), { line: 1, status: "moved" });
+assert.deepEqual(locateText(raw, "Gone", 2), { line: 2, status: "missing" });
+assert.deepEqual(locateText(raw, 'He said "hi"', 1), { line: 4, status: "moved" });
+assert.deepEqual(locateText(raw, "", 1), { line: 1, status: "missing" });
 
 console.log("lua.js : OK");

@@ -102,7 +102,7 @@ def _review_pending(session: str) -> int:
 
 def _review_line(count: int) -> List[str]:
     """Ligne de l'analyse signalant les textes à vérifier (aucune s'il n'y en a pas)."""
-    return [_("{n} textes à vérifier (voir la page À vérifier)").format(n=count)] if count else []
+    return [_("{n} texte(s) à décider (voir l'étape Trier)").format(n=count)] if count else []
 
 
 def _dry_run(plugin_path: str, compare: bool) -> Dict[str, Any]:

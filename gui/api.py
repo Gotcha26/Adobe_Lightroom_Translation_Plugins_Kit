@@ -126,12 +126,17 @@ UI_STRINGS = {
     "prepare.ignore_log": N_("Ignorer les messages de journalisation (log)"),
     "update.title": N_("Mettre à jour mes traductions"),
     "update.short": N_("Mettre à jour"),
-    "update.desc": N_("Resynchronise les fichiers de traduction avec le code du plugin."),
+    "update.desc": N_("Fait entrer dans le plugin les textes triés « à traduire » et resynchronise les "
+                      "fichiers de traduction avec le code."),
+    "update.waiting": N_("{n} texte(s) triés « à traduire » à faire entrer dans le plugin."),
+    "step.label": N_("Étape {n}"),
     "update.disabled": N_("Ce plugin n'est pas encore préparé : utilisez Préparer mon plugin"),
     "translate.title": N_("Traduire"),
     "translate.desc": N_("Ouvre l'éditeur de traductions d'une langue installée."),
     "translate.add": N_("+ langue"),
     "translate.none": N_("Aucune langue installée"),
+    "translate.waiting": N_("Ces pourcentages ne comptent pas encore {n} texte(s) à trier ou en attente de "
+                            "« Mettre à jour » (étapes 2 et 3)."),
     "advanced.title": N_("Outils avancés"),
     "tool.restore": N_("Restaurer"),
     "tool.revert": N_("Revenir à l'état d'origine"),
@@ -279,14 +284,28 @@ UI_STRINGS = {
     "src.close": N_("Fermer"),
     "src.moved": N_("Indiquée ligne {from} par l'extraction, trouvée ligne {to}."),
     "src.missing": N_("La clé n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."),
-    # Page « À vérifier » (#51)
-    "review.title": N_("À vérifier"),
-    "review.desc": N_("Textes que l'outil n'a pas su classer : à traduire ou non, c'est vous qui décidez."),
-    "review.intro": N_("Ces textes sont peut-être affichés dans Lightroom. Rien n'est remplacé tant que vous "
-                       "n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."),
-    "review.open": N_("Voir les textes à vérifier"),
-    "review.count": N_("{n} textes à vérifier"),
-    "review.none": N_("Aucun texte à vérifier."),
+    # Page « Trier » (#51), anciennement « À vérifier »
+    "review.title": N_("Trier"),
+    "review.desc": N_("La plupart des textes sont reconnus d'office et proposés à la traduction. Pour quelques-uns, "
+                      "le code ne permet pas de savoir s'ils sont affichés à l'écran ou purement techniques : "
+                      "c'est vous qui tranchez."),
+    "review.intro": N_("La plupart des textes du plugin sont reconnus sans aide et proposés d'office à la "
+                       "traduction. Ceux de cette page sont les cas incertains : selon la façon dont le code est "
+                       "écrit, une même expression est tantôt affichée à l'écran (à traduire), tantôt purement "
+                       "technique (faux positif). Malgré le soin apporté à l'extraction, une décision humaine "
+                       "reste nécessaire pour eux. Rien n'est remplacé tant que vous n'avez pas choisi "
+                       "« Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."),
+    "review.open": N_("Trier ces textes"),
+    "review.count": N_("{n} texte(s) à décider"),
+    "review.none": N_("Aucun texte à trier."),
+    "review.tile.done": N_("Tri terminé : aucun texte à décider."),
+    "review.tile.waiting": N_("{n} texte(s) à traduire attendent « Mettre à jour » (étape 3)."),
+    "review.tile.waiting_prepare": N_("{n} texte(s) à traduire attendent « Préparer » (étape 1)."),
+    "review.export.rows": N_("{n} texte(s) à décider affiché(s) seront exportés"),
+    "review.open_file": N_("Ouvrir le fichier à cet endroit"),
+    "review.src.missing": N_("Ce texte n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."),
+    "tr.waiting": N_("{n} texte(s) n'apparaissent pas encore ici : ils sont à trier ou attendent « Mettre à jour »."),
+    "tr.waiting.go": N_("Voir l'étape Trier"),
     "review.no_match": N_("Aucun texte ne correspond au filtre."),
     "review.loading": N_("Analyse du code…"),
     "review.search": N_("Rechercher un texte, un fichier, une fonction"),
@@ -294,8 +313,10 @@ UI_STRINGS = {
     "review.translate": N_("Traduire"),
     "review.ignore": N_("Ne pas traduire"),
     "review.saved": N_("Décision enregistrée"),
-    "review.banner.update": N_("Les textes à traduire seront remplacés au prochain « Mettre à jour »."),
-    "review.banner.prepare": N_("Les textes à traduire seront remplacés au prochain « Préparer »."),
+    "review.banner.update": N_("{n} texte(s) à traduire attendent « Mettre à jour » pour entrer dans le plugin "
+                               "et dans les fichiers de langue."),
+    "review.banner.prepare": N_("{n} texte(s) à traduire attendent « Préparer » pour entrer dans le plugin "
+                                "et dans les fichiers de langue."),
     "review.go.update": N_("Mettre à jour maintenant"),
     "review.go.prepare": N_("Préparer maintenant"),
     "review.decided.translate": N_("À traduire"),

@@ -138,6 +138,51 @@ def test_no_conditional_null_is_passed_to_replace_children():
         assert ": null);" not in _read(path), path
 
 
+def test_both_ai_round_trips_share_their_panels():
+    """« Traduire » et « Trier » utilisent les mêmes briques d'export et d'import IA, et
+    l'export du tri n'envoie que les lignes affichées, comme celui de la traduction."""
+    for name in ("translate.js", "review.js"):
+        source = _read(os.path.join(STATIC, "views", name))
+        assert 'from "./ai_panel.js"' in source, name
+        assert "exportResult(" in source and "sharedImportPanel(" in source, name
+    review = _read(os.path.join(STATIC, "views", "review.js"))
+    assert "exportTexts(" in review and "texts }" in review
+    assert 't("review.export.rows")' in review
+
+
+def test_review_view_opens_the_source_viewer():
+    """Le tri ouvre le même lecteur modal que la traduction, en repérant un texte brut ; le
+    clavier du tableau se tait tant que le lecteur est ouvert."""
+    review = _read(os.path.join(STATIC, "views", "review.js"))
+    assert "createSourceViewer({" in review and "locate: locateText" in review
+    assert "viewer.open(" in review and 'dialog[open]' in review
+    assert 't("review.src.missing")' in review
+
+
+def test_waiting_texts_are_announced_on_every_progress_display():
+    """Des textes à trier ou en attente de « Mettre à jour » sont annoncés partout où un
+    avancement est affiché : tuiles du tableau de bord, page de tri, éditeur de traduction."""
+    dashboard = _read(os.path.join(STATIC, "views", "dashboard.js"))
+    assert dashboard.count('get("/api/review")') == 1
+    for key in ("review.tile.waiting", "review.tile.waiting_prepare", "update.waiting", "translate.waiting"):
+        assert 't("%s")' % key in dashboard or '"%s"' % key in dashboard, key
+    review = _read(os.path.join(STATIC, "views", "review.js"))
+    assert "counts.to_apply" in review and "st.banner" not in review
+    translate = _read(os.path.join(STATIC, "views", "translate.js"))
+    assert 't("tr.waiting")' in translate and 'ctx.navigate("review")' in translate
+
+
+def test_dashboard_tiles_follow_the_workflow_order():
+    dashboard = _read(os.path.join(STATIC, "views", "dashboard.js"))
+    # rindex : l'appel dans renderDashboard, pas la définition de la tuile
+    order = [dashboard.rindex(call) for call in (
+        "prepareTile(ctx, plugin, openConfig", "reviewTile(ctx, plugin, review",
+        "updateTile(ctx, plugin, review", "translateTile(ctx, plugin, review")]
+    assert order == sorted(order)
+    for step, title in ((1, "prepare.title"), (2, "review.title"), (3, "update.title"), (4, "translate.title")):
+        assert 'tile(%d, t("%s")' % (step, title) in dashboard
+
+
 def test_i18n_keys_used_in_js_exist_in_api():
     from gui.api import UI_STRINGS
     used = set()

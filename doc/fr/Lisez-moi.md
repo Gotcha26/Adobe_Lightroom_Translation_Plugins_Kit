@@ -398,7 +398,9 @@ Un texte affiché n'est pas toujours facile à reconnaître. `title = "Export"` 
 
 Tant qu'il reste des textes à vérifier, l'outil le dit : avertissement en fin d'extraction, section « À VÉRIFIER » en tête de `extraction_report.txt`, fichier `to_review.json` dans la session, compteur dans l'interface graphique.
 
-**Trancher dans l'interface graphique** : la tuile « À vérifier » ouvre la page, un tableau unique comme dans un tableur. Une ligne par texte distinct ; colonnes Texte, Fonction (celle qui reçoit le texte), Endroit (le premier, « +N autre(s) endroit(s) ») et Décision.
+**Le parcours dans l'interface graphique** : le tableau de bord numérote quatre étapes. **1 Préparer** (une fois) extrait les textes reconnus sans aide. **2 Trier** vous soumet les cas incertains : selon la façon dont le code est écrit, une même expression est tantôt affichée à l'écran, tantôt purement technique, et une décision humaine reste nécessaire. **3 Mettre à jour** fait entrer dans le plugin les textes triés « à traduire ». **4 Traduire** ouvre l'éditeur. Tant que des textes sont à trier ou attendent « Mettre à jour », les tuiles, la page de tri et l'éditeur le disent : le pourcentage d'une langue ne les compte pas encore.
+
+**Trancher dans l'interface graphique** : la tuile « Trier » ouvre la page, un tableau unique comme dans un tableur. L'endroit `fichier:ligne` d'un texte ouvre le fichier entier dans le lecteur de code, le même que dans l'éditeur de traduction ; « Exporter pour une IA » n'envoie que les textes à décider affichés (filtres et recherche compris). Une ligne par texte distinct ; colonnes Texte, Fonction (celle qui reçoit le texte), Endroit (le premier, « +N autre(s) endroit(s) ») et Décision.
 
 | Outil | Usage |
 | --- | --- |

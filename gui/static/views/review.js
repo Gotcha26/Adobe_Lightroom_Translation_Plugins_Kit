@@ -1,27 +1,32 @@
 // Nom du fichier : review.js
 //
 // Description :
-// Page « À vérifier » (#51) : textes du plugin que l'Extractor n'a su ni extraire ni écarter
-// d'office, présentés en un tableau unique type tableur. Une ligne par texte distinct ;
+// Page « Trier » (#51), étape 2 du parcours : textes du plugin que l'Extractor n'a su ni
+// extraire ni écarter d'office, présentés en un tableau unique type tableur. Une ligne par texte distinct ;
 // filtres (recherche, décision, fichier, fonction), tri par colonne, regroupement (fonction,
 // fichier ou aucun), décision par ligne (– / Traduire / Non, écrite par fichier), endroits et
 // code dépliables sous la ligne. Regroupé par fonction, l'en-tête de groupe porte les règles
-// « toujours / jamais traduire ». Panneaux « Exporter pour une IA » et « Importer une réponse ».
+// « toujours / jamais traduire ». Panneaux « Exporter pour une IA » (lignes affichées) et
+// « Importer une réponse », communs avec l'éditeur de traduction (ai_panel.js). Chaque endroit
+// ouvre le lecteur de code modal (source.js). Tant que des textes décidés « à traduire » ne
+// sont pas entrés dans le plugin, un rappel propose « Mettre à jour » (ou « Préparer »).
 // Les décisions sont écrites dans .i18n_kit.json par /api/review/* ; la liste est relue après.
 // Logique pure (lignes, filtres, tri, groupes) : review_rules.js.
 //
-// Date : 2026-12-14
+// Date : 2026-12-15
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
 import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
-import { normalizeNewlines, splitLines, tokenizeLua } from "../lua.js";
+import { locateText, normalizeNewlines, splitLines, tokenizeLua } from "../lua.js";
+import { exportResult, importPanel as sharedImportPanel } from "./ai_panel.js";
 import {
-  chunkValue, decisionRequests, fileOptions, filterRows, fnOptions, groupRows, keptOption, keyAction, moveIndex,
+  chunkValue, decisionRequests, exportTexts, fileOptions, filterRows, fnOptions, groupRows, keptOption, keyAction, moveIndex,
   openRows, restoreValue, rowsOf, sameDecision, sortRows,
 } from "./review_rules.js";
+import { createSourceViewer } from "./source.js";
 
 // Lignes de code montrées avant et après un endroit
 const CONTEXT_BEFORE = 3;
@@ -52,7 +57,7 @@ function ownerLabel(row) {
 
 export function renderReview(ctx) {
   const st = {
-    data: null, rows: [], banner: false, error: null, sending: false, panel: "",
+    data: null, rows: [], error: null, sending: false, panel: "",
     // Filtres, tri et regroupement du tableau
     query: "", decision: "pending", file: "", fn: "",
     sort: { key: "text", dir: 1 }, group: "fn",
@@ -68,14 +73,22 @@ export function renderReview(ctx) {
     active: null, visible: [], help: false,
     // Numéro de la dernière relecture demandée
     seq: 0,
+    // Lignes affichées (hors groupes repliés) ; textes annoncés par le panneau d'export ouvert
+    shown: [], exported: "",
   };
+  // Lecteur modal du code, le même que dans « Traduire » : ici la ligne est repérée par le
+  // texte brut, faute de clé
+  const viewer = createSourceViewer({
+    locate: locateText, fallbackSelector: ".rv-list", missing: t("review.src.missing"),
+  });
   // chemin → texte des fichiers déjà lus pour les extraits de code
   const sources = new Map();
   const root = h("main", { class: "page review" });
   const messageBox = h("div", { class: "rv-message", role: "status", tabindex: "-1" });
   const panelBox = h("div", { class: "rv-panel", hidden: true });
   const filtersBox = h("div", { class: "rv-filters" });
-  const listBox = h("div", { class: "rv-list" });
+  // tabindex -1 : focus de repli du lecteur de code quand son lien d'ouverture a disparu
+  const listBox = h("div", { class: "rv-list", tabindex: "-1" });
   const search = h("input", {
     type: "search", class: "input", id: "rv-search", autocomplete: "off",
     placeholder: t("review.search"), "aria-label": t("review.search"),
@@ -142,7 +155,7 @@ export function renderReview(ctx) {
   // Écriture puis relecture, verrouillées ensemble : rien d'autre ne part (clic ou touche)
   // avant que la liste relue soit affichée. La liste est relue même après un échec (une
   // première requête a pu passer). Dernière action dans le bandeau collant avec « Annuler ».
-  async function write(path, bodies, translated, last, id = null) {
+  async function write(path, bodies, last, id = null) {
     if (busy()) return false;
     st.sending = true;
     drawList();
@@ -154,10 +167,7 @@ export function renderReview(ctx) {
       notify(e.message, "error");
       ok = false;
     }
-    if (ok) {
-      if (translated) st.banner = true;
-      st.last = last;
-    }
+    if (ok) st.last = last;
     await keepingPlace(id, async () => {
       await fetchData();
       st.sending = false;
@@ -180,9 +190,9 @@ export function renderReview(ctx) {
       : decision === "ignore" ? "review.last.ignore" : "review.last.reset"), { text: row.text });
     const last = {
       label,
-      undo: () => write(DECIDE, decisionRequests([row], before, st.data.decided), before === "translate", null, row.key),
+      undo: () => write(DECIDE, decisionRequests([row], before, st.data.decided), null, row.key),
     };
-    return write(DECIDE, decisionRequests([row], decision, st.data.decided), decision === "translate", last, row.key);
+    return write(DECIDE, decisionRequests([row], decision, st.data.decided), last, row.key);
   }
 
   // Action groupée (sélection ou décision par défaut) : l'annulation remet chaque ligne dans
@@ -199,11 +209,11 @@ export function renderReview(ctx) {
       undo: () => write(DECIDE, [null, "translate", "ignore"].flatMap((before) => {
         const group = touched.filter((row) => restoreValue(row) === before);
         return group.length ? decisionRequests(group, before, st.data.decided) : [];
-      }), false, null),
+      }), null),
     };
     const saved = new Set(st.selected);
     st.selected.clear();
-    if (!await write(DECIDE, decisionRequests(touched, value, st.data.decided), value === "translate", last)) {
+    if (!await write(DECIDE, decisionRequests(touched, value, st.data.decided), last)) {
       st.selected = saved;
       drawList();
     }
@@ -217,7 +227,7 @@ export function renderReview(ctx) {
       label: fmt(t(mode === "display" ? "review.last.always" : "review.last.never"), { name: label }),
       undo: () => rule(kind, name, arg, mode, true),
     };
-    await write("/api/review/rule", [body], !remove && mode === "display", last);
+    await write("/api/review/rule", [body], last);
   }
 
   // -- extraits de code -----------------------------------------------------
@@ -245,13 +255,29 @@ export function renderReview(ctx) {
     }
   }
 
+  // Lien « fichier:ligne » qui ouvre le lecteur modal sur l'endroit index du texte ; ◂ ▸ y
+  // parcourent ses autres endroits
+  function placeLink(entry, index, label) {
+    const origins = entry.places.map((place) => ({
+      path: place.file, line: place.line,
+      role_label: !place.owner ? "" : place.arg == null ? `${place.owner} =` : functionLabel(place.owner, place.arg),
+    }));
+    return h("button", {
+      type: "button", class: "link", title: t("review.open_file"),
+      onclick: (event) => {
+        event.stopPropagation();
+        viewer.open(origins, index, entry.text, event.currentTarget);
+      },
+    }, label);
+  }
+
   // Endroits d'un texte avec leur extrait de code
   function placesList(entry) {
-    return h("ul", { class: "rv-places" }, ...entry.places.map((place) => {
+    return h("ul", { class: "rv-places" }, ...entry.places.map((place, index) => {
       const code = h("div", { class: "rv-code-box" });
       fillCode(code, place.file, place.line);
       return h("li", {},
-        h("span", { class: "muted" }, `${place.file}:${place.line}`),
+        placeLink(entry, index, `${place.file}:${place.line}`),
         place.owner ? h("span", { class: "muted rv-owner" }, " · ",
           place.arg == null ? `${place.owner} =` : functionLabel(place.owner, place.arg)) : null,
         code);
@@ -265,7 +291,18 @@ export function renderReview(ctx) {
     drawPanel();
   }
 
+  const openShown = () => st.shown;
+
+  // Le panneau d'export annonce les lignes affichées : il est redessiné quand cette liste
+  // change (filtre, recherche, décision), et seulement alors, pour garder son résultat
+  function refreshExport() {
+    if (st.panel !== "export") return;
+    const now = exportTexts(st.shown).join("\n");
+    if (now !== st.exported) drawPanel();
+  }
+
   function drawPanel() {
+    st.exported = exportTexts(st.shown).join("\n");
     panelBox.hidden = !st.panel;
     exportButton.setAttribute("aria-expanded", String(st.panel === "export"));
     importButton.setAttribute("aria-expanded", String(st.panel === "import"));
@@ -308,42 +345,20 @@ export function renderReview(ctx) {
         }, t("review.undo"))))))));
   }
 
+  // Comme dans « Traduire » : l'export annonce et envoie les lignes affichées (filtres et
+  // recherche compris), et parmi elles seulement les textes encore à décider
   function exportPanel() {
+    const texts = exportTexts(openShown());
     const chunk = h("input", { type: "number", id: "rv-chunk", class: "input", min: "0", step: "1", value: "150" });
-    const result = h("div", { class: "rv-ai-result" });
+    const result = h("div", { class: "tr-ai-result" });
     const sendButton = h("button", {
-      type: "button", class: "btn primary",
+      type: "button", class: "btn primary", disabled: texts.length === 0,
       onclick: async () => {
         sendButton.disabled = true;
         try {
-          const data = await post("/api/review/export", { chunk: chunkValue(chunk.value) });
-          const path = h("input", { type: "text", class: "input", readonly: true, value: data.dir });
-          result.replaceChildren(
-            h("p", {}, fmt(t("review.export.done"), { n: data.files.length, blocks: data.blocks })),
-            path,
-            h("div", { class: "actions" },
-              h("button", {
-                type: "button", class: "btn small",
-                onclick: async () => {
-                  path.select();
-                  try {
-                    await navigator.clipboard.writeText(data.dir);
-                  } catch (e) {
-                    document.execCommand("copy");
-                  }
-                  notify(t("copied"), "ok");
-                },
-              }, t("copy")),
-              h("button", {
-                type: "button", class: "btn small",
-                onclick: async () => {
-                  try {
-                    await post("/api/open", { path: data.dir });
-                  } catch (e) {
-                    notify(e.message, "error");
-                  }
-                },
-              }, t("tr.import.open"))));
+          const data = await post("/api/review/export", { chunk: chunkValue(chunk.value), texts });
+          result.replaceChildren(...exportResult(data.dir,
+            fmt(t("review.export.done"), { n: data.files.length, blocks: data.blocks })));
         } catch (e) {
           result.replaceChildren(h("p", { class: "warning", role: "alert" }, e.message));
         } finally {
@@ -353,47 +368,30 @@ export function renderReview(ctx) {
     }, t("review.export.send"));
     return h("div", {},
       h("p", { class: "muted" }, t("review.export.desc")),
+      h("p", { class: texts.length ? "muted" : "note" }, fmt(t("review.export.rows"), { n: texts.length })),
       h("div", { class: "field" }, h("label", { for: "rv-chunk" }, t("review.export.chunk")), chunk),
       h("div", { class: "actions" }, sendButton),
       result);
   }
 
   function importPanel() {
-    const area = h("textarea", {
-      id: "rv-paste", class: "input tr-paste", rows: "10", placeholder: t("review.import.content"),
-    });
-    const result = h("div", { class: "rv-ai-result" });
-    const sendButton = h("button", {
-      type: "button", class: "btn primary",
-      onclick: async () => {
-        const typed = area.value.trim();
-        if (!typed) return;
-        // Des lignes qui sont toutes des chemins (aucune ne commence par #) : fichiers écrits par l'agent
-        const lines = typed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-        const looksLikePaths = lines.every((line) => !line.startsWith("#"));
-        sendButton.disabled = true;
-        try {
-          const data = await post("/api/review/import", looksLikePaths ? { paths: lines } : { content: area.value });
-          result.replaceChildren(
-            h("p", {}, fmt(t("review.import.done"), {
-              applied: data.applied, empty: data.empty, rejected: data.rejected.length,
-            })),
-            h("ul", { class: "rv-rejected" }, ...data.rejected.map((r) =>
-              h("li", {}, fmt(t("review.import.rejected"), { id: r.id, reason: r.reason })))));
-          if (data.applied) st.banner = true;
-          await load();
-        } catch (e) {
-          result.replaceChildren(h("p", { class: "warning", role: "alert" }, e.message));
-        } finally {
-          sendButton.disabled = false;
-        }
+    return sharedImportPanel({
+      id: "rv-paste", placeholder: t("review.import.content"), sendLabel: t("review.import.send"),
+      // Lignes du format : toutes commencent par # (en-tête, blocs ###). Sans aucune d'elles,
+      // ce sont des chemins de fichiers écrits par un agent
+      isContentLine: (line) => line.startsWith("#"),
+      send: async (payload) => {
+        const data = await post("/api/review/import", payload);
+        await load();
+        return [
+          h("p", {}, fmt(t("review.import.done"), {
+            applied: data.applied, empty: data.empty, rejected: data.rejected.length,
+          })),
+          h("ul", { class: "rv-rejected" }, ...data.rejected.map((r) =>
+            h("li", {}, fmt(t("review.import.rejected"), { id: r.id, reason: r.reason })))),
+        ];
       },
-    }, t("review.import.send"));
-    return h("div", {},
-      h("label", { for: "rv-paste", class: "sr-only" }, t("review.import.content")),
-      area,
-      h("div", { class: "actions" }, sendButton),
-      result);
+    });
   }
 
   // -- filtres --------------------------------------------------------------
@@ -479,12 +477,15 @@ export function renderReview(ctx) {
       return;
     }
     const prepared = st.data.prepared;
+    // Textes décidés « à traduire » mais pas encore entrés dans le plugin : le rappel reste
+    // tant qu'il y en a, même en revenant sur la page plus tard
+    const waiting = st.data.counts.to_apply || 0;
     const lines = [
       st.last && h("p", { class: "rv-last" }, st.last.label, " ",
         h("button", { type: "button", class: "btn small", disabled: busy(), onclick: st.last.undo },
           t("review.cancel"))),
-      st.banner && h("p", { class: "note" },
-        t(prepared ? "review.banner.update" : "review.banner.prepare"), " ",
+      waiting > 0 && h("p", { class: "note" },
+        fmt(t(prepared ? "review.banner.update" : "review.banner.prepare"), { n: waiting }), " ",
         h("button", {
           type: "button", class: "btn small primary", disabled: busy(),
           onclick: () => ctx.navigate("action", { name: prepared ? "autosync" : "prepare", params: {} }),
@@ -547,7 +548,7 @@ export function renderReview(ctx) {
       h("td", { class: "rv-c-text" }, h("q", {}, row.text),
         row.decision === "auto" && row.reason && h("span", { class: "rv-reason" }, reasonText(row.reason))),
       h("td", { class: "rv-c-fn" }, owner && h("code", {}, owner)),
-      h("td", { class: "rv-c-where muted" }, `${row.file}:${row.line}`,
+      h("td", { class: "rv-c-where muted" }, placeLink(row.entry, 0, `${row.file}:${row.line}`),
         row.others > 0 && h("span", { class: "rv-more" }, fmt(t("review.places_more"), { n: row.others }))),
       h("td", { class: "rv-c-decision" }, decisionSwitch(row, disabled)),
       h("td", { class: "rv-c-more" },
@@ -693,6 +694,8 @@ export function renderReview(ctx) {
     drawBanner();
     drawAutoNote();
     if (!st.rows.length) {
+      st.shown = [];
+      refreshExport();
       actionsBox.replaceChildren();
       listBox.replaceChildren(h("p", { class: "note" }, t("review.none")));
       return;
@@ -704,6 +707,8 @@ export function renderReview(ctx) {
     // décision par défaut, la case d'en-tête et le parcours au clavier.
     const open = openRows(groups, st.closed, st.group);
     st.visible = open.map((row) => row.key);
+    st.shown = open;
+    refreshExport();
     actionsBox.replaceChildren(fallbackBar(open, disabled), selectionBar(open, disabled));
     if (!rows.length) {
       listBox.replaceChildren(h("p", { class: "note" }, t("review.no_match")));
@@ -771,6 +776,8 @@ export function renderReview(ctx) {
       document.removeEventListener("keydown", onKey);
       return;
     }
+    // Lecteur de code ouvert : les touches sont pour lui, pas pour le tableau derrière
+    if (document.querySelector("dialog[open]")) return;
     const action = keyAction(event.key, {
       inField: isField(event.target), ctrl: event.ctrlKey || event.metaKey || event.altKey,
     });

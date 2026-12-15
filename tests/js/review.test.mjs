@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../../gui/static/views/review_rules.js", import.meta.url), "utf-8");
 const {
-  bulkItems, chunkValue, decisionItems, decisionRequests, filterRows, fileOptions, fnOptions, groupRows,
+  bulkItems, chunkValue, decisionItems, decisionRequests, exportTexts, filterRows, fileOptions, fnOptions, groupRows,
   keyAction, keptOption, moveIndex, openRows, restoreValue, rowsOf, sameDecision, selectionItems, sortRows, undoItems,
 } = await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
@@ -215,5 +215,12 @@ assert.deepEqual(bulkItems([]), []);
 
 // undoItems : pour chaque texte décidé, ses décisions par fichier et « tout le plugin »
 assert.deepEqual(undoItems(mixed), [{ text: "Done", file: "A.lua" }, { text: "Done", file: null }]);
+
+// exportTexts : seuls les textes encore à décider des lignes données partent chez l'agent
+assert.deepEqual(exportTexts([
+  { text: "Open", decision: null }, { text: "Yes", decision: "translate" },
+  { text: "No", decision: "ignore" }, { text: "Auto", decision: "auto" }, { text: "Open 2", decision: null },
+]), ["Open", "Open 2"]);
+assert.deepEqual(exportTexts([]), []);
 
 console.log("review rules: ok");

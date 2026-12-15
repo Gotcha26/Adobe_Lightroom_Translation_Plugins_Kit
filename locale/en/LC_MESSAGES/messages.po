@@ -989,10 +989,6 @@ msgstr "Update my translations"
 msgid "Mettre à jour"
 msgstr "Update"
 
-#: gui/api.py:58
-msgid "Resynchronise les fichiers de traduction avec le code du plugin."
-msgstr "Resynchronizes the translation files with the plugin code."
-
 #: gui/api.py:59
 msgid "Ce plugin n'est pas encore préparé : utilisez Préparer mon plugin"
 msgstr "This plugin is not prepared yet: use Prepare my plugin"
@@ -7006,34 +7002,6 @@ msgstr "Cannot read {path}: {error}"
 msgid "{path} doit contenir un objet JSON"
 msgstr "{path} must contain a JSON object"
 
-#: gui/actions.py
-msgid "{n} textes à vérifier (voir la page À vérifier)"
-msgstr "{n} texts to review (see the To review page)"
-
-#: gui/api.py
-msgid "À vérifier"
-msgstr "To review"
-
-#: gui/api.py
-msgid "Textes que l'outil n'a pas su classer : à traduire ou non, c'est vous qui décidez."
-msgstr "Texts the tool could not classify: you decide whether to translate them."
-
-#: gui/api.py
-msgid "Ces textes sont peut-être affichés dans Lightroom. Rien n'est remplacé tant que vous n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."
-msgstr "These texts may be displayed in Lightroom. Nothing is replaced until you choose \"Translate\". Decisions are saved in .i18n_kit.json."
-
-#: gui/api.py
-msgid "Voir les textes à vérifier"
-msgstr "See the texts to review"
-
-#: gui/api.py
-msgid "{n} textes à vérifier"
-msgstr "{n} texts to review"
-
-#: gui/api.py
-msgid "Aucun texte à vérifier."
-msgstr "No text to review."
-
 #: gui/api.py
 msgid "Aucun texte ne correspond au filtre."
 msgstr "No text matches the filter."
@@ -7053,14 +7021,6 @@ msgstr "Do not translate"
 #: gui/api.py
 msgid "Décision enregistrée"
 msgstr "Decision saved"
-
-#: gui/api.py
-msgid "Les textes à traduire seront remplacés au prochain « Mettre à jour »."
-msgstr "Texts to translate will be replaced at the next \"Update\"."
-
-#: gui/api.py
-msgid "Les textes à traduire seront remplacés au prochain « Préparer »."
-msgstr "Texts to translate will be replaced at the next \"Prepare\"."
 
 #: gui/api.py
 msgid "Mettre à jour maintenant"
@@ -7421,3 +7381,87 @@ msgstr "shown ({where})"
 #: tools/extractor/report.py
 msgid "argument d'une fonction système de Lua (os, io)"
 msgstr "argument of a Lua system function (os, io)"
+
+#: gui/api.py
+msgid "Aucun texte à trier."
+msgstr "No text to sort."
+
+#: gui/api.py
+msgid "Ce texte n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."
+msgstr "This text no longer appears in this file as it is today."
+
+#: gui/api.py
+msgid "Ces pourcentages ne comptent pas encore {n} texte(s) à trier ou en attente de « Mettre à jour » (étapes 2 et 3)."
+msgstr "These percentages do not yet count {n} text(s) to sort or waiting for \"Update\" (steps 2 and 3)."
+
+#: gui/api.py
+msgid "Fait entrer dans le plugin les textes triés « à traduire » et resynchronise les fichiers de traduction avec le code."
+msgstr "Brings the texts sorted as \"to translate\" into the plugin and resynchronises the translation files with the code."
+
+#: gui/api.py
+msgid "La plupart des textes du plugin sont reconnus sans aide et proposés d'office à la traduction. Ceux de cette page sont les cas incertains : selon la façon dont le code est écrit, une même expression est tantôt affichée à l'écran (à traduire), tantôt purement technique (faux positif). Malgré le soin apporté à l'extraction, une décision humaine reste nécessaire pour eux. Rien n'est remplacé tant que vous n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."
+msgstr "Most texts of the plugin are recognised without help and offered for translation automatically. Those on this page are the uncertain cases: depending on how the code is written, the same expression is sometimes shown on screen (to translate), sometimes purely technical (false positive). Despite the care put into the extraction, a human decision is still needed for them. Nothing is replaced until you choose \"Translate\". Decisions are saved in .i18n_kit.json."
+
+#: gui/api.py
+msgid "La plupart des textes sont reconnus d'office et proposés à la traduction. Pour quelques-uns, le code ne permet pas de savoir s'ils sont affichés à l'écran ou purement techniques : c'est vous qui tranchez."
+msgstr "Most texts are recognised automatically and offered for translation. For a few, the code does not tell whether they are shown on screen or purely technical: you decide."
+
+#: gui/api.py
+msgid "Ouvrir le fichier à cet endroit"
+msgstr "Open the file at this place"
+
+#: gui/api.py
+msgid "Tri terminé : aucun texte à décider."
+msgstr "Sorting done: no text to decide."
+
+#: gui/api.py
+msgid "Trier"
+msgstr "Sort"
+
+#: gui/api.py
+msgid "Trier ces textes"
+msgstr "Sort these texts"
+
+#: gui/api.py
+msgid "Voir l'étape Trier"
+msgstr "Go to the Sort step"
+
+#: gui/api.py
+msgid "{n} texte(s) n'apparaissent pas encore ici : ils sont à trier ou attendent « Mettre à jour »."
+msgstr "{n} text(s) do not appear here yet: they are to be sorted or are waiting for \"Update\"."
+
+#: gui/api.py
+msgid "{n} texte(s) triés « à traduire » à faire entrer dans le plugin."
+msgstr "{n} text(s) sorted as \"to translate\" to bring into the plugin."
+
+#: gui/api.py
+msgid "{n} texte(s) à décider"
+msgstr "{n} text(s) to decide"
+
+#: gui/actions.py
+msgid "{n} texte(s) à décider (voir l'étape Trier)"
+msgstr "{n} text(s) to decide (see the Sort step)"
+
+#: gui/api.py
+msgid "{n} texte(s) à décider affiché(s) seront exportés"
+msgstr "{n} displayed text(s) to decide will be exported"
+
+#: gui/api.py
+msgid "{n} texte(s) à traduire attendent « Mettre à jour » (étape 3)."
+msgstr "{n} text(s) to translate are waiting for \"Update\" (step 3)."
+
+#: gui/api.py
+msgid "{n} texte(s) à traduire attendent « Mettre à jour » pour entrer dans le plugin et dans les fichiers de langue."
+msgstr "{n} text(s) to translate are waiting for \"Update\" to enter the plugin and the language files."
+
+#: gui/api.py
+msgid "{n} texte(s) à traduire attendent « Préparer » (étape 1)."
+msgstr "{n} text(s) to translate are waiting for \"Prepare\" (step 1)."
+
+#: gui/api.py
+msgid "{n} texte(s) à traduire attendent « Préparer » pour entrer dans le plugin et dans les fichiers de langue."
+msgstr "{n} text(s) to translate are waiting for \"Prepare\" to enter the plugin and the language files."
+
+#: gui/api.py
+msgid "Étape {n}"
+msgstr "Step {n}"
