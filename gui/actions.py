@@ -200,8 +200,16 @@ def _analyze_autosync(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any
     ref = get_reference_lang()
     langs = ", ".join(lang for lang in installed_languages(plugin_path) if lang != ref)
     backup_dir = _backup_parent(plugin_path)
+    # Les langues citées sont celles dont le fichier existe déjà dans le plugin : la mise à
+    # jour y ajoute les nouvelles clés, encore à traduire. Rien n'est choisi ici.
+    if langs:
+        first = _("{a} nouveaux textes → ajoutés, à traduire, aux langues déjà installées ({langs})").format(
+            a=len(data["added"]), langs=langs)
+    else:
+        first = _("{a} nouveaux textes → ajoutés au fichier de référence (aucune autre langue installée)").format(
+            a=len(data["added"]))
     lines = [
-        _("{a} nouveaux textes → ajoutés aux langues {langs}").format(a=len(data["added"]), langs=langs),
+        first,
     ] + _origin_line(plugin_path, len(data["added"])) + [
         _("{c} textes modifiés → marqués à relire").format(c=len(data["changed"])),
         _("{m} fichiers Lua recevront des appels LOC").format(m=len(data["files"])),

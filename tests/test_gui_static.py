@@ -191,6 +191,15 @@ def test_tile_waiting_for_a_previous_step_is_greyed():
     assert ".tile.waiting > :not(.tile-wait)" in css
 
 
+def test_action_view_opens_the_backup_folder():
+    """Écran de confirmation (si le dossier existe déjà) et résumé : bouton vers le dossier de
+    sauvegarde ; la carte de confirmation est centrée."""
+    action = _read(os.path.join(STATIC, "views", "action.js"))
+    assert action.count('t("action.open_backup")') == 2 and "analysis.backup_exists" in action
+    css = _read(os.path.join(STATIC, "app.css"))
+    assert re.search(r"\.confirm \{[^}]*margin: 0 auto;", css)
+
+
 def test_dashboard_tiles_follow_the_workflow_order():
     dashboard = _read(os.path.join(STATIC, "views", "dashboard.js"))
     # rindex : l'appel dans renderDashboard, pas la définition de la tuile

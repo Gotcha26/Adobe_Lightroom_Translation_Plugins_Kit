@@ -186,6 +186,8 @@ UI_STRINGS = {
     "action.analyzing": N_("Analyse en cours…"),
     "action.backup": N_("Sauvegarde dans :"),
     "action.details": N_("Voir le détail"),
+    "action.open_backup": N_("Ouvrir le dossier de sauvegarde"),
+    "action.open_backup.later": N_("Le dossier de sauvegarde sera créé au moment d'appliquer."),
     "action.apply": N_("Appliquer"),
     "action.files": N_("Fichiers concernés"),
     "action.log": N_("Afficher le journal technique"),
@@ -757,7 +759,12 @@ class Api:
         try:
             # L'analyse à blanc crée puis retire des sessions : aucune action ne doit tourner en même temps
             with self.jobs.exclusive():
-                return 200, actions.analyze(name, plugin, self._params(body))
+                analysis = actions.analyze(name, plugin, self._params(body))
+                # Le dossier de sauvegarde n'existe qu'après une première action : la page
+                # n'offre de l'ouvrir que s'il est là
+                analysis["backup_exists"] = bool(analysis.get("backup_dir")) and os.path.isdir(
+                    analysis["backup_dir"])
+                return 200, analysis
         except Busy as e:
             return _error(409, str(e))
 

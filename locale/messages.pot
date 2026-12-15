@@ -789,11 +789,6 @@ msgstr ""
 msgid "Ce plugin n'est pas encore préparé : utilisez Préparer"
 msgstr ""
 
-#: gui/actions.py:159
-#, python-brace-format
-msgid "{a} nouveaux textes → ajoutés aux langues {langs}"
-msgstr ""
-
 #: gui/actions.py:160
 #, python-brace-format
 msgid "{c} textes modifiés → marqués à relire"
@@ -7075,4 +7070,20 @@ msgstr ""
 
 #: gui/api.py
 msgid "En attente de l'étape 3 (Mettre à jour) : {n} texte(s) ne sont pas encore comptés, les pourcentages sont provisoires."
+msgstr ""
+
+#: gui/api.py
+msgid "Le dossier de sauvegarde sera créé au moment d'appliquer."
+msgstr ""
+
+#: gui/api.py
+msgid "Ouvrir le dossier de sauvegarde"
+msgstr ""
+
+#: gui/actions.py
+msgid "{a} nouveaux textes → ajoutés au fichier de référence (aucune autre langue installée)"
+msgstr ""
+
+#: gui/actions.py
+msgid "{a} nouveaux textes → ajoutés, à traduire, aux langues déjà installées ({langs})"
 msgstr ""
