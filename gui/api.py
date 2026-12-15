@@ -660,7 +660,11 @@ class Api:
     def _review_export(self, query, body) -> Response:
         """Écrit les fichiers de tri à donner à un agent IA."""
         chunk = (body or {}).get("chunk", 150)
-        if isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 0:
+        # Textes affichés dans la page (filtres, recherche) ; absent : tous les textes à décider
+        texts = (body or {}).get("texts")
+        if (isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 0
+                or (texts is not None and (not isinstance(texts, list)
+                                           or not all(isinstance(t, str) for t in texts)))):
             return _error(400, _("Requête invalide"))
         plugin = self._valid_plugin()
         if plugin is None:
@@ -671,7 +675,7 @@ class Api:
         data = review.compute_review(plugin, self.config)
         try:
             with self.jobs.exclusive():
-                return 200, review_export.write_review_export(plugin, data, chunk)
+                return 200, review_export.write_review_export(plugin, data, chunk, texts)
         except Busy as e:
             return _error(409, str(e))
         except OSError as e:

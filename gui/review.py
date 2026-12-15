@@ -94,6 +94,9 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
         "counts": {"pending": len(pending), "texts": len({p["text"] for p in pending}),
                    "functions": len({(p["owner"], p["arg"]) for p in pending if p["arg"] is not None}),
                    "translate": len(translate), "ignore": len(ignore),
+                   # Décidés « à traduire » mais encore en clair dans le code : ils attendent
+                   # « Mettre à jour » (ou « Préparer ») pour entrer dans les fichiers de langue
+                   "to_apply": len({p["text"] for p in places if p["decision"] == "translate"}),
                    "auto_ignored": sum(1 for t in texts if t["decision"] == "auto")},
         "prepared": is_prepared(plugin),
     }

@@ -259,3 +259,25 @@ def test_decided_texts_stay_listed_but_not_counted(plugin_dir):
     assert [(t["text"], t["decision"]) for t in result["texts"]] == [
         ("One label", None), ("Two label", "translate"), ("Three label", "ignore")]
     assert result["counts"]["texts"] == 1 and result["counts"]["pending"] == 1
+
+
+def test_counts_to_apply(plugin_dir):
+    """Textes décidés « à traduire » encore en clair dans le code : comptés une fois chacun."""
+    _add_lua(plugin_dir, "A.lua", 'return "Shared text here"\nreturn "Other text here"\n')
+    _add_lua(plugin_dir, "B.lua", 'return "Shared text here"\n')
+    assert compute_review(plugin_dir, {})["counts"]["to_apply"] == 0
+    set_decision(plugin_dir, "Shared text here", "A.lua", "translate")
+    set_decision(plugin_dir, "Shared text here", "B.lua", "ignore")
+    counts = compute_review(plugin_dir, {})["counts"]
+    assert counts["to_apply"] == 1 and counts["texts"] == 1
+    set_decision(plugin_dir, "Other text here", "A.lua", "translate")
+    assert compute_review(plugin_dir, {})["counts"]["to_apply"] == 2
+
+
+def test_review_export_route_takes_displayed_texts(server, plugin_dir):
+    _add_lua(plugin_dir, "A.lua", 'return "Shared text here"\nreturn "Other text here"\n')
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    assert _call(server, "POST", "/api/review/export", {"texts": "Other text here"})[0] == 400
+    assert _call(server, "POST", "/api/review/export", {"texts": [1]})[0] == 400
+    status, body, _ = _call(server, "POST", "/api/review/export", {"chunk": 0, "texts": ["Other text here"]})
+    assert status == 200 and body["blocks"] == 1
