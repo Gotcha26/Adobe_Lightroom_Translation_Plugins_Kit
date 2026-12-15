@@ -38,7 +38,7 @@ function header(ctx) {
 
 // Tuile d'une étape du parcours : numéro en pastille devant le titre
 function tile(step, title, description, ...rest) {
-  const number = h("span", { class: "step", title: fmt(t("step.label"), { n: step }) },
+  const number = h("span", { class: "step-num", title: fmt(t("step.label"), { n: step }) },
     h("span", { class: "sr-only" }, fmt(t("step.label"), { n: step }), " : "),
     h("span", { "aria-hidden": "true" }, String(step)));
   return h("article", { class: "tile" }, h("h2", {}, number, title),

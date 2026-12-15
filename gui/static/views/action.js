@@ -461,7 +461,9 @@ export function renderAction(ctx, params) {
         },
       }, t("result.report")));
     }
-    if (summary.backup_dir) buttons.append(openFolderButton(summary.backup_dir, t("action.open_backup")));
+    // Toutes les actions ne redonnent pas leur dossier dans le résumé : celui de l'analyse sert alors
+    const backupDir = summary.backup_dir || analysis.backup_dir;
+    if (backupDir) buttons.append(openFolderButton(backupDir, t("action.open_backup")));
     const undo = undoButton(summary, analysis);
     if (undo) buttons.append(undo);
     buttons.append(h("button", { type: "button", class: "btn", onclick: () => ctx.goHome() }, t("dashboard.back")));

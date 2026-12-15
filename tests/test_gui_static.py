@@ -198,6 +198,17 @@ def test_action_view_opens_the_backup_folder():
     assert action.count('t("action.open_backup")') == 2 and "analysis.backup_exists" in action
     css = _read(os.path.join(STATIC, "app.css"))
     assert re.search(r"\.confirm \{[^}]*margin: 0 auto;", css)
+    # Progression et résumé suivent la même colonne centrée
+    assert ".action-body { max-width: 760px; margin: 0 auto; }" in css
+
+
+def test_step_number_badge_does_not_reuse_the_action_step_class():
+    """« .step » est la ligne d'une étape d'action en cours : la pastille de numéro des tuiles
+    porte un autre nom, sinon elle déforme la liste des étapes."""
+    dashboard = _read(os.path.join(STATIC, "views", "dashboard.js"))
+    assert 'class: "step-num"' in dashboard and 'class: "step"' not in dashboard
+    css = _read(os.path.join(STATIC, "app.css"))
+    assert len(re.findall(r"^\.step \{", css, re.M)) == 1 and ".step-num {" in css
 
 
 def test_dashboard_tiles_follow_the_workflow_order():
