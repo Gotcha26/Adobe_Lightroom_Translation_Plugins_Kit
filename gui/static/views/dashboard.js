@@ -5,8 +5,9 @@
 // l'ordre du parcours (1 Préparer, avec ses options d'extraction ; 2 Trier ; 3 Mettre à jour ;
 // 4 Traduire) et le bloc replié « Outils avancés » avec le formulaire de configuration. L'état
 // du tri (/api/review) est lu une fois par affichage et partagé : textes à décider dans
-// « Trier », textes triés en attente dans « Mettre à jour », et note dans « Traduire » tant
-// que les pourcentages ne comptent pas tout. Les actions passent par ctx.navigate.
+// « Trier », textes triés en attente dans « Mettre à jour ». Une tuile qui attend une étape
+// précédente est grisée et dit laquelle (« Traduire » tant que ses pourcentages ne comptent
+// pas tout, « Mettre à jour » tant que le tri n'est pas fini) ; elle reste utilisable. Les actions passent par ctx.navigate.
 //
 // Date : 2026-12-15
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
@@ -98,9 +99,14 @@ function updateTile(ctx, plugin, review, busy) {
   // (boutons, légendes de progression…) peuvent attendre aussi
   const waiting = h("p", { class: "note", role: "status", hidden: true });
   const reused = h("p", { class: "muted small-note", hidden: true });
+  // Tri inachevé : l'étape attend la précédente (tuile grisée, mais toujours utilisable)
+  const blocked = h("p", { class: "note tile-wait", role: "status", hidden: true });
   review.then((data) => {
     if (!data || !plugin.prepared) return;
     const c = data.counts;
+    blocked.hidden = !c.texts;
+    blocked.textContent = fmt(t("update.blocked"), { n: c.texts });
+    article.classList.toggle("waiting", c.texts > 0);
     waiting.hidden = !c.new_keys;
     waiting.textContent = fmt(t("update.waiting"), { n: c.new_keys, r: c.new_from_review, a: c.new_auto });
     const same = Math.max((c.to_apply || 0) - c.new_from_review, 0);
@@ -112,18 +118,26 @@ function updateTile(ctx, plugin, review, busy) {
     "aria-describedby": plugin.prepared ? false : "update-note",
     onclick: () => ctx.navigate("action", { name: "autosync", params: {} }),
   }, h("span", { "aria-hidden": "true" }, "↻ "), t("update.short"));
-  return tile(3, t("update.title"), t("update.desc"), button, plugin.prepared ? null : note, waiting, reused);
+  const article = tile(3, t("update.title"), t("update.desc"), blocked, button,
+    plugin.prepared ? null : note, waiting, reused);
+  // Plugin non préparé : l'étape attend la première
+  article.classList.toggle("waiting", !plugin.prepared);
+  return article;
 }
 
 function translateTile(ctx, plugin, review, busy) {
   // Les pourcentages ne portent que sur les clés déjà dans les fichiers de langue : tant que
-  // des textes sont à trier ou attendent l'étape 3, la tuile le dit
-  const waiting = h("p", { class: "note", role: "status", hidden: true });
+  // des textes sont à trier ou attendent l'étape 3, ils sont illusoires. La tuile est grisée
+  // et dit quelle étape elle attend ; l'éditeur reste accessible
+  const waiting = h("p", { class: "note tile-wait", role: "status", hidden: true });
   review.then((data) => {
+    if (!data) return;
+    const c = data.counts;
     // Textes à décider + clés que la mise à jour ajoutera (tri et reconnus d'office)
-    const n = data ? data.counts.texts + (data.counts.new_keys || 0) : 0;
-    waiting.hidden = !n || !plugin.languages.length;
-    waiting.textContent = fmt(t("translate.waiting"), { n });
+    const n = c.texts + (c.new_keys || 0);
+    waiting.hidden = !n;
+    waiting.textContent = fmt(t(c.texts ? "translate.wait_sort" : "translate.wait_update"), { n });
+    article.classList.toggle("waiting", n > 0);
   }, () => {});
   const pills = plugin.languages.map((lang) => {
     const percent = lang.total ? Math.round((100 * lang.ok) / lang.total) : 0;
@@ -135,10 +149,11 @@ function translateTile(ctx, plugin, review, busy) {
     type: "button", class: "pill add", disabled: busy,
     onclick: () => ctx.navigate("action", { name: "addlang", params: {} }),
   }, t("translate.add"));
-  return tile(4, t("translate.title"), t("translate.desc"),
+  const article = tile(4, t("translate.title"), t("translate.desc"),
+    waiting,
     h("div", { class: "pills" }, ...pills, add),
-    plugin.languages.length ? null : h("p", { class: "note" }, t("translate.none")),
-    waiting);
+    plugin.languages.length ? null : h("p", { class: "note" }, t("translate.none")));
+  return article;
 }
 
 // Étape 2 — textes incertains (#51) : ce qui reste à décider, et ce qui est décidé « à

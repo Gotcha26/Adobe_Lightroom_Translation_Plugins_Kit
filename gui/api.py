@@ -140,8 +140,11 @@ UI_STRINGS = {
     "translate.desc": N_("Ouvre l'éditeur de traductions d'une langue installée."),
     "translate.add": N_("+ langue"),
     "translate.none": N_("Aucune langue installée"),
-    "translate.waiting": N_("Ces pourcentages ne comptent pas encore {n} texte(s) à trier ou en attente de "
-                            "« Mettre à jour » (étapes 2 et 3)."),
+    "translate.wait_sort": N_("En attente de l'étape 2 (Trier) : {n} texte(s) ne sont pas encore comptés, "
+                              "les pourcentages sont provisoires."),
+    "translate.wait_update": N_("En attente de l'étape 3 (Mettre à jour) : {n} texte(s) ne sont pas encore "
+                                "comptés, les pourcentages sont provisoires."),
+    "update.blocked": N_("En attente de l'étape 2 (Trier) : {n} texte(s) restent à décider."),
     "advanced.title": N_("Outils avancés"),
     "tool.restore": N_("Restaurer"),
     "tool.revert": N_("Revenir à l'état d'origine"),

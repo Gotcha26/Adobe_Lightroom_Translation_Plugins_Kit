@@ -173,12 +173,22 @@ def test_waiting_texts_are_announced_on_every_progress_display():
     avancement est affiché : tuiles du tableau de bord, page de tri, éditeur de traduction."""
     dashboard = _read(os.path.join(STATIC, "views", "dashboard.js"))
     assert dashboard.count('get("/api/review")') == 1
-    for key in ("review.tile.waiting", "review.tile.waiting_prepare", "update.waiting", "translate.waiting"):
+    for key in ("review.tile.waiting", "review.tile.waiting_prepare", "update.waiting",
+                "translate.wait_sort", "translate.wait_update", "update.blocked"):
         assert 't("%s")' % key in dashboard or '"%s"' % key in dashboard, key
     review = _read(os.path.join(STATIC, "views", "review.js"))
     assert "counts.to_apply" in review and "st.banner" not in review
     translate = _read(os.path.join(STATIC, "views", "translate.js"))
     assert 't("tr.waiting")' in translate and 'ctx.navigate("review")' in translate
+
+
+def test_tile_waiting_for_a_previous_step_is_greyed():
+    """Une tuile qui attend une étape précédente est grisée, la ligne qui dit laquelle ne
+    l'est pas."""
+    dashboard = _read(os.path.join(STATIC, "views", "dashboard.js"))
+    assert dashboard.count('article.classList.toggle("waiting"') == 3
+    css = _read(os.path.join(STATIC, "app.css"))
+    assert ".tile.waiting > :not(.tile-wait)" in css
 
 
 def test_dashboard_tiles_follow_the_workflow_order():

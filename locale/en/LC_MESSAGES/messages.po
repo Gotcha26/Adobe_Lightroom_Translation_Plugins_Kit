@@ -7363,10 +7363,6 @@ msgid "Ce texte n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."
 msgstr "This text no longer appears in this file as it is today."
 
 #: gui/api.py
-msgid "Ces pourcentages ne comptent pas encore {n} texte(s) à trier ou en attente de « Mettre à jour » (étapes 2 et 3)."
-msgstr "These percentages do not yet count {n} text(s) to sort or waiting for \"Update\" (steps 2 and 3)."
-
-#: gui/api.py
 msgid "Fait entrer dans le plugin les textes triés « à traduire » et resynchronise les fichiers de traduction avec le code."
 msgstr "Brings the texts sorted as \"to translate\" into the plugin and resynchronises the translation files with the code."
 
@@ -7449,3 +7445,15 @@ msgstr "{n} new text(s) to bring into the plugin: {r} from the sorting, {a} reco
 #: gui/api.py
 msgid "{n} texte(s) trié(s) reprennent une traduction déjà présente : ils n'ajoutent rien à traduire."
 msgstr "{n} sorted text(s) reuse a translation that is already there: they add nothing to translate."
+
+#: gui/api.py
+msgid "En attente de l'étape 2 (Trier) : {n} texte(s) ne sont pas encore comptés, les pourcentages sont provisoires."
+msgstr "Waiting for step 2 (Sort): {n} text(s) are not counted yet, the percentages are provisional."
+
+#: gui/api.py
+msgid "En attente de l'étape 2 (Trier) : {n} texte(s) restent à décider."
+msgstr "Waiting for step 2 (Sort): {n} text(s) still to decide."
+
+#: gui/api.py
+msgid "En attente de l'étape 3 (Mettre à jour) : {n} texte(s) ne sont pas encore comptés, les pourcentages sont provisoires."
+msgstr "Waiting for step 3 (Update): {n} text(s) are not counted yet, the percentages are provisional."

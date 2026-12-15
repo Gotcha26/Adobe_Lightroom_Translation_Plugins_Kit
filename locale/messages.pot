@@ -6982,10 +6982,6 @@ msgid "Ce texte n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."
 msgstr ""
 
 #: gui/api.py
-msgid "Ces pourcentages ne comptent pas encore {n} texte(s) à trier ou en attente de « Mettre à jour » (étapes 2 et 3)."
-msgstr ""
-
-#: gui/api.py
 msgid "Fait entrer dans le plugin les textes triés « à traduire » et resynchronise les fichiers de traduction avec le code."
 msgstr ""
 
@@ -7067,4 +7063,16 @@ msgstr ""
 
 #: gui/api.py
 msgid "{n} texte(s) trié(s) reprennent une traduction déjà présente : ils n'ajoutent rien à traduire."
+msgstr ""
+
+#: gui/api.py
+msgid "En attente de l'étape 2 (Trier) : {n} texte(s) ne sont pas encore comptés, les pourcentages sont provisoires."
+msgstr ""
+
+#: gui/api.py
+msgid "En attente de l'étape 2 (Trier) : {n} texte(s) restent à décider."
+msgstr ""
+
+#: gui/api.py
+msgid "En attente de l'étape 3 (Mettre à jour) : {n} texte(s) ne sont pas encore comptés, les pourcentages sont provisoires."
 msgstr ""
