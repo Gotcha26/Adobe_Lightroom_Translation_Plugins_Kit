@@ -18,7 +18,7 @@ large qu'un clic) ; une décision de texte s'applique après celle de sa fonctio
 Usage CLI :
     Non pourvu
 
-Date : 2026-12-14
+Date : 2026-12-15
 GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
@@ -28,7 +28,7 @@ import json
 import os
 import re
 from datetime import datetime
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from core.i18n import _
 from core.paths import get_i18n_kit_path
@@ -107,13 +107,25 @@ def _new_stamp(out_dir: str) -> str:
     return stamp
 
 
-def write_review_export(plugin: str, review: Dict[str, Any], chunk: int = 150) -> Dict[str, Any]:
+def _frame(plugin: str) -> str:
+    """Titre encadré (comme l'export de traduction) et dossier du plugin, pour qu'un agent
+    puisse ouvrir les fichiers cités."""
+    rule = "# " + "=" * 76 + "\n"
+    return (rule + "# ASSISTED REVIEW — sort only, do not translate\n" + rule
+            + "# Plugin folder: %s\n" % plugin
+            + "# The places below are paths relative to that folder: open the files when the\n"
+            + "# quoted line is not enough to decide.\n#\n")
+
+
+def write_review_export(plugin: str, review: Dict[str, Any], chunk: int = 150,
+                        texts: Optional[List[str]] = None) -> Dict[str, Any]:
     """
     Écrit les fichiers à donner à l'agent et leur manifeste.
 
     Args:
         review: retour de gui.review.compute_review
         chunk: blocs par fichier (0 : un seul fichier)
+        texts: textes affichés dans la page ; donnés, eux seuls partent (None : tous)
 
     Returns:
         {"dir": dossier, "files": [noms des fichiers], "blocks": nombre de blocs}
@@ -122,17 +134,22 @@ def write_review_export(plugin: str, review: Dict[str, Any], chunk: int = 150) -
     stamp = _new_stamp(out_dir)
     manifest: Dict[str, Any] = {"stamp": stamp, "functions": {}, "texts": {}}
     blocks: List[str] = []
-    # Seuls les textes encore à décider partent chez l'agent
+    wanted = None if texts is None else set(texts)
+
+    def leaves(item: Dict[str, Any]) -> bool:
+        # Seuls les textes encore à décider partent chez l'agent
+        return item.get("decision") is None and (wanted is None or item["text"] in wanted)
+
     functions = []
     for group in review["functions"]:
-        items = [item for item in group["items"] if item.get("decision") is None]
+        items = [item for item in group["items"] if leaves(item)]
         if items:
             functions.append(dict(group, items=items, count=len(items)))
     for n, group in enumerate(functions, 1):
         block_id = "F%d" % n
         manifest["functions"][block_id] = {"name": group["name"], "arg": group["arg"]}
         blocks.append(_function_block(block_id, group))
-    for entry in (e for e in review["texts"] if e.get("decision") is None):
+    for entry in (e for e in review["texts"] if leaves(e)):
         files = []
         for place in entry["places"]:
             if place["file"] not in files:
@@ -149,7 +166,7 @@ def write_review_export(plugin: str, review: Dict[str, Any], chunk: int = 150) -
         if len(parts) > 1:
             header += "# part %d/%d\n" % (k, len(parts))
         with open(os.path.join(out_dir, name), "w", encoding="utf-8", newline="\n") as f:
-            f.write(header + INSTRUCTIONS + "\n" + "\n".join(part))
+            f.write(header + _frame(plugin) + INSTRUCTIONS + "\n" + "\n".join(part))
         names.append(name)
     with open(os.path.join(out_dir, "review_%s.json" % stamp), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)

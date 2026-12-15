@@ -398,7 +398,9 @@ Un texte affiché n'est pas toujours facile à reconnaître. `title = "Export"` 
 
 Tant qu'il reste des textes à vérifier, l'outil le dit : avertissement en fin d'extraction, section « À VÉRIFIER » en tête de `extraction_report.txt`, fichier `to_review.json` dans la session, compteur dans l'interface graphique.
 
-**Trancher dans l'interface graphique** : la tuile « À vérifier » ouvre la page, un tableau unique comme dans un tableur. Une ligne par texte distinct ; colonnes Texte, Fonction (celle qui reçoit le texte), Endroit (le premier, « +N autre(s) endroit(s) ») et Décision.
+**Le parcours dans l'interface graphique** : le tableau de bord numérote quatre étapes. **1 Préparer** (une fois) extrait les textes reconnus sans aide. **2 Trier** vous soumet les cas incertains : selon la façon dont le code est écrit, une même expression est tantôt affichée à l'écran, tantôt purement technique, et une décision humaine reste nécessaire. **3 Mettre à jour** fait entrer dans le plugin les textes triés « à traduire ». **4 Traduire** ouvre l'éditeur. Tant que des textes sont à trier ou attendent « Mettre à jour », les tuiles, la page de tri et l'éditeur le disent : le pourcentage d'une langue ne les compte pas encore.
+
+**Trancher dans l'interface graphique** : la tuile « Trier » ouvre la page, un tableau unique comme dans un tableur. L'endroit `fichier:ligne` d'un texte ouvre le fichier entier dans le lecteur de code, le même que dans l'éditeur de traduction. La barre est en deux zones nommées, **Filtrer** et **Actions**, comme dans l'éditeur de traduction. L'aller-retour avec une IA ne se fait pas ici : il a lieu une seule fois, à la fin, dans l'éditeur de traduction. Une ligne par texte distinct ; colonnes Texte, Fonction (celle qui reçoit le texte), Endroit (le premier, « +N autre(s) endroit(s) ») et Décision.
 
 | Outil | Usage |
 | --- | --- |
@@ -434,8 +436,6 @@ Raccourcis clavier (hors champ de saisie ; `?` ou le bouton « Raccourcis clavie
 - la fonction du plugin qui le reçoit : l'outil lit sa définition et suit l'argument ; s'il ne sert qu'au journal (`log:info`…), qu'à une comparaison (`value == mode`) ou à rien, le texte est écarté. La fonction est retrouvée par son nom exact (`utils.handleError`) ; un appel par `self:` ou par un alias laisse le texte à vérifier.
 
 La page annonce leur nombre sous l'introduction, et le filtre Décision « Écartés d'office » les montre, grisés, avec leur raison (« argument de PiwigoAPI.withTokenRetry : journal seulement (PiwigoAPI.lua:2441) »). **Traduire** sur une de ces lignes rattrape une erreur : la décision l'emporte sur l'écart. Le rapport d'extraction les liste aussi (section « ÉCARTÉS D'OFFICE »).
-
-**Confier le tri à un agent IA** : « Exporter pour une IA » écrit un ou plusieurs fichiers `REVIEW_*.ai.txt` dans `__i18n_tmp__/Review/ai/`. Chaque bloc porte un identifiant (`F3` pour une fonction, `T12` pour un texte), son contexte de code et une ligne `DECISION:` à remplir (`always` / `never` pour une fonction, `translate` / `ignore` pour un texte). L'agent trie seulement, il ne traduit rien. Collez sa réponse, ou le chemin de ses fichiers, dans « Importer une réponse » : un bloc dont le texte a été modifié ou l'identifiant inventé est refusé, jamais appliqué à un autre texte. Viennent ensuite « Mettre à jour », puis l'export de traduction habituel.
 
 **Trancher à la main** : les décisions vivent dans le même `.i18n_kit.json`, lu par la console comme par l'interface graphique.
 

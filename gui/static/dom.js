@@ -41,3 +41,9 @@ export function notify(message, kind = "info") {
   zone.textContent = message || "";
   zone.dataset.kind = kind;
 }
+
+// Zone nommée d'une barre d'outils (« Filtrer », « Actions ») : cadre et légende qui disent
+// à quoi servent les commandes qu'elle regroupe. kind : "filters" ou "actions"
+export function zone(kind, title, ...children) {
+  return h("fieldset", { class: `zone zone-${kind}` }, h("legend", {}, title), ...children);
+}

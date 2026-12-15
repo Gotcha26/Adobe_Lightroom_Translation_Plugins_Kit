@@ -174,6 +174,25 @@ export function renderAction(ctx, params) {
     }
   }
 
+  // Bouton qui ouvre un dossier du plugin dans l'explorateur de fichiers du système
+  function openFolderButton(path, label, enabled = true) {
+    return h("button", {
+      type: "button", class: "btn", disabled: !enabled,
+      title: enabled ? path : t("action.open_backup.later"),
+      onclick: async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          await post("/api/open", { path });
+        } catch (e) {
+          notify(e.message, "error");
+        } finally {
+          button.disabled = false;
+        }
+      },
+    }, label);
+  }
+
   function showConfirm(analysis) {
     const detail = h("div", { class: "detail", hidden: true });
     const files = analysis.details && analysis.details.files || [];
@@ -213,6 +232,8 @@ export function renderAction(ctx, params) {
       h("div", { class: "actions" },
         h("button", { type: "button", class: "btn", onclick: () => ctx.goHome() }, t("cancel")),
         hasDetail ? toggle : null,
+        analysis.backup_dir
+          ? openFolderButton(analysis.backup_dir, t("action.open_backup"), Boolean(analysis.backup_exists)) : null,
         apply)));
     apply.focus();
   }
@@ -440,6 +461,9 @@ export function renderAction(ctx, params) {
         },
       }, t("result.report")));
     }
+    // Toutes les actions ne redonnent pas leur dossier dans le résumé : celui de l'analyse sert alors
+    const backupDir = summary.backup_dir || analysis.backup_dir;
+    if (backupDir) buttons.append(openFolderButton(backupDir, t("action.open_backup")));
     const undo = undoButton(summary, analysis);
     if (undo) buttons.append(undo);
     buttons.append(h("button", { type: "button", class: "btn", onclick: () => ctx.goHome() }, t("dashboard.back")));

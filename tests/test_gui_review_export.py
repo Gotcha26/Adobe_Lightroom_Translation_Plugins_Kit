@@ -227,3 +227,30 @@ def test_export_skips_decided_texts(plugin):
     result, (text,) = _export(plugin)
     assert '"Err one here"' not in text and "(1 text)" in text
     assert result["blocks"] == 3  # F1 (1 texte restant), T « Err two here », T « Shared text »
+
+
+def test_export_limited_to_given_texts(plugin):
+    """Export des seules lignes affichées : un bloc T, et la fonction réduite à ce texte."""
+    review = compute_review(plugin, {})
+    result = write_review_export(plugin, review, 0, texts=["Err two here"])
+    with open(os.path.join(result["dir"], result["files"][0]), encoding="utf-8") as f:
+        text = f.read()
+    assert result["blocks"] == 2 and '"Err one here"' not in text and '"Shared text"' not in text
+    assert "(1 text)" in text
+    # L'aller-retour reste valide
+    block_id = _block_id(text, "Err two here")
+    parsed = read_review_import(plugin, [_decide(text, block_id, "translate")])
+    assert apply_review_import(plugin, parsed)["applied"] == 1
+
+
+def test_export_of_no_displayed_text_has_no_block(plugin):
+    result = write_review_export(plugin, compute_review(plugin, {}), 0, texts=[])
+    assert result["blocks"] == 0
+
+
+def test_export_header_names_plugin_folder(plugin):
+    _result, (text,) = _export(plugin)
+    lines = text.splitlines()
+    assert lines[0].startswith("# review export ")
+    assert "# Plugin folder: " + plugin in lines
+    assert any("ASSISTED REVIEW" in line for line in lines[:6])

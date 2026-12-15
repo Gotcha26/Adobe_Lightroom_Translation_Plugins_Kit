@@ -126,12 +126,25 @@ UI_STRINGS = {
     "prepare.ignore_log": N_("Ignorer les messages de journalisation (log)"),
     "update.title": N_("Mettre à jour mes traductions"),
     "update.short": N_("Mettre à jour"),
-    "update.desc": N_("Resynchronise les fichiers de traduction avec le code du plugin."),
+    "update.desc": N_("Fait entrer dans le plugin les textes triés « à traduire » et resynchronise les "
+                      "fichiers de traduction avec le code."),
+    "update.waiting": N_("{n} nouveau(x) texte(s) à faire entrer dans le plugin : {r} issu(s) du tri, "
+                         "{a} reconnu(s) d'office dans le code."),
+    "update.reused": N_("{n} texte(s) trié(s) reprennent une traduction déjà présente : ils n'ajoutent rien "
+                        "à traduire."),
+    "step.label": N_("Étape {n}"),
+    "zone.filters": N_("Filtrer"),
+    "zone.actions": N_("Actions"),
     "update.disabled": N_("Ce plugin n'est pas encore préparé : utilisez Préparer mon plugin"),
     "translate.title": N_("Traduire"),
     "translate.desc": N_("Ouvre l'éditeur de traductions d'une langue installée."),
     "translate.add": N_("+ langue"),
     "translate.none": N_("Aucune langue installée"),
+    "translate.wait_sort": N_("En attente de l'étape 2 (Trier) : {n} texte(s) ne sont pas encore comptés, "
+                              "les pourcentages sont provisoires."),
+    "translate.wait_update": N_("En attente de l'étape 3 (Mettre à jour) : {n} texte(s) ne sont pas encore "
+                                "comptés, les pourcentages sont provisoires."),
+    "update.blocked": N_("En attente de l'étape 2 (Trier) : {n} texte(s) restent à décider."),
     "advanced.title": N_("Outils avancés"),
     "tool.restore": N_("Restaurer"),
     "tool.revert": N_("Revenir à l'état d'origine"),
@@ -173,6 +186,8 @@ UI_STRINGS = {
     "action.analyzing": N_("Analyse en cours…"),
     "action.backup": N_("Sauvegarde dans :"),
     "action.details": N_("Voir le détail"),
+    "action.open_backup": N_("Ouvrir le dossier de sauvegarde"),
+    "action.open_backup.later": N_("Le dossier de sauvegarde sera créé au moment d'appliquer."),
     "action.apply": N_("Appliquer"),
     "action.files": N_("Fichiers concernés"),
     "action.log": N_("Afficher le journal technique"),
@@ -279,14 +294,34 @@ UI_STRINGS = {
     "src.close": N_("Fermer"),
     "src.moved": N_("Indiquée ligne {from} par l'extraction, trouvée ligne {to}."),
     "src.missing": N_("La clé n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."),
-    # Page « À vérifier » (#51)
-    "review.title": N_("À vérifier"),
-    "review.desc": N_("Textes que l'outil n'a pas su classer : à traduire ou non, c'est vous qui décidez."),
-    "review.intro": N_("Ces textes sont peut-être affichés dans Lightroom. Rien n'est remplacé tant que vous "
-                       "n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."),
-    "review.open": N_("Voir les textes à vérifier"),
-    "review.count": N_("{n} textes à vérifier"),
-    "review.none": N_("Aucun texte à vérifier."),
+    # Page « Trier » (#51), anciennement « À vérifier »
+    "review.title": N_("Trier"),
+    "review.desc": N_("La plupart des textes sont reconnus d'office et proposés à la traduction. Pour quelques-uns, "
+                      "le code ne permet pas de savoir s'ils sont affichés à l'écran ou purement techniques : "
+                      "c'est vous qui tranchez."),
+    "review.intro": N_("La plupart des textes du plugin sont reconnus sans aide et proposés d'office à la "
+                       "traduction. Ceux de cette page sont les cas incertains : selon la façon dont le code est "
+                       "écrit, une même expression est tantôt affichée à l'écran (à traduire), tantôt purement "
+                       "technique (faux positif). Malgré le soin apporté à l'extraction, une décision humaine "
+                       "reste nécessaire pour eux. Rien n'est remplacé tant que vous n'avez pas choisi "
+                       "« Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."),
+    "review.open": N_("Trier ces textes"),
+    "review.count": N_("{n} texte(s) à décider"),
+    "review.none": N_("Aucun texte à trier."),
+    "review.tile.done": N_("Tri terminé : aucun texte à décider."),
+    "review.tile.waiting": N_("{n} texte(s) à traduire attendent « Mettre à jour » (étape 3)."),
+    "review.tile.waiting_prepare": N_("{n} texte(s) à traduire attendent « Préparer » (étape 1)."),
+    "review.open_file": N_("Ouvrir le fichier à cet endroit"),
+    "review.src.missing": N_("Ce texte n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."),
+    "tr.waiting": N_("{n} texte(s) n'apparaissent pas encore ici : ils sont à trier ou attendent « Mettre à jour »."),
+    "tr.waiting.go": N_("Voir l'étape Trier"),
+    "tr.hint.review": N_("Ces traductions viennent d'un import : relisez-les. Pour en accepter une, cliquez-la "
+                         "puis Entrée (ou « Valider ») ; pour les accepter toutes, « Valider les lignes à relire "
+                         "affichées ». Terminez par « Enregistrer » : elles sont alors comptées comme traduites."),
+    "tr.hint.todo": N_("Cliquez une traduction pour la saisir, puis Entrée pour la valider — même si le texte "
+                       "reste identique à l'original (nom propre, sigle). Terminez par « Enregistrer »."),
+    "tr.hint.save": N_("{n} ligne(s) validée(s) ou modifiée(s) : cliquez « Enregistrer » pour les écrire dans le "
+                       "fichier de langue."),
     "review.no_match": N_("Aucun texte ne correspond au filtre."),
     "review.loading": N_("Analyse du code…"),
     "review.search": N_("Rechercher un texte, un fichier, une fonction"),
@@ -294,8 +329,10 @@ UI_STRINGS = {
     "review.translate": N_("Traduire"),
     "review.ignore": N_("Ne pas traduire"),
     "review.saved": N_("Décision enregistrée"),
-    "review.banner.update": N_("Les textes à traduire seront remplacés au prochain « Mettre à jour »."),
-    "review.banner.prepare": N_("Les textes à traduire seront remplacés au prochain « Préparer »."),
+    "review.banner.update": N_("{n} texte(s) à traduire attendent « Mettre à jour » pour entrer dans le plugin "
+                               "et dans les fichiers de langue."),
+    "review.banner.prepare": N_("{n} texte(s) à traduire attendent « Préparer » pour entrer dans le plugin "
+                                "et dans les fichiers de langue."),
     "review.go.update": N_("Mettre à jour maintenant"),
     "review.go.prepare": N_("Préparer maintenant"),
     "review.decided.translate": N_("À traduire"),
@@ -369,16 +406,6 @@ UI_STRINGS = {
     "review.places_more": N_("+{n} autre(s) endroit(s)"),
     "review.show_places": N_("Voir les endroits et le code"),
     "review.decided.ignored_functions": N_("Fonctions dont le texte n'est jamais traduit"),
-    "review.export": N_("Exporter pour une IA"),
-    "review.export.desc": N_("L'agent trie seulement : pour chaque fonction et chaque texte, il indique s'il s'agit d'un texte affiché. Il ne traduit rien."),
-    "review.export.chunk": N_("Blocs par fichier (0 = tout)"),
-    "review.export.send": N_("Écrire le fichier"),
-    "review.export.done": N_("{n} fichier(s), {blocks} blocs, écrits dans :"),
-    "review.import": N_("Importer une réponse"),
-    "review.import.content": N_("Collez ici la réponse de l'IA, ou un chemin de fichier par ligne"),
-    "review.import.send": N_("Appliquer"),
-    "review.import.done": N_("{applied} décisions appliquées, {empty} vides, {rejected} refusées"),
-    "review.import.rejected": N_("{id} : {reason}"),
 }
 
 
@@ -660,7 +687,11 @@ class Api:
     def _review_export(self, query, body) -> Response:
         """Écrit les fichiers de tri à donner à un agent IA."""
         chunk = (body or {}).get("chunk", 150)
-        if isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 0:
+        # Textes affichés dans la page (filtres, recherche) ; absent : tous les textes à décider
+        texts = (body or {}).get("texts")
+        if (isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 0
+                or (texts is not None and (not isinstance(texts, list)
+                                           or not all(isinstance(t, str) for t in texts)))):
             return _error(400, _("Requête invalide"))
         plugin = self._valid_plugin()
         if plugin is None:
@@ -671,7 +702,7 @@ class Api:
         data = review.compute_review(plugin, self.config)
         try:
             with self.jobs.exclusive():
-                return 200, review_export.write_review_export(plugin, data, chunk)
+                return 200, review_export.write_review_export(plugin, data, chunk, texts)
         except Busy as e:
             return _error(409, str(e))
         except OSError as e:
@@ -735,7 +766,12 @@ class Api:
         try:
             # L'analyse à blanc crée puis retire des sessions : aucune action ne doit tourner en même temps
             with self.jobs.exclusive():
-                return 200, actions.analyze(name, plugin, self._params(body))
+                analysis = actions.analyze(name, plugin, self._params(body))
+                # Le dossier de sauvegarde n'existe qu'après une première action : la page
+                # n'offre de l'ouvrir que s'il est là
+                analysis["backup_exists"] = bool(analysis.get("backup_dir")) and os.path.isdir(
+                    analysis["backup_dir"])
+                return 200, analysis
         except Busy as e:
             return _error(409, str(e))
 

@@ -789,11 +789,6 @@ msgstr ""
 msgid "Ce plugin n'est pas encore préparé : utilisez Préparer"
 msgstr ""
 
-#: gui/actions.py:159
-#, python-brace-format
-msgid "{a} nouveaux textes → ajoutés aux langues {langs}"
-msgstr ""
-
 #: gui/actions.py:160
 #, python-brace-format
 msgid "{c} textes modifiés → marqués à relire"
@@ -982,10 +977,6 @@ msgstr ""
 
 #: gui/api.py:57
 msgid "Mettre à jour"
-msgstr ""
-
-#: gui/api.py:58
-msgid "Resynchronise les fichiers de traduction avec le code du plugin."
 msgstr ""
 
 #: gui/api.py:59
@@ -6625,34 +6616,6 @@ msgstr ""
 msgid "{path} doit contenir un objet JSON"
 msgstr ""
 
-#: gui/actions.py
-msgid "{n} textes à vérifier (voir la page À vérifier)"
-msgstr ""
-
-#: gui/api.py
-msgid "À vérifier"
-msgstr ""
-
-#: gui/api.py
-msgid "Textes que l'outil n'a pas su classer : à traduire ou non, c'est vous qui décidez."
-msgstr ""
-
-#: gui/api.py
-msgid "Ces textes sont peut-être affichés dans Lightroom. Rien n'est remplacé tant que vous n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."
-msgstr ""
-
-#: gui/api.py
-msgid "Voir les textes à vérifier"
-msgstr ""
-
-#: gui/api.py
-msgid "{n} textes à vérifier"
-msgstr ""
-
-#: gui/api.py
-msgid "Aucun texte à vérifier."
-msgstr ""
-
 #: gui/api.py
 msgid "Aucun texte ne correspond au filtre."
 msgstr ""
@@ -6671,14 +6634,6 @@ msgstr ""
 
 #: gui/api.py
 msgid "Décision enregistrée"
-msgstr ""
-
-#: gui/api.py
-msgid "Les textes à traduire seront remplacés au prochain « Mettre à jour »."
-msgstr ""
-
-#: gui/api.py
-msgid "Les textes à traduire seront remplacés au prochain « Préparer »."
 msgstr ""
 
 #: gui/api.py
@@ -6743,34 +6698,6 @@ msgstr ""
 
 #: gui/api.py
 msgid "Fonctions dont le texte n'est jamais traduit"
-msgstr ""
-
-#: gui/api.py
-msgid "L'agent trie seulement : pour chaque fonction et chaque texte, il indique s'il s'agit d'un texte affiché. Il ne traduit rien."
-msgstr ""
-
-#: gui/api.py
-msgid "Blocs par fichier (0 = tout)"
-msgstr ""
-
-#: gui/api.py
-msgid "{n} fichier(s), {blocks} blocs, écrits dans :"
-msgstr ""
-
-#: gui/api.py
-msgid "Importer une réponse"
-msgstr ""
-
-#: gui/api.py
-msgid "Collez ici la réponse de l'IA, ou un chemin de fichier par ligne"
-msgstr ""
-
-#: gui/api.py
-msgid "{applied} décisions appliquées, {empty} vides, {rejected} refusées"
-msgstr ""
-
-#: gui/api.py
-msgid "{id} : {reason}"
 msgstr ""
 
 #: gui/review_export.py
@@ -7039,4 +6966,136 @@ msgstr ""
 
 #: tools/extractor/report.py
 msgid "argument d'une fonction système de Lua (os, io)"
+msgstr ""
+
+#: gui/api.py
+msgid "Aucun texte à trier."
+msgstr ""
+
+#: gui/api.py
+msgid "Ce texte n'apparaît plus dans ce fichier tel qu'il est aujourd'hui."
+msgstr ""
+
+#: gui/api.py
+msgid "Fait entrer dans le plugin les textes triés « à traduire » et resynchronise les fichiers de traduction avec le code."
+msgstr ""
+
+#: gui/api.py
+msgid "La plupart des textes du plugin sont reconnus sans aide et proposés d'office à la traduction. Ceux de cette page sont les cas incertains : selon la façon dont le code est écrit, une même expression est tantôt affichée à l'écran (à traduire), tantôt purement technique (faux positif). Malgré le soin apporté à l'extraction, une décision humaine reste nécessaire pour eux. Rien n'est remplacé tant que vous n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."
+msgstr ""
+
+#: gui/api.py
+msgid "La plupart des textes sont reconnus d'office et proposés à la traduction. Pour quelques-uns, le code ne permet pas de savoir s'ils sont affichés à l'écran ou purement techniques : c'est vous qui tranchez."
+msgstr ""
+
+#: gui/api.py
+msgid "Ouvrir le fichier à cet endroit"
+msgstr ""
+
+#: gui/api.py
+msgid "Tri terminé : aucun texte à décider."
+msgstr ""
+
+#: gui/api.py
+msgid "Trier"
+msgstr ""
+
+#: gui/api.py
+msgid "Trier ces textes"
+msgstr ""
+
+#: gui/api.py
+msgid "Voir l'étape Trier"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) n'apparaissent pas encore ici : ils sont à trier ou attendent « Mettre à jour »."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) à décider"
+msgstr ""
+
+#: gui/actions.py
+msgid "{n} texte(s) à décider (voir l'étape Trier)"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) à traduire attendent « Mettre à jour » (étape 3)."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) à traduire attendent « Mettre à jour » pour entrer dans le plugin et dans les fichiers de langue."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) à traduire attendent « Préparer » (étape 1)."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) à traduire attendent « Préparer » pour entrer dans le plugin et dans les fichiers de langue."
+msgstr ""
+
+#: gui/api.py
+msgid "Étape {n}"
+msgstr ""
+
+#: gui/api.py
+msgid "Actions"
+msgstr ""
+
+#: gui/api.py
+msgid "Filtrer"
+msgstr ""
+
+#: gui/actions.py
+msgid "dont {r} issu(s) de vos décisions de tri et {a} reconnu(s) d'office dans le code"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} nouveau(x) texte(s) à faire entrer dans le plugin : {r} issu(s) du tri, {a} reconnu(s) d'office dans le code."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} texte(s) trié(s) reprennent une traduction déjà présente : ils n'ajoutent rien à traduire."
+msgstr ""
+
+#: gui/api.py
+msgid "En attente de l'étape 2 (Trier) : {n} texte(s) ne sont pas encore comptés, les pourcentages sont provisoires."
+msgstr ""
+
+#: gui/api.py
+msgid "En attente de l'étape 2 (Trier) : {n} texte(s) restent à décider."
+msgstr ""
+
+#: gui/api.py
+msgid "En attente de l'étape 3 (Mettre à jour) : {n} texte(s) ne sont pas encore comptés, les pourcentages sont provisoires."
+msgstr ""
+
+#: gui/api.py
+msgid "Le dossier de sauvegarde sera créé au moment d'appliquer."
+msgstr ""
+
+#: gui/api.py
+msgid "Ouvrir le dossier de sauvegarde"
+msgstr ""
+
+#: gui/actions.py
+msgid "{a} nouveaux textes → ajoutés au fichier de référence (aucune autre langue installée)"
+msgstr ""
+
+#: gui/actions.py
+msgid "{a} nouveaux textes → ajoutés, à traduire, aux langues déjà installées ({langs})"
+msgstr ""
+
+#: gui/api.py
+msgid "Ces traductions viennent d'un import : relisez-les. Pour en accepter une, cliquez-la puis Entrée (ou « Valider ») ; pour les accepter toutes, « Valider les lignes à relire affichées ». Terminez par « Enregistrer » : elles sont alors comptées comme traduites."
+msgstr ""
+
+#: gui/api.py
+msgid "Cliquez une traduction pour la saisir, puis Entrée pour la valider — même si le texte reste identique à l'original (nom propre, sigle). Terminez par « Enregistrer »."
+msgstr ""
+
+#: gui/api.py
+msgid "{n} ligne(s) validée(s) ou modifiée(s) : cliquez « Enregistrer » pour les écrire dans le fichier de langue."
 msgstr ""

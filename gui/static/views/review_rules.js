@@ -5,7 +5,7 @@
 // endroits (une par fichier, ou une seule pour tout le plugin), lignes du tableau, filtres, tri,
 // regroupement, sélection et raccourcis clavier. Testées sous Node par tests/js/review.test.mjs.
 //
-// Date : 2026-12-14
+// Date : 2026-12-15
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
@@ -184,13 +184,6 @@ export function keyAction(key, { inField = false, ctrl = false } = {}) {
 export function moveIndex(index, delta, length) {
   if (length <= 0) return -1;
   return Math.min(Math.max(index + delta, 0), length - 1);
-}
-
-// Blocs par fichier tirés de la saisie : entier >= 0 (partie entière ; vide, négatif ou
-// illisible → 0, un seul fichier) — le serveur refuse tout autre nombre
-export function chunkValue(text) {
-  const value = Number.parseInt(String(text), 10);
-  return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 // Action globale : une décision par fichier pour chaque texte encore à décider de la liste

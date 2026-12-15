@@ -138,6 +138,99 @@ def test_no_conditional_null_is_passed_to_replace_children():
         assert ": null);" not in _read(path), path
 
 
+def test_ai_round_trip_lives_only_in_the_translation_editor():
+    """L'aller-retour IA se fait une seule fois, à la fin : dans l'éditeur de traduction, pas
+    dans la page de tri."""
+    translate = _read(os.path.join(STATIC, "views", "translate.js"))
+    assert 'from "./ai_panel.js"' in translate
+    assert "exportResult(" in translate and "sharedImportPanel(" in translate
+    review = _read(os.path.join(STATIC, "views", "review.js"))
+    for needle in ("ai_panel", "/api/review/export", "/api/review/import"):
+        assert needle not in review, needle
+
+
+def test_toolbars_name_their_filters_and_actions():
+    """Tri et traduction : mêmes zones nommées « Filtrer » et « Actions »."""
+    for name in ("translate.js", "review.js"):
+        source = _read(os.path.join(STATIC, "views", name))
+        assert 'zone("filters", t("zone.filters")' in source, name
+        assert 'zone("actions", t("zone.actions")' in source, name
+    css = _read(os.path.join(STATIC, "app.css"))
+    assert ".zone-actions" in css and ".zone > legend" in css
+
+
+def test_review_view_opens_the_source_viewer():
+    """Le tri ouvre le même lecteur modal que la traduction, en repérant un texte brut ; le
+    clavier du tableau se tait tant que le lecteur est ouvert."""
+    review = _read(os.path.join(STATIC, "views", "review.js"))
+    assert "createSourceViewer({" in review and "locate: locateText" in review
+    assert "viewer.open(" in review and 'dialog[open]' in review
+    assert 't("review.src.missing")' in review
+
+
+def test_waiting_texts_are_announced_on_every_progress_display():
+    """Des textes à trier ou en attente de « Mettre à jour » sont annoncés partout où un
+    avancement est affiché : tuiles du tableau de bord, page de tri, éditeur de traduction."""
+    dashboard = _read(os.path.join(STATIC, "views", "dashboard.js"))
+    assert dashboard.count('get("/api/review")') == 1
+    for key in ("review.tile.waiting", "review.tile.waiting_prepare", "update.waiting",
+                "translate.wait_sort", "translate.wait_update", "update.blocked"):
+        assert 't("%s")' % key in dashboard or '"%s"' % key in dashboard, key
+    review = _read(os.path.join(STATIC, "views", "review.js"))
+    assert "counts.to_apply" in review and "st.banner" not in review
+    translate = _read(os.path.join(STATIC, "views", "translate.js"))
+    assert 't("tr.waiting")' in translate and 'ctx.navigate("review")' in translate
+
+
+def test_tile_waiting_for_a_previous_step_is_greyed():
+    """Une tuile qui attend une étape précédente est grisée, la ligne qui dit laquelle ne
+    l'est pas."""
+    dashboard = _read(os.path.join(STATIC, "views", "dashboard.js"))
+    assert dashboard.count('article.classList.toggle("waiting"') == 3
+    css = _read(os.path.join(STATIC, "app.css"))
+    assert ".tile.waiting > :not(.tile-wait)" in css
+
+
+def test_action_view_opens_the_backup_folder():
+    """Écran de confirmation (si le dossier existe déjà) et résumé : bouton vers le dossier de
+    sauvegarde ; la carte de confirmation est centrée."""
+    action = _read(os.path.join(STATIC, "views", "action.js"))
+    assert action.count('t("action.open_backup")') == 2 and "analysis.backup_exists" in action
+    css = _read(os.path.join(STATIC, "app.css"))
+    assert re.search(r"\.confirm \{[^}]*margin: 0 auto;", css)
+    # Progression et résumé suivent la même colonne centrée
+    assert ".action-body { max-width: 760px; margin: 0 auto; }" in css
+
+
+def test_translate_view_says_how_rows_become_translated():
+    """« À relire » et « À faire » : la page explique valider puis enregistrer."""
+    translate = _read(os.path.join(STATIC, "views", "translate.js"))
+    for key in ("tr.hint.review", "tr.hint.todo", "tr.hint.save"):
+        assert '"%s"' % key in translate, key
+    from gui.api import UI_STRINGS
+    assert {"tr.hint.review", "tr.hint.todo", "tr.hint.save"} <= set(UI_STRINGS)
+
+
+def test_step_number_badge_does_not_reuse_the_action_step_class():
+    """« .step » est la ligne d'une étape d'action en cours : la pastille de numéro des tuiles
+    porte un autre nom, sinon elle déforme la liste des étapes."""
+    dashboard = _read(os.path.join(STATIC, "views", "dashboard.js"))
+    assert 'class: "step-num"' in dashboard and 'class: "step"' not in dashboard
+    css = _read(os.path.join(STATIC, "app.css"))
+    assert len(re.findall(r"^\.step \{", css, re.M)) == 1 and ".step-num {" in css
+
+
+def test_dashboard_tiles_follow_the_workflow_order():
+    dashboard = _read(os.path.join(STATIC, "views", "dashboard.js"))
+    # rindex : l'appel dans renderDashboard, pas la définition de la tuile
+    order = [dashboard.rindex(call) for call in (
+        "prepareTile(ctx, plugin, openConfig", "reviewTile(ctx, plugin, review",
+        "updateTile(ctx, plugin, review", "translateTile(ctx, plugin, review")]
+    assert order == sorted(order)
+    for step, title in ((1, "prepare.title"), (2, "review.title"), (3, "update.title"), (4, "translate.title")):
+        assert 'tile(%d, t("%s")' % (step, title) in dashboard
+
+
 def test_i18n_keys_used_in_js_exist_in_api():
     from gui.api import UI_STRINGS
     used = set()

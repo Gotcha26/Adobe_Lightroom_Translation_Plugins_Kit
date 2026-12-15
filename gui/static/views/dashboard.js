@@ -1,11 +1,15 @@
 // Nom du fichier : dashboard.js
 //
 // Description :
-// Façade : en-tête (titre, plugin courant, langue, quitter), quatre grandes tuiles
-// (Préparer, avec ses options d'extraction ; Mettre à jour ; Traduire ; À vérifier) et le bloc replié « Outils avancés » avec le
-// formulaire de configuration. Les actions passent par ctx.navigate (vues de la tâche suivante).
+// Façade : en-tête (titre, plugin courant, langue, quitter), quatre tuiles numérotées dans
+// l'ordre du parcours (1 Préparer, avec ses options d'extraction ; 2 Trier ; 3 Mettre à jour ;
+// 4 Traduire) et le bloc replié « Outils avancés » avec le formulaire de configuration. L'état
+// du tri (/api/review) est lu une fois par affichage et partagé : textes à décider dans
+// « Trier », textes triés en attente dans « Mettre à jour ». Une tuile qui attend une étape
+// précédente est grisée et dit laquelle (« Traduire » tant que ses pourcentages ne comptent
+// pas tout, « Mettre à jour » tant que le tri n'est pas fini) ; elle reste utilisable. Les actions passent par ctx.navigate.
 //
-// Date : 2026-12-14
+// Date : 2026-12-15
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
@@ -32,8 +36,13 @@ function header(ctx) {
       h("span", { "aria-hidden": "true" }, "⏻ "), t("quit")));
 }
 
-function tile(title, description, ...rest) {
-  return h("article", { class: "tile" }, h("h2", {}, title), h("p", { class: "muted" }, description), ...rest);
+// Tuile d'une étape du parcours : numéro en pastille devant le titre
+function tile(step, title, description, ...rest) {
+  const number = h("span", { class: "step-num", title: fmt(t("step.label"), { n: step }) },
+    h("span", { class: "sr-only" }, fmt(t("step.label"), { n: step }), " : "),
+    h("span", { "aria-hidden": "true" }, String(step)));
+  return h("article", { class: "tile" }, h("h2", {}, number, title),
+    h("p", { class: "muted" }, description), ...rest);
 }
 
 function prepareTile(ctx, plugin, openConfig, busy) {
@@ -43,7 +52,7 @@ function prepareTile(ctx, plugin, openConfig, busy) {
     "aria-describedby": plugin.prepared ? "prepare-note" : false,
     onclick: () => ctx.navigate("action", { name: "prepare", params: {} }),
   }, h("span", { "aria-hidden": "true" }, "⚙ "), t("prepare.title"));
-  return tile(t("prepare.title"), t("prepare.desc"), button, plugin.prepared ? done : null,
+  return tile(1, t("prepare.title"), t("prepare.desc"), button, plugin.prepared ? done : null,
     h("details", {}, h("summary", {}, t("prepare.options")),
       extractorForm(busy),
       h("button", { type: "button", class: "btn small", onclick: openConfig }, t("config.title"))));
@@ -82,17 +91,54 @@ function extractorForm(busy) {
   return form;
 }
 
-function updateTile(ctx, plugin, busy) {
+function updateTile(ctx, plugin, review, busy) {
   const note = h("p", { class: "note", id: "update-note" }, t("update.disabled"));
+  // Ce que cette étape ajoutera aux fichiers de langue : le même nombre que son analyse
+  // (« N nouveaux textes »), avec sa provenance. Il diffère du nombre de textes triés : un
+  // texte trié déjà traduit ailleurs reprend sa clé, et des textes reconnus d'office
+  // (boutons, légendes de progression…) peuvent attendre aussi
+  const waiting = h("p", { class: "note", role: "status", hidden: true });
+  const reused = h("p", { class: "muted small-note", hidden: true });
+  // Tri inachevé : l'étape attend la précédente (tuile grisée, mais toujours utilisable)
+  const blocked = h("p", { class: "note tile-wait", role: "status", hidden: true });
+  review.then((data) => {
+    if (!data || !plugin.prepared) return;
+    const c = data.counts;
+    blocked.hidden = !c.texts;
+    blocked.textContent = fmt(t("update.blocked"), { n: c.texts });
+    article.classList.toggle("waiting", c.texts > 0);
+    waiting.hidden = !c.new_keys;
+    waiting.textContent = fmt(t("update.waiting"), { n: c.new_keys, r: c.new_from_review, a: c.new_auto });
+    const same = Math.max((c.to_apply || 0) - c.new_from_review, 0);
+    reused.hidden = !same;
+    reused.textContent = fmt(t("update.reused"), { n: same });
+  }, () => {});
   const button = h("button", {
     type: "button", class: "btn big primary", disabled: !plugin.prepared || busy,
     "aria-describedby": plugin.prepared ? false : "update-note",
     onclick: () => ctx.navigate("action", { name: "autosync", params: {} }),
   }, h("span", { "aria-hidden": "true" }, "↻ "), t("update.short"));
-  return tile(t("update.title"), t("update.desc"), button, plugin.prepared ? null : note);
+  const article = tile(3, t("update.title"), t("update.desc"), blocked, button,
+    plugin.prepared ? null : note, waiting, reused);
+  // Plugin non préparé : l'étape attend la première
+  article.classList.toggle("waiting", !plugin.prepared);
+  return article;
 }
 
-function translateTile(ctx, plugin, busy) {
+function translateTile(ctx, plugin, review, busy) {
+  // Les pourcentages ne portent que sur les clés déjà dans les fichiers de langue : tant que
+  // des textes sont à trier ou attendent l'étape 3, ils sont illusoires. La tuile est grisée
+  // et dit quelle étape elle attend ; l'éditeur reste accessible
+  const waiting = h("p", { class: "note tile-wait", role: "status", hidden: true });
+  review.then((data) => {
+    if (!data) return;
+    const c = data.counts;
+    // Textes à décider + clés que la mise à jour ajoutera (tri et reconnus d'office)
+    const n = c.texts + (c.new_keys || 0);
+    waiting.hidden = !n;
+    waiting.textContent = fmt(t(c.texts ? "translate.wait_sort" : "translate.wait_update"), { n });
+    article.classList.toggle("waiting", n > 0);
+  }, () => {});
   const pills = plugin.languages.map((lang) => {
     const percent = lang.total ? Math.round((100 * lang.ok) / lang.total) : 0;
     return h("button", {
@@ -103,28 +149,36 @@ function translateTile(ctx, plugin, busy) {
     type: "button", class: "pill add", disabled: busy,
     onclick: () => ctx.navigate("action", { name: "addlang", params: {} }),
   }, t("translate.add"));
-  return tile(t("translate.title"), t("translate.desc"),
+  const article = tile(4, t("translate.title"), t("translate.desc"),
+    waiting,
     h("div", { class: "pills" }, ...pills, add),
     plugin.languages.length ? null : h("p", { class: "note" }, t("translate.none")));
+  return article;
 }
 
-// Textes à vérifier (#51) : compteur lu à l'affichage, sans bloquer le reste de la page
-function reviewTile(ctx, busy) {
-  const count = h("p", { class: "muted", role: "status" }, busy ? t("busy") : t("review.loading"));
+// Étape 2 — textes incertains (#51) : ce qui reste à décider, et ce qui est décidé « à
+// traduire » mais attend encore l'étape suivante pour entrer dans le plugin
+function reviewTile(ctx, plugin, review, busy) {
+  const status = h("p", { class: "muted", role: "status" }, busy ? t("busy") : t("review.loading"));
+  const waiting = h("p", { class: "note", hidden: true });
   const button = h("button", {
     type: "button", class: "btn big", disabled: busy, onclick: () => ctx.navigate("review"),
   }, h("span", { "aria-hidden": "true" }, "⚑ "), t("review.title"));
-  if (!busy) {
-    get("/api/review").then((data) => {
-      // Textes distincts : un même texte écrit à plusieurs endroits ne se décide qu'une fois
-      const n = data.counts.texts;
-      count.className = n ? "warning" : "muted";
-      count.textContent = n ? fmt(t("review.count"), { n }) : t("review.none");
-    }, (e) => {
-      count.textContent = e.message;
-    });
-  }
-  return tile(t("review.title"), t("review.desc"), button, count);
+  review.then((data) => {
+    if (!data) return;
+    // Textes distincts : un même texte écrit à plusieurs endroits ne se décide qu'une fois
+    const n = data.counts.texts;
+    status.className = n ? "warning" : "muted";
+    status.textContent = n ? fmt(t("review.count"), { n }) : t("review.tile.done");
+    if (n) button.classList.add("primary");
+    const applied = data.counts.to_apply || 0;
+    waiting.hidden = !applied;
+    waiting.textContent = fmt(t(plugin.prepared ? "review.tile.waiting" : "review.tile.waiting_prepare"),
+      { n: applied });
+  }, (e) => {
+    status.textContent = e.message;
+  });
+  return tile(2, t("review.title"), t("review.desc"), button, status, waiting);
 }
 
 const TEXT_KEYS = ["prefix", "lang", "temp_dir"];
@@ -187,12 +241,15 @@ export function renderDashboard(ctx) {
     config.open = true;
     config.scrollIntoView({ block: "center" });
   };
+  // État du tri, lu une fois pour les trois tuiles qui en parlent ; null pendant une action
+  // (le serveur refuserait la lecture)
+  const review = busy ? Promise.resolve(null) : get("/api/review");
   return h("main", { class: "page" },
     header(ctx),
     plugin.warning ? h("p", { class: "warning" }, plugin.warning) : null,
     busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
     h("section", { class: "tiles" },
-      prepareTile(ctx, plugin, openConfig, busy), updateTile(ctx, plugin, busy),
-      translateTile(ctx, plugin, busy), reviewTile(ctx, busy)),
+      prepareTile(ctx, plugin, openConfig, busy), reviewTile(ctx, plugin, review, busy),
+      updateTile(ctx, plugin, review, busy), translateTile(ctx, plugin, review, busy)),
     advanced(ctx, busy));
 }

@@ -9,18 +9,21 @@
 // ouverte reste affichée même sortie du filtre d'état. Enregistrement versionné (conflit
 // 409, jetons manquants avec « Enregistrer quand même »), annulation via la sauvegarde et
 // garde-fou avant fermeture. Les origines d'une clé ouvrent le lecteur de code (source.js).
+// Panneaux d'export et d'import IA communs avec la page de tri (ai_panel.js). Une note en
+// tête signale les textes encore à trier ou en attente de « Mettre à jour », absents d'ici.
 //
-// Date : 2026-12-08
+// Date : 2026-12-15
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
 import { get, post } from "../api.js";
-import { fmt, h, notify } from "../dom.js";
+import { fmt, h, notify, zone } from "../dom.js";
 import { t } from "../i18n.js";
 import {
   buildChanges, bulkTargets, defaultFilter, isShown, isValidatable, keepValidated, pendingNeighbour,
   showsRefChanged, statusOf,
 } from "./rows.js";
+import { exportResult, importPanel as sharedImportPanel } from "./ai_panel.js";
 import { createSourceViewer } from "./source.js";
 
 // Nombre de modifications non enregistrées de la vue affichée (garde-fou beforeunload)
@@ -54,6 +57,21 @@ export function renderTranslate(ctx, params) {
   const bulkBox = h("span", { class: "tr-bulk" });
   // Panneaux de l'aller-retour avec une IA, dépliés par les boutons de la barre d'outils
   const aiBox = h("div", { class: "tr-ai", hidden: true });
+  // Mode d'emploi du filtre affiché : comment faire passer ses lignes à « Traduite »
+  const hintBox = h("p", { class: "muted tr-hint", hidden: true });
+  // Textes du plugin absents de cette liste : encore à trier, ou triés mais pas entrés dans
+  // le plugin (étapes 2 et 3). Lecture non bloquante ; en cas d'échec, pas de note
+  const waitingBox = h("p", { class: "note tr-waiting", role: "status", hidden: true });
+  if (!ctx.state.busy) {
+    get("/api/review").then((data) => {
+      // Textes à décider + clés que la mise à jour ajoutera (tri et reconnus d'office)
+      const n = data.counts.texts + (data.counts.new_keys || 0);
+      if (!n) return;
+      waitingBox.hidden = false;
+      waitingBox.replaceChildren(fmt(t("tr.waiting"), { n }), " ",
+        h("button", { type: "button", class: "btn small", onclick: () => goReview() }, t("tr.waiting.go")));
+    }, () => {});
+  }
   const search = h("input", {
     type: "search", class: "input", id: "tr-search", autocomplete: "off", placeholder: t("tr.search"),
     oninput: (event) => {
@@ -88,6 +106,13 @@ export function renderTranslate(ctx, params) {
     ctx.goHome();
   }
 
+  // Vers la page de tri, avec le même garde-fou que le retour
+  function goReview() {
+    if (unsaved > 0 && !window.confirm(t("tr.leave"))) return;
+    unsaved = 0;
+    ctx.navigate("review");
+  }
+
   // st porte la vue {filter, query, selected} : l'entrée ouverte reste affichée hors filtre d'état
   function visibleRows() {
     return st.rows.filter((r) => isShown(r, st, st.edits, st.validated));
@@ -118,19 +143,23 @@ export function renderTranslate(ctx, params) {
     }, `${label} (${n})`);
     const forceKeys = Object.keys(st.errors);
     drawBulk();
+    drawHint(c);
+    // Mêmes zones nommées que la page de tri : ce qui choisit les lignes, puis ce qui agit
     toolbar.replaceChildren(
-      h("div", { class: "tr-filters" },
-        filter("todo", t("tr.filter.todo"), c.todo),
-        filter("review", t("tr.filter.review"), c.review),
-        filter("changed", t("tr.filter.changed"), c.changed),
-        filter("all", t("tr.filter.all"), c.all)),
-      h("label", { for: "tr-search", class: "sr-only" }, t("tr.search")),
-      search,
+      zone("filters", t("zone.filters"),
+        h("div", { class: "zone-row" },
+          h("div", { class: "tr-filters" },
+            filter("todo", t("tr.filter.todo"), c.todo),
+            filter("review", t("tr.filter.review"), c.review),
+            filter("changed", t("tr.filter.changed"), c.changed),
+            filter("all", t("tr.filter.all"), c.all)),
+          h("label", { for: "tr-search", class: "sr-only" }, t("tr.search")),
+          search)),
       h("div", { class: "tr-progress" },
         h("progress", { max: Math.max(c.all, 1), value: done, "aria-label": t("tr.progress.label") }),
         h("span", { class: "muted" }, fmt(t("tr.progress"), { ok: done, total: c.all, percent })
           + (c.review ? ` · ${fmt(t("tr.progress.review"), { n: c.review })}` : ""))),
-      h("div", { class: "tr-save" },
+      zone("actions", t("zone.actions"), h("div", { class: "zone-row" },
         bulkBox,
         forceKeys.length ? h("button", {
           type: "button", class: "btn", disabled: ctx.state.busy || saving,
@@ -139,8 +168,8 @@ export function renderTranslate(ctx, params) {
         h("button", {
           type: "button", class: "btn primary", disabled: ctx.state.busy || saving || c.changed === 0,
           onclick: () => save([]),
-        }, fmt(t("tr.save"), { n: c.changed }))),
-      h("div", { class: "tr-ai-buttons" },
+        }, fmt(t("tr.save"), { n: c.changed })),
+        h("span", { class: "zone-sep", "aria-hidden": "true" }),
         h("button", {
           type: "button", class: "btn", disabled: ctx.state.busy || saving,
           onclick: () => toggleAi("export"),
@@ -148,7 +177,18 @@ export function renderTranslate(ctx, params) {
         h("button", {
           type: "button", class: "btn", disabled: ctx.state.busy || saving,
           onclick: () => toggleAi("import"),
-        }, t("tr.import"))));
+        }, t("tr.import")))));
+  }
+
+  // « À relire » et « À faire » ne se vident que par une validation suivie d'un enregistrement :
+  // la page le dit, et rappelle d'enregistrer dès que des lignes validées attendent
+  function drawHint(c) {
+    const key = c.changed > 0 ? "tr.hint.save"
+      : st.filter === "review" && c.review > 0 ? "tr.hint.review"
+        : st.filter === "todo" && c.todo > 0 ? "tr.hint.todo" : "";
+    hintBox.hidden = !key;
+    hintBox.className = key === "tr.hint.save" ? "note tr-hint" : "muted tr-hint";
+    hintBox.textContent = key ? fmt(t(key), { n: c.changed }) : "";
   }
 
   // Bouton de validation en masse : il compte les lignes affichées, donc suit la table
@@ -589,33 +629,8 @@ export function renderTranslate(ctx, params) {
             chunk: Number(chunk.value) || 0,
             with_corpora: corpora.checked,
           });
-          const path = h("input", { type: "text", class: "input", readonly: true, value: data.dir });
           result.replaceChildren(
-            h("p", {}, fmt(t("tr.export.done"), { n: data.files.length })),
-            path,
-            h("div", { class: "actions" },
-              h("button", {
-                type: "button", class: "btn small",
-                onclick: async () => {
-                  path.select();
-                  try {
-                    await navigator.clipboard.writeText(data.dir);
-                  } catch (e) {
-                    document.execCommand("copy");
-                  }
-                  notify(t("copied"), "ok");
-                },
-              }, t("copy")),
-              h("button", {
-                type: "button", class: "btn small",
-                onclick: async () => {
-                  try {
-                    await post("/api/open", { path: data.dir });
-                  } catch (e) {
-                    notify(e.message, "error");
-                  }
-                },
-              }, t("tr.import.open"))));
+            ...exportResult(data.dir, fmt(t("tr.export.done"), { n: data.files.length })));
           // h() ignore un null, pas replaceChildren : le warning est ajouté à part
           if (data.degraded) {
             result.append(h("p", { class: "warning" }, t("tr.export.degraded")));
@@ -638,50 +653,30 @@ export function renderTranslate(ctx, params) {
   }
 
   function importPanel() {
-    const area = h("textarea", {
-      id: "tr-paste", class: "input tr-paste", rows: "10", placeholder: t("tr.import.content"),
-    });
-    const result = h("div", { class: "tr-ai-result" });
-    const send = h("button", {
-      type: "button", class: "btn primary",
-      onclick: async () => {
-        const typed = area.value.trim();
-        if (!typed) return;
-        // Un agent écrit des fichiers : des lignes qui sont toutes des chemins (aucune ligne
-        // du format, qui commence par [ ou #) sont envoyées comme tels, pas comme contenu
-        const lines = typed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-        const looksLikePaths = lines.length > 0
-          && lines.every((line) => !line.startsWith("[") && !line.startsWith("#"));
-        send.disabled = true;
+    return sharedImportPanel({
+      id: "tr-paste", placeholder: t("tr.import.content"), sendLabel: t("tr.import.send"),
+      // Lignes du format : [KEY], [XX] et commentaires #. Sans aucune d'elles, ce sont des
+      // chemins de fichiers écrits par un agent
+      isContentLine: (line) => line.startsWith("[") || line.startsWith("#"),
+      send: async (payload) => {
+        let data;
         try {
-          const data = await post(`/api/translations/${encodeURIComponent(lang)}/import`,
-            looksLikePaths
-              ? { paths: lines, version: st.version }
-              : { content: area.value, version: st.version });
-          result.replaceChildren(h("p", {}, fmt(t("tr.import.done"), {
-            applied: data.applied, unchanged: data.unchanged,
-            empty: data.empty, rejected: data.rejected.length,
-          })));
-          // Les valeurs importées sont marquées à relire : la table montre ces lignes-là
-          st.filter = "review";
-          await reload();
+          data = await post(`/api/translations/${encodeURIComponent(lang)}/import`,
+            { ...payload, version: st.version });
         } catch (e) {
-          if (e.status === 409) {
-            result.replaceChildren(h("span", {}, t("tr.stale")),
-              h("button", { type: "button", class: "btn small", onclick: reload }, t("tr.reload")));
-          } else {
-            result.replaceChildren(h("p", { class: "warning", role: "alert" }, e.message));
-          }
-        } finally {
-          send.disabled = false;
+          if (e.status !== 409) throw e;
+          return [h("span", {}, t("tr.stale")),
+            h("button", { type: "button", class: "btn small", onclick: reload }, t("tr.reload"))];
         }
+        // Les valeurs importées sont marquées à relire : la table montre ces lignes-là
+        st.filter = "review";
+        await reload();
+        return [h("p", {}, fmt(t("tr.import.done"), {
+          applied: data.applied, unchanged: data.unchanged,
+          empty: data.empty, rejected: data.rejected.length,
+        }))];
       },
-    }, t("tr.import.send"));
-    return h("div", {},
-      h("label", { for: "tr-paste", class: "sr-only" }, t("tr.import.content")),
-      area,
-      h("div", { class: "actions" }, send),
-      result);
+    });
   }
 
   function toggleAi(build) {
@@ -703,7 +698,7 @@ export function renderTranslate(ctx, params) {
     h("header", { class: "topbar" },
       h("button", { type: "button", class: "btn small", onclick: back }, t("dashboard.back")),
       h("h1", {}, fmt(t("tr.title"), { lang }))),
-    toolbar, aiBox, messageBox,
+    waitingBox, toolbar, hintBox, aiBox, messageBox,
     tableBox);
   drawToolbar();
   reload();

@@ -393,7 +393,9 @@ A displayed text is not always easy to recognise. `title = "Export"` certainly i
 
 As long as texts remain to review, the tool says so: a warning at the end of the extraction, a "TO REVIEW" section at the top of `extraction_report.txt`, a `to_review.json` file in the session, a counter in the graphical interface.
 
-**Deciding in the graphical interface**: the "To review" tile opens the page, a single table as in a spreadsheet. One row per distinct text; columns Text, Function (the one receiving the text), Place (the first one, "+N other place(s)") and Decision.
+**The workflow in the graphical interface**: the dashboard numbers four steps. **1 Prepare** (once) extracts the texts recognised without help. **2 Sort** submits the uncertain cases to you: depending on how the code is written, the same expression is sometimes shown on screen, sometimes purely technical, and a human decision is still needed. **3 Update** brings the texts sorted as "to translate" into the plugin. **4 Translate** opens the editor. As long as texts are to be sorted or are waiting for "Update", the tiles, the sorting page and the editor say so: the percentage of a language does not count them yet.
+
+**Deciding in the graphical interface**: the "Sort" tile opens the page, a single table as in a spreadsheet. The `file:line` place of a text opens the whole file in the source viewer, the same as in the translation editor. The toolbar has two named areas, **Filter** and **Actions**, as in the translation editor. The AI round trip does not take place here: it happens once, at the end, in the translation editor. One row per distinct text; columns Text, Function (the one receiving the text), Place (the first one, "+N other place(s)") and Decision.
 
 | Tool | Use |
 | --- | --- |
@@ -429,8 +431,6 @@ Keyboard shortcuts (outside input fields; `?` or the "Keyboard shortcuts" button
 - the plugin function receiving it: the tool reads its definition and follows the argument; if it only goes to the log (`log:info`…), only to a comparison (`value == mode`) or nowhere, the text is ignored. The function is found by its exact name (`utils.handleError`); a call through `self:` or an alias leaves the text to review.
 
 The page gives their count under the introduction, and the "Auto-ignored" Decision filter shows them, greyed out, with their reason ("argument of PiwigoAPI.withTokenRetry: log only (PiwigoAPI.lua:2441)"). **Translate** on one of these rows recovers a mistake: the decision wins over the auto-ignore. The extraction report lists them too ("AUTO-IGNORED" section).
-
-**Handing the sorting to an AI agent**: "Export for an AI" writes one or more `REVIEW_*.ai.txt` files in `__i18n_tmp__/Review/ai/`. Each block carries an identifier (`F3` for a function, `T12` for a text), its code context and a `DECISION:` line to fill in (`always` / `never` for a function, `translate` / `ignore` for a text). The agent only sorts, it translates nothing. Paste its answer, or the path of its files, into "Import an answer": a block whose text was changed or whose identifier was made up is refused, never applied to another text. Then run "Update", followed by the usual translation export.
 
 **Deciding by hand**: decisions live in the same `.i18n_kit.json`, read by the console and the graphical interface alike.
 

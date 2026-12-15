@@ -5,10 +5,11 @@
 // focus revient au lien d'origine), fichier Lua entier colorié avec numéros de ligne en
 // gouttière, ligne visée centrée, surlignée et brièvement flashée. La ligne est vérifiée
 // dans le fichier tel qu'il est aujourd'hui (déplacée ou introuvable : annoncé). Plusieurs
-// origines : ◂ ▸ pour passer de l'une à l'autre sans fermer. Un lecteur par vue de
-// traduction, avec son cache des fichiers lus.
+// origines : ◂ ▸ pour passer de l'une à l'autre sans fermer. Un lecteur par vue
+// (traduction ou tri), avec son cache des fichiers lus ; le tri y repère un texte brut au
+// lieu d'une clé (createSourceViewer({ locate: locateText })).
 //
-// Date : 2026-12-08
+// Date : 2026-12-15
 // GitHub : https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit
 // Auteur : Julien Moreau julien-moreau.fr contact@julien-moreau.fr
 
@@ -27,7 +28,12 @@ function drawLine(tokens, n) {
         : h("span", { class: `tok-${token.type}` }, token.text)))));
 }
 
-export function createSourceViewer() {
+// locate(lignes, clé, ligne) : repérage de la ligne (clé de traduction par défaut ; la page de
+// tri passe locateText, ses textes n'ayant pas de clé). fallbackSelector : conteneur qui
+// reprend le focus quand le lien d'ouverture a disparu. missing : message « introuvable »
+export function createSourceViewer({
+  locate = locateKey, fallbackSelector = ".tr-table-wrap", missing = null,
+} = {}) {
   // chemin → texte ; seules les lectures réussies y entrent (une erreur est retentée)
   const cache = new Map();
   // Numéro de la dernière lecture demandée : une réponse plus ancienne est ignorée
@@ -44,7 +50,7 @@ export function createSourceViewer() {
 
   async function open(origins, index, key, opener) {
     // La liste a pu être redessinée pendant l'ouverture (enregistrement) : repli sur elle
-    const fallback = opener.closest(".tr-table-wrap");
+    const fallback = opener.closest(fallbackSelector);
     let current = index;
     // En-tête construit une fois : ◂ ▸ gardent le focus d'un emplacement à l'autre
     const title = h("h2", { id: "src-title" });
@@ -97,7 +103,7 @@ export function createSourceViewer() {
       }
       if (id !== request) return;
       const lines = splitLines(tokenizeLua(text));
-      const found = locateKey(text.split("\n"), key, origin.line);
+      const found = locate(text.split("\n"), key, origin.line);
       const rendered = lines.map((tokens, k) => drawLine(tokens, k + 1));
       const target = rendered[found.line - 1];
       target.classList.add("target");
@@ -106,7 +112,7 @@ export function createSourceViewer() {
       if (found.status === "moved") {
         notes.push(h("p", { class: "note" }, fmt(t("src.moved"), { from: origin.line, to: found.line })));
       } else if (found.status === "missing") {
-        notes.push(h("p", { class: "warning", role: "alert" }, t("src.missing")));
+        notes.push(h("p", { class: "warning", role: "alert" }, missing || t("src.missing")));
       }
       // Largeur de la gouttière : nombre de chiffres du dernier numéro
       const pre = h("pre", { class: "src", style: `--src-digits: ${String(lines.length).length}` }, ...rendered);

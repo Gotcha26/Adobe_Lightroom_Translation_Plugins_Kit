@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../../gui/static/views/review_rules.js", import.meta.url), "utf-8");
 const {
-  bulkItems, chunkValue, decisionItems, decisionRequests, filterRows, fileOptions, fnOptions, groupRows,
+  bulkItems, decisionItems, decisionRequests, filterRows, fileOptions, fnOptions, groupRows,
   keyAction, keptOption, moveIndex, openRows, restoreValue, rowsOf, sameDecision, selectionItems, sortRows, undoItems,
 } = await import("data:text/javascript;charset=utf-8," + encodeURIComponent(source));
 
@@ -195,13 +195,6 @@ assert.equal(moveIndex(0, 1, 3), 1);
 assert.equal(moveIndex(-1, 1, 3), 0);
 assert.equal(moveIndex(0, 1, 0), -1);
 
-// chunkValue : entier >= 0 tiré de la saisie (1.5 → 1, vide ou négatif → 0 = tout)
-assert.equal(chunkValue("150"), 150);
-assert.equal(chunkValue("1.5"), 1);
-assert.equal(chunkValue("1,9"), 1);
-assert.equal(chunkValue(""), 0);
-assert.equal(chunkValue("-3"), 0);
-assert.equal(chunkValue("abc"), 0);
 
 // bulkItems : décisions par fichier pour chaque texte encore à décider de la liste
 const mixed = [

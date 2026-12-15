@@ -27,10 +27,15 @@ def test_analyze_then_run_autosync_streams_steps(server, plugin_dir):
     _call(server, "POST", "/api/plugin", {"path": plugin_dir})
     s, ana, _ = _call(server, "POST", "/api/actions/autosync/analyze")
     assert s == 200 and ana["allowed"] and len(ana["lines"]) == 4
+    # Avant toute action, le dossier de sauvegarde n'existe pas : la page n'offre pas de l'ouvrir
+    assert ana["backup_dir"] and ana["backup_exists"] is False
+    # Les langues citées sont celles déjà installées, pas un choix fait ici
+    assert "déjà installées (fr)" in ana["lines"][0]
     s, body, _ = _call(server, "POST", "/api/actions/autosync/run")
     assert s == 202
     events = _sse(server, body["job_id"])
     assert events[-1]["status"] == "done", events[-1]
+    assert _call(server, "POST", "/api/actions/autosync/analyze")[1]["backup_exists"] is True
     assert any(e["type"] == "step" for e in events)
     s, snap, _ = _call(server, "GET", f"/api/jobs/{body['job_id']}")
     assert s == 200 and snap["status"] == "done"

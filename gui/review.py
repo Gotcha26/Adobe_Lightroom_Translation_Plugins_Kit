@@ -80,6 +80,7 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
         group["usage"] = {"kind": verdict.kind, "why": verdict.why, "file": verdict.file, "line": verdict.line}
     translate = [_decision_dict(d.text, d.file) for d in rules.review_translate]
     ignore = [_decision_dict(d.text, d.file) for d in rules.review_ignore]
+    new_keys = _new_keys(extractor.extracted)
     return {
         "pending": pending,
         "decided": {
@@ -94,9 +95,31 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
         "counts": {"pending": len(pending), "texts": len({p["text"] for p in pending}),
                    "functions": len({(p["owner"], p["arg"]) for p in pending if p["arg"] is not None}),
                    "translate": len(translate), "ignore": len(ignore),
+                   # Décidés « à traduire » mais encore en clair dans le code : ils attendent
+                   # « Mettre à jour » (ou « Préparer ») pour entrer dans les fichiers de langue
+                   "to_apply": len({p["text"] for p in places if p["decision"] == "translate"}),
+                   # Ce que « Mettre à jour » ajoutera aux fichiers de langue : clés nouvelles,
+                   # issues du tri ou d'un contexte reconnu d'office
+                   "new_keys": new_keys["review"] + new_keys["auto"],
+                   "new_from_review": new_keys["review"], "new_auto": new_keys["auto"],
                    "auto_ignored": sum(1 for t in texts if t["decision"] == "auto")},
         "prepared": is_prepared(plugin),
     }
+
+
+def _new_keys(extracted: List[Any]) -> Dict[str, int]:
+    """
+    Clés que la prochaine mise à jour créera : celles qu'aucun appel LOC du code ne porte déjà.
+    review : clés dues seulement à une décision « Traduire » du tri ; auto : clés d'un texte
+    reconnu d'office (contexte sûr) pas encore remplacé dans le code. Un texte trié dont le
+    texte a déjà une clé la réutilise : il ne compte pas ici.
+    """
+    patterns: Dict[str, set] = {}
+    for entry in extracted:
+        patterns.setdefault(entry.suggested_key, set()).add(entry.pattern_name)
+    new = [found for found in patterns.values() if "existing_loc" not in found]
+    review = sum(1 for found in new if found == {"review_translate"})
+    return {"review": review, "auto": len(new) - review}
 
 
 # Exemples montrés par groupe de fonction

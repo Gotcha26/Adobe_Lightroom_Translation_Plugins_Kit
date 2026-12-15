@@ -259,3 +259,57 @@ def test_decided_texts_stay_listed_but_not_counted(plugin_dir):
     assert [(t["text"], t["decision"]) for t in result["texts"]] == [
         ("One label", None), ("Two label", "translate"), ("Three label", "ignore")]
     assert result["counts"]["texts"] == 1 and result["counts"]["pending"] == 1
+
+
+def test_counts_to_apply(plugin_dir):
+    """Textes décidés « à traduire » encore en clair dans le code : comptés une fois chacun."""
+    _add_lua(plugin_dir, "A.lua", 'return "Shared text here"\nreturn "Other text here"\n')
+    _add_lua(plugin_dir, "B.lua", 'return "Shared text here"\n')
+    assert compute_review(plugin_dir, {})["counts"]["to_apply"] == 0
+    set_decision(plugin_dir, "Shared text here", "A.lua", "translate")
+    set_decision(plugin_dir, "Shared text here", "B.lua", "ignore")
+    counts = compute_review(plugin_dir, {})["counts"]
+    assert counts["to_apply"] == 1 and counts["texts"] == 1
+    set_decision(plugin_dir, "Other text here", "A.lua", "translate")
+    assert compute_review(plugin_dir, {})["counts"]["to_apply"] == 2
+
+
+def test_counts_new_keys_by_origin(plugin_dir):
+    """Ce que la mise à jour ajoutera : clés dues au tri, clés reconnues d'office ; un texte
+    trié qui a déjà une clé dans le code n'en crée pas."""
+    base = compute_review(plugin_dir, {})["counts"]
+    _add_lua(plugin_dir, "New.lua", 'LrDialogs.message("Brand new dialog text")\n'
+                                    'return "Sorted text one"\n')
+    counts = compute_review(plugin_dir, {})["counts"]
+    assert counts["new_auto"] == base["new_auto"] + 1 and counts["new_from_review"] == base["new_from_review"]
+    set_decision(plugin_dir, "Sorted text one", "New.lua", "translate")
+    counts = compute_review(plugin_dir, {})["counts"]
+    assert counts["new_from_review"] == base["new_from_review"] + 1
+    assert counts["new_keys"] == counts["new_auto"] + counts["new_from_review"]
+    # Même texte qu'un appel LOC existant : décidé « traduire », il reprend la clé
+    _add_lua(plugin_dir, "Loc.lua", 'local a = LOC "$$$/Plugin/Loc/AlreadyThere=Already there"\n'
+                                    'return "Already there"\n')
+    set_decision(plugin_dir, "Already there", "Loc.lua", "translate")
+    after = compute_review(plugin_dir, {})["counts"]
+    assert after["to_apply"] == counts["to_apply"] + 1
+    assert after["new_from_review"] == counts["new_from_review"]
+
+
+def test_update_analysis_says_where_new_texts_come_from(plugin_dir, isolated_config):
+    """L'analyse de « Mettre à jour » détaille tri / reconnus d'office dès qu'une décision de
+    tri y contribue : sinon son total diffère sans explication du nombre de textes triés."""
+    from gui import actions
+    assert len(actions.analyze("autosync", plugin_dir)["lines"]) == 4
+    _add_lua(plugin_dir)
+    set_decision(plugin_dir, CASE04, "Review.lua", "translate")
+    lines = actions.analyze("autosync", plugin_dir)["lines"]
+    assert len(lines) == 5 and "1 issu(s) de vos décisions de tri" in lines[1]
+
+
+def test_review_export_route_takes_displayed_texts(server, plugin_dir):
+    _add_lua(plugin_dir, "A.lua", 'return "Shared text here"\nreturn "Other text here"\n')
+    _call(server, "POST", "/api/plugin", {"path": plugin_dir})
+    assert _call(server, "POST", "/api/review/export", {"texts": "Other text here"})[0] == 400
+    assert _call(server, "POST", "/api/review/export", {"texts": [1]})[0] == 400
+    status, body, _ = _call(server, "POST", "/api/review/export", {"chunk": 0, "texts": ["Other text here"]})
+    assert status == 200 and body["blocks"] == 1
