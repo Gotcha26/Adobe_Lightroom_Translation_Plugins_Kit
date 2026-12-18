@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.3.0] - Unreleased
+## [1.3.0] - 2026-12-18
 
 ### Added
 - Web GUI: a browser interface served only on `127.0.0.1` with a per-session key, started by the new `gui` command (`python LocalizationToolKit.py gui [--no-browser]`, aliases `web` and `8`; port via `TOOLKIT_GUI_PORT`)
@@ -179,4 +179,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-*For detailed documentation, see the [README](README.md) or 🇫🇷 [Lisez-moi](Lisez-moi.md).*
+*For detailed documentation, see the [README](README.md) or 🇫🇷 [LISEZMOI](LISEZMOI.md).*

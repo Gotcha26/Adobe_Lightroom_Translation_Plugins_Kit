@@ -15,4 +15,4 @@ Auteur : Julien Moreau https://julien-moreau.fr contact@julien-moreau.fr
 
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
