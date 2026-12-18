@@ -1,173 +1,142 @@
+[Consulter la version FR (référence) 🇫🇷](LISEZMOI.md)
+
 # Adobe Lightroom Translation Plugins Kit
 
-Are you developing a plugin for **Adobe Lightroom Classic** and would like it to support multiple languages?
-Are you a translator and want to contribute to an existing plugin?
-This toolkit is made for you!
+Make your **Adobe Lightroom Classic** plugin multilingual **in a few clicks, from a local web page**. No command line to learn, no `.po` files, no compilation: the kit extracts your texts, sets up the `LOC()` keys and keeps translations up to date, while staying 100% compliant with the Adobe SDK.
+
+Are you a translator? It also gives you a simple editor to translate a plugin without touching the code.
+
+![Graphical interface dashboard: four numbered tiles](doc/img/gui-dashboard.en.png)
+
+*The dashboard: four numbered steps, in the order of the work.*
+
+> The French version, [`LISEZMOI.md`](LISEZMOI.md), is the reference: this page is its translation.
 
 ---
 
-## 🎯 The Challenge
+## Get started in 30 seconds
 
-Internationalizing a Lightroom plugin is tedious:
-- Dozens (or even hundreds) of text strings to extract
-- Localization keys to create and maintain
-- Translation files to synchronize with each update
-- Adobe SDK format that isn't always intuitive
+**Requirement**: Python 3.10 or newer. Nothing else to install.
 
-**Result?** Many plugins remain monolingual, due to lack of time or appropriate tools.
+1. [Download the kit](https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit/archive/refs/heads/main.zip) (or `git clone`) and unzip it.
+2. **Double-click** the launcher for your system:
 
----
+| System | Launcher |
+| :---: | --- |
+| Windows | `LocalizationToolKit-GUI.cmd` |
+| macOS | `LocalizationToolKit-GUI.command` |
+| Linux | `python3 LocalizationToolKit.py gui` |
 
-## ✨ The Solution
+3. A page opens in your browser. Pick your plugin folder, then follow the tiles.
 
-This toolkit automates all the tedious work:
-
-```
-    Your Lua code                      Multilingual plugin
-   (hardcoded text)                  (ready for translation)
-        │                                      ▲
-        │                                      │
-        └──────────►  TOOLKIT  ►───────────────┘
-                   (3 integrated tools)
-```
-
-**In just a few clicks**, you transform a monolingual plugin into one ready for international translation — without manually touching localization files.
-And it's 100% compliant with the Adobe SDK.
+> The page is served only on `127.0.0.1` (your computer, never the network) and protected by a per-session key. Nothing leaves your machine.
 
 ---
 
-## 💎 The Promise: Absolute Simplicity
+## The workflow: four tiles, in order
 
-Forget about `.pot`, `.mo`, `.po` files and complicated editors like POEdit with mandatory compilation. Say goodbye to tedious resynchronization hassles.
-
-**Here's what you really get:**
-
-### A Guided Interface, Zero Risk
-
-Everything happens in **a simple terminal window** (Windows, macOS, Linux). No obscure interface, no command-line syntax to memorize, very explicit names for tools and actions.
-
-```
-┌────────────────────────────────────┐
-│ LocalizationToolKit Menu           │
-├────────────────────────────────────┤
-│ 1. Extractor                       │
-│ 2. Applicator                      │
-│ 3. Translator                      │
-│ 4. AUTOSYNC                        │
-│ 5. Tools & Utilities               │
-│ Q. Quit                            │
-│                                    │
-│ Choose an option: █                │
-└────────────────────────────────────┘
+```mermaid
+flowchart LR
+    A["1. Prepare<br/>(once)"] --> B["2. Sort<br/>(if needed)"]
+    B --> C["3. Update<br/>(after each change)"]
+    C --> D["4. Translate"]
+    D -. "the code changes" .-> C
 ```
 
-**Every step is guided.** The toolkit explains exactly what will happen, asks for confirmation if needed, and warns you before any action. No risky manipulations, no risk of breaking anything.
+| Step | What it does |
+| :---: | --- |
+| **1. Prepare** | Analyses your code, extracts the texts it recognises on its own and sets up the `LOC()` calls **while keeping** your original strings. The plugin stays 100% functional, no compilation. |
+| **2. Sort** | For uncertain cases (text shown on screen, or a plain technical value?), a table asks you to decide. A human decision is still needed, and it is remembered. |
+| **3. Update** | Brings the texts sorted as "to translate" into the plugin and resynchronises the language files with the code. If nothing changed, nothing to do. |
+| **4. Translate** | Opens the translation editor for an installed language (or adds one). |
 
-### Graphical Interface (browser)
+A tile waiting for the previous step is greyed out and says which one: you cannot get lost.
 
-Prefer clicking to typing? The same operations are available in a page that opens in your browser.
+### No surprises
 
-- **Launch**: double-click `LocalizationToolKit-GUI.cmd` (Windows) or `LocalizationToolKit-GUI.command` (macOS), or run `python LocalizationToolKit.py gui [--no-browser]`. Set the port with the `TOOLKIT_GUI_PORT` environment variable (a free port is chosen by default).
-- **Three tiles** on the dashboard:
-  - **Prepare my plugin**: extracts the texts and makes the plugin translatable.
-  - **Update my translations**: resynchronises the translation files with the plugin code.
-  - **Translate**: opens the translation editor for an installed language (or adds one).
-  - An **Advanced tools** area covers restore, clean-up, comparisons and configuration.
-- **Confirmation before writing**: every action first shows an analysis (what will change, where the backup goes) and only runs when you click **Apply**. A backup is made before any file is modified, and progress is shown as readable steps.
-- **Translation editor**: one entry per key, with the reference and the translation side by side; click the translation to edit it in place, or the key's origin (`file.lua:line`) to see the Lua code; filters (To do / To review / Changed / All), a progress bar, a check of the elements to keep (`%s`, `\n`…), saving with automatic backup, and undo.
-- **The terminal menu and the command line remain available** and do exactly the same work (menu entry 8 or `python LocalizationToolKit.py gui` starts the interface).
-- **Safe by design**: the page is served only on `127.0.0.1` (your computer, never the network) and protected by a per-session key.
+- **Confirmation before writing**: every action starts with an analysis (what will change, where the backup goes) and only runs when you click **Apply**.
+- **Automatic backup** before any modification, and one-click **undo**.
+- **Readable progress**: plain steps, not a flood of text.
+- An **Advanced tools** area covers restore, clean-up, comparisons and configuration.
 
-### The Real Workflow
+### The translation editor
 
-- **First time: 2 clicks**
-  - Click 1: *Extractor* → analyzes your code and extracts text.
-  - Click 2: *Applicator* → set up keys [`loc()` calls] while **retaining** text strings.
+One entry per key, with the reference and the translation side by side.
 
-  **That's it.** Your plugin is ready for translation, 100% functional, straight out of the box. No compilation, no additional tools needed.
+![The translation editor: filters, progress, reference and translation side by side](doc/img/gui-editor.en.png)
 
-- **Code update: 1 click**
-  - Click: *AUTOSYNC* → automatically synchronizes existing translations
+*The translation editor, here on a real plugin that is 100% translated.*
 
-  That's all. If you modified text in your code, translators are notified. If not, nothing to do.
-
-- **Simple format**
-  - No obscure tool configuration
-  - Strict Adobe SDK compliance — no exotic dependencies
-  - Configuration preserved automatically
-
-**Result: less time tinkering, more time creating.**
-
-In short: **ELEGANT AND EFFORTLESS!**
+- Click the translation to edit it in place; click the origin (`file.lua:line`) to see the Lua code involved.
+- **To do / To review / Changed / All** filters and a progress bar.
+- Check of the elements to keep (`%s`, `\n`…), save with automatic backup, undo.
 
 ---
 
-## 👥 Who Is This For?
+## Who is this for?
 
-### Lightroom Plugin Developers
+**Lightroom plugin developers**: you code with hardcoded text, the kit handles the rest.
+- Automatic extraction of strings and key generation following Adobe SDK conventions.
+- Synchronisation of language files with each code update.
+- Automatic backups to revert if needed.
 
-You code, the toolkit handles the rest:
-- **Automatic extraction** of all text strings
-- **Key generation** according to Adobe SDK conventions
-- **Synchronization** of language files with each update
-- **Automatic backups** to revert if needed
+> *"I code in English, I run the kit, and boom: my plugin is ready to receive translations in French, German, Spanish..."*
 
-> *"I code in English, I run the toolkit, and boom: my plugin is ready to receive translations in French, German, Spanish..."*
-
-### Translators & Contributors
-
-No need to be a developer to contribute:
-- Translation files in simple text format
-- Clear instructions for each level of involvement
-- Ability to test your translations immediately
+**Translators and contributors**: no need to be a developer.
+- Translation files in simple text format, built-in editor.
+- Clear instructions for each level of involvement.
+- Ability to test your translations immediately.
 
 > *"I received a file, translated the lines, sent it back. Simple."*
 
-> *"My favorite plugin deserves to be translated, I'll give it a try without pressure."*
+## What the kit does not do
+
+- **It does not translate for you**: translation stays human (context matters), even though the editor allows an AI round trip.
+- **It does not replace the original language**: the Adobe SDK requires a default string to stay in the `.lua` files.
+- **It does not fix your plumbing**, and it won't make you rich either.
 
 ---
 
-## 🛠️ Three Tools, One Launcher
+## The challenge
 
-The toolkit brings together three complementary tools, accessible through a single menu:
+Internationalising a Lightroom plugin is tedious: dozens (even hundreds) of strings to extract, keys to create and maintain, translation files to resynchronise with every change, and an SDK format that isn't intuitive. As a result, many plugins stay monolingual, for lack of time or suitable tools.
+
+## Under the hood: three tools, one launcher
+
+The graphical interface drives three tools, which can also be used on their own or from the terminal.
 
 | Tool | Role |
-|------|------|
-| ***Extractor*** | Scans your lua code and extracts text |
-| ***Applicator*** | Replaces text with `LOC()` calls |
-| ***Translator*** | Synchronizes all language files |
+| --- | --- |
+| ***Extractor*** | Scans your Lua code and extracts the texts |
+| ***Applicator*** | Replaces the texts with `LOC()` calls |
+| ***Translator*** | Synchronises all language files |
 
-Each tool can work independently, but the ***LocalizationToolKit*** launcher orchestrates them intelligently while preserving your configuration.
-
----
-
-## 🚀 Quick Start
-
-```bash
-# 1. Get the toolkit
-git clone https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit.git
-
-# 2. Navigate to the folder
-cd Adobe_Lightroom_Translation_Plugins_Kit
-
-# 3. Launch the menu
-python LocalizationToolKit.py
+```
+       Your Lua code                          Multilingual plugin
+      (hardcoded text)                        (ready for translation)
+            │                                        ▲
+            └──────────►   LocalizationToolKit   ────┘
 ```
 
-**No external dependencies** — just Python 3.10+ and the standard library.
+### Prefer the terminal?
+
+The terminal menu and the command line do exactly the same work as the graphical interface:
+
+```bash
+python LocalizationToolKit.py        # interactive menu (entry 8 starts the graphical interface)
+python LocalizationToolKit.py gui    # graphical interface, [--no-browser] to not open the page
+```
+
+Set the interface port with the `TOOLKIT_GUI_PORT` environment variable (a free port is chosen by default).
 
 ---
 
-## 📖 Documentation
+## Going further
 
-### To go further
-
-- [Toolkit overview - general view](doc/en/README.md)
-
-### Guides by Profile
+[Toolkit overview](doc/en/README.md)
 
 | You are... | Start here... |
-|------------|---------------|
+| --- | --- |
 | Lightroom plugin developer | [Installation Guide](doc/en/dev/01_Dev_Installation.md) |
 | Developer in maintenance mode | [Maintenance Guide](doc/en/dev/02_Dev_Maintenance.md) |
 | Advanced developer | [Advanced Workflows](doc/en/dev/03_Dev_Advanced.md) |
@@ -175,42 +144,50 @@ python LocalizationToolKit.py
 | Self-taught translator | [Resourceful Contributor](doc/en/trad/02_Resourceful_Contributor.md) |
 | Professional translator | [Professional Contributor](doc/en/trad/03_Professional_Contributor.md) |
 
-### Technical Documentation of Tools
-
-Each tool has its own detailed documentation:
-- [Extractor](tools/extractor/__doc__/en/README.md) — String extraction
-- [Applicator](tools/applicator/__doc__/en/README.md) — Application of LOC() keys
-- [Translator](tools/translator/__doc__/en/README.md) — Translation management
-- [Toolbox](tools/toolbox/__doc__/en/README.md) — Utilities (restore, cleanup)
+Technical documentation of each tool:
+[Extractor](tools/extractor/__doc__/en/README.md) · [Applicator](tools/applicator/__doc__/en/README.md) · [Translator](tools/translator/__doc__/en/Translator_en.md) · [Toolbox](tools/toolbox/__doc__/en/README.md)
 
 ---
 
-## 🤝 Contributing
+## FAQ
 
-### To the toolkit itself
-- Report a bug or suggest an improvement via [GitHub Issues](https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit/issues)
-- Pull requests are welcome
+**Do I need to know how to code to use the graphical interface?**
+No. You pick a folder, read what will change, and click **Apply**.
 
-### To plugin translations
-- Consult the documentation of the plugin in question
-- Fork, translate, submit a PR
-- Or simply send your translated file to the developer
+**Is my code safe?**
+A backup is made before any modification, and every action can be undone. Nothing is written without your confirmation.
+
+**Do I need to install dependencies?**
+No: Python 3.10+ and its standard library are enough.
+
+**Does it work without the graphical interface?**
+Yes: the terminal menu and the command line remain available and do the same work.
+
+**Which language file format?**
+The Adobe SDK's `TranslatedStrings_xx.txt`, in plain text. No `.pot`, `.mo` or `.po`.
 
 ---
 
-## 🙏 Acknowledgments
+## Contributing
 
-This project was born from a personal need: making my own Lightroom plugin multilingual without spending hours on it. Thanks to the assistance of **Claude (Anthropic)**, it has become a tool that I hope will be useful to the entire community.
+- **To the kit**: report a bug or suggest an improvement via [GitHub Issues](https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit/issues). Pull requests are welcome (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+- **To a plugin's translations**: read its documentation, fork, translate, submit a PR, or simply send your translated file to the developer.
 
-Feedback, suggestions, and contributions are warmly encouraged!
+## Credits
+
+This project was born from a personal need: making my own Lightroom plugin multilingual without spending hours on it. Thanks to the assistance of **Claude (Anthropic)**, it has become a tool that I hope will be useful to the whole community. Feedback, suggestions and contributions are warmly encouraged!
 
 *Made in France 🇫🇷 with love and sunshine in the south of Drôme Provençale, between Mistral and lavender.*
 
+## License
+
+[MIT](LICENSE)
+
 ---
 
-| 📜 | Traceability |  |  |
-|--|--|--|--|
-| **Name** | *README.md* | **Version** | 1.0 |
-| **Type** | Presentation - Self-promotion | **Language** | EN - *[FR](Lisez-moi.md)* |
-| **GitHub Project** | [Adobe Lightroom Translation Toolkit](https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit) | **Date** | 2026-02-02 |
-| **License** | [MIT](LICENSE) | | |
+##### Quick links:
+| Resource | Link |
+|---|---|
+| Project | https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit |
+| Report an issue | https://github.com/Gotcha26/Adobe_Lightroom_Translation_Plugins_Kit/issues |
+| Author | Gotcha (Julien Moreau) — https://julien-moreau.fr |
