@@ -35,7 +35,8 @@ import core
 from core.i18n import _, get_current_language, get_supported_languages, set_language
 from core.paths import backup_once, fresh_backup_dir, get_i18n_kit_path, set_i18n_dir, validate_plugin_path
 from gui import actions, explorer, review, review_export, sources, translate_export
-from gui.actions import NotAllowed, is_prepared, list_backup_sources
+from gui.actions import NotAllowed, is_prepared, list_backup_sources, lost_preparation
+from gui.git_info import current_branch
 from gui.jobs import Busy, JobManager
 from gui.translations import (_CONTROL_RE, InvalidValue, StaleVersion, UnknownKey,
                               escape_newlines, installed_languages, language_progress,
@@ -135,6 +136,11 @@ UI_STRINGS = {
     "step.label": N_("Étape {n}"),
     # En-tête commun des écrans : parcours, place, suite ; outils hors parcours
     "prepare.short": N_("Préparer"),
+    "lost.title": N_("Ce plugin a déjà été préparé, mais ses fichiers de traduction sont absents."),
+    "lost.branch": N_("Le dossier est sur la branche Git « {branch} » : est-ce la bonne ?"),
+    "lost.help": N_("Si vos traductions sont sur une autre branche, revenez-y avant de trier ou de préparer : "
+                    "tout serait à refaire ici. "
+                    "Si vous avez volontairement remis le plugin dans son état d'origine, ignorez ce message."),
     "path.label": N_("Étapes du parcours"),
     "path.place": N_("Étape {n} sur {total}"),
     "path.done": N_("terminé"),
@@ -518,10 +524,11 @@ class Api:
     def plugin_object(self, path: str) -> Dict[str, Any]:
         """Décrit le plugin donné (validité, préparation, langues installées)."""
         valid, normalized, warning = validate_plugin_path(path)
-        prepared = False
+        prepared = lost = False
         languages: List[Dict[str, Any]] = []
         if valid:
             prepared = is_prepared(normalized)
+            lost = lost_preparation(normalized)
             progress = language_progress(normalized)
             languages = [{"code": code, "ok": ok, "total": total}
                          for code, (ok, total) in sorted(progress.items())]
@@ -531,6 +538,9 @@ class Api:
             "valid": bool(valid),
             "warning": warning,
             "prepared": prepared,
+            # Déjà préparé, mais fichiers de langue absents : la page demande si la branche est la bonne
+            "lost_preparation": lost,
+            "branch": current_branch(normalized) if lost else None,
             "languages": languages,
         }
 

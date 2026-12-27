@@ -19,6 +19,16 @@ const LABELS = [
   () => t("prepare.short"), () => t("review.title"), () => t("update.short"), () => t("translate.title"),
 ];
 
+// Plugin déjà préparé dont les fichiers de langue ont disparu : le plus souvent une autre branche
+// Git. Prévenir avant de tout retrier ou repréparer ; null s'il n'y a rien à signaler
+export function lostNotice(plugin) {
+  if (!plugin.lost_preparation) return null;
+  return h("div", { class: "lost-notice", role: "alert" },
+    h("p", {}, h("strong", {}, t("lost.title")), " ",
+      plugin.branch && fmt(t("lost.branch"), { branch: plugin.branch })),
+    h("p", {}, t("lost.help")));
+}
+
 function openStep(ctx, plugin, n) {
   if (n === 1) ctx.navigate("action", { name: "prepare", params: {} });
   else if (n === 2) ctx.navigate("review");
@@ -88,7 +98,8 @@ export function pageHeader(ctx, options) {
     h("h1", {}, title),
     desc && h("p", { class: "muted" }, desc),
     next && h("p", { class: "page-next" }, next),
-    more);
+    more,
+    lostNotice(plugin));
 
   return {
     el,

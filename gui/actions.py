@@ -49,6 +49,16 @@ def is_prepared(plugin_path: str) -> bool:
     return bool(glob.glob(os.path.join(plugin_path, "TranslatedStrings_*.txt")))
 
 
+def lost_preparation(plugin_path: str) -> bool:
+    """
+    Vrai si l'outil a déjà écrit dans ce plugin (session Applicator avec sauvegardes) alors
+    qu'aucun fichier de langue n'est présent : le plus souvent, une autre branche Git.
+    """
+    from tools.toolbox.restore_backup import find_applicator_sessions
+
+    return not is_prepared(plugin_path) and bool(find_applicator_sessions(plugin_path))
+
+
 def _backup_parent(plugin_path: str) -> str:
     """Dossier qui contiendra la session Applicator (et ses sauvegardes) à l'exécution."""
     return os.path.join(get_i18n_kit_path(plugin_path), TOOL_FOLDER_NAMES.get("Applicator", "2_Applicator"))

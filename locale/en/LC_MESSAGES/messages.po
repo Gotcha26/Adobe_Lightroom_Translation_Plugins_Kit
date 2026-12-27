@@ -7486,6 +7486,18 @@ msgid "Effet sur le plugin : aucun, seul un rapport est écrit dans le dossier t
 msgstr "Effect on the plugin: none, only a report is written in the temporary folder."
 
 #: gui/api.py
+msgid "Ce plugin a déjà été préparé, mais ses fichiers de traduction sont absents."
+msgstr "This plugin has already been prepared, but its translation files are missing."
+
+#: gui/api.py
+msgid "Le dossier est sur la branche Git « {branch} » : est-ce la bonne ?"
+msgstr "The folder is on the Git branch \"{branch}\": is it the right one?"
+
+#: gui/api.py
+msgid "Si vos traductions sont sur une autre branche, revenez-y avant de trier ou de préparer : tout serait à refaire ici. Si vous avez volontairement remis le plugin dans son état d'origine, ignorez ce message."
+msgstr "If your translations are on another branch, go back to it before sorting or preparing: everything would have to be redone here. If you deliberately put the plugin back to its original state, ignore this message."
+
+#: gui/api.py
 msgid "Ouvrir le fichier à cet endroit"
 msgstr "Open the file at this place"
 
