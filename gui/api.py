@@ -146,6 +146,10 @@ UI_STRINGS = {
     "path.done": N_("terminé"),
     "path.todo": N_("{n} restant(s)"),
     "path.continue": N_("Continuer : {step} ›"),
+    "path.express": N_("Mettre à jour et traduire ›"),
+    "path.express.note": N_("{n} nouveau(x) texte(s) à faire entrer dans le plugin "
+                            "({m} fichier(s) Lua modifié(s), sauvegarde automatique)."),
+    "tr.updated": N_("Plugin mis à jour : {n} nouveau(x) texte(s) à traduire ci-dessous."),
     "path.tool": N_("Outil avancé — hors parcours"),
     "path.out_of_steps": N_("Hors parcours — quand vous voulez"),
     "path.next.prepare": N_("Ensuite : trier les textes incertains (étape 2)."),

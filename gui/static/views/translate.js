@@ -702,6 +702,16 @@ export function renderTranslate(ctx, params) {
     head.el, waitingBox, toolbar, hintBox, aiBox, messageBox,
     tableBox);
   drawToolbar();
-  reload();
+  const updated = params.updated;
+  reload().then(() => {
+    // Arrivée par « Mettre à jour et traduire » : dire ce qui vient d'être fait, et l'annuler.
+    // Un message de chargement (erreur) passe avant
+    if (!updated || st.message) return;
+    const undoUpdate = {
+      label: t("result.undo"),
+      run: () => leaveTo(() => ctx.navigate("action", { name: "restore", params: { backup_dir: updated.backup_dir } })),
+    };
+    setMessage(fmt(t("tr.updated"), { n: updated.added }), "ok", updated.backup_dir && undoUpdate);
+  });
   return root;
 }

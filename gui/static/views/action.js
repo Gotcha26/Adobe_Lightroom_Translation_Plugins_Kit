@@ -14,6 +14,7 @@ import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
 import { pageHeader } from "./steps.js";
+import { skipsConfirm } from "./steps_rules.js";
 
 // Flux SSE en cours (fermé quand on quitte la vue ou à la fin du job)
 let stream = null;
@@ -87,6 +88,10 @@ function listOf(items) {
 export function renderAction(ctx, params) {
   const name = params.name;
   let actionParams = params.params || {};
+  // Lancée depuis la fin du tri : sans confirmation (sauf imprévu), puis ouverture de l'éditeur.
+  // Consommé tout de suite : un nouvel affichage de la vue ne relance rien
+  let express = Boolean(params.express);
+  params.express = false;
   const body = h("div", { class: "action-body" });
   const title = (TITLES[name] || (() => name))();
   const place = PLACES[name] || { step: 0, desc: () => "", next: () => "" };
@@ -187,6 +192,11 @@ export function renderAction(ctx, params) {
     body.replaceChildren(h("p", { class: "muted" }, t("action.analyzing")));
     try {
       const analysis = await post(`/api/actions/${name}/analyze`, { params: actionParams });
+      if (express && root.isConnected && skipsConfirm(analysis)) {
+        start(analysis);
+        return;
+      }
+      express = false;
       showConfirm(analysis);
     } catch (e) {
       fail(e);
@@ -265,8 +275,10 @@ export function renderAction(ctx, params) {
     // Un second clic pendant le démarrage ne doit ni relancer ni remplacer la vue
     if (starting) return;
     starting = true;
-    applyButton.disabled = true;
-    applyButton.textContent = t("action.starting");
+    if (applyButton) {
+      applyButton.disabled = true;
+      applyButton.textContent = t("action.starting");
+    }
     let jobId;
     try {
       jobId = (await post(`/api/actions/${name}/run`, { params: actionParams })).job_id;
@@ -311,6 +323,12 @@ export function renderAction(ctx, params) {
         return;
       }
       notify(t("action.done"), "ok");
+      const lang = express ? mostToDo(summary) : null;
+      // Vue quittée entre-temps : ne pas ramener l'utilisateur ailleurs
+      if (lang && root.isConnected) {
+        ctx.navigate("translate", { lang, updated: { added: summary.added, backup_dir: summary.backup_dir } });
+        return;
+      }
       showSummary(result, summary || {}, analysis);
     };
 
@@ -417,6 +435,12 @@ export function renderAction(ctx, params) {
         }
       },
     }, t("result.undo"));
+  }
+
+  // Langue où il reste le plus à traduire d'après le résumé, ou null
+  function mostToDo(summary) {
+    const todo = Object.entries((summary && summary.todo) || {}).filter(([, n]) => n > 0);
+    return todo.length ? todo.sort((a, b) => b[1] - a[1])[0][0] : null;
   }
 
   // -- résumé --------------------------------------------------------------

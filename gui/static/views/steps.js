@@ -13,7 +13,7 @@
 import { get } from "../api.js";
 import { fmt, h } from "../dom.js";
 import { t } from "../i18n.js";
-import { STEP_COUNT, languageToOpen, nextStep, stepStates } from "./steps_rules.js";
+import { STEP_COUNT, canExpress, languageToOpen, nextStep, stepStates } from "./steps_rules.js";
 
 const LABELS = [
   () => t("prepare.short"), () => t("review.title"), () => t("update.short"), () => t("translate.title"),
@@ -63,8 +63,21 @@ export function pageHeader(ctx, options) {
         mark, todo));
     }));
     // Trier n'a pas d'écran de fin : la suite est proposée ici dès que tout est décidé
-    const button = step === 2 && !running ? continueButton() : null;
-    more.replaceChildren(...(button ? [button] : []));
+    if (step !== 2 || running) more.replaceChildren();
+    else if (canExpress(step, plugin, counts)) more.replaceChildren(...expressButton());
+    else more.replaceChildren(...[continueButton()].filter(Boolean));
+  }
+
+  // Fin du tri : mettre à jour et ouvrir l'éditeur en un clic ; ce qui sera écrit est annoncé
+  function expressButton() {
+    return [
+      h("button", {
+        type: "button", class: "btn primary", "aria-describedby": "express-note",
+        onclick: () => leave(() => ctx.navigate("action", { name: "autosync", params: {}, express: true })),
+      }, t("path.express")),
+      h("span", { class: "muted", id: "express-note" },
+        fmt(t("path.express.note"), { n: counts.new_keys, m: counts.update_files })),
+    ];
   }
 
   // Bouton vers l'étape suivante, ou null s'il n'y a rien à enchaîner

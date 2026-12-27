@@ -7117,6 +7117,18 @@ msgid "Si vos traductions sont sur une autre branche, revenez-y avant de trier o
 msgstr ""
 
 #: gui/api.py
+msgid "Mettre à jour et traduire ›"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} nouveau(x) texte(s) à faire entrer dans le plugin ({m} fichier(s) Lua modifié(s), sauvegarde automatique)."
+msgstr ""
+
+#: gui/api.py
+msgid "Plugin mis à jour : {n} nouveau(x) texte(s) à traduire ci-dessous."
+msgstr ""
+
+#: gui/api.py
 msgid "Ouvrir le fichier à cet endroit"
 msgstr ""
 

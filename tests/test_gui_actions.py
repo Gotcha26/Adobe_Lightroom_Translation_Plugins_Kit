@@ -252,3 +252,27 @@ def test_compare_langs_writes_report(plugin_dir, isolated_config):
     job = m.wait(m.start("compare_langs", actions.runner("compare_langs", plugin_dir, params)).id, 30)
     assert job.status == "done", job.error
     assert os.path.isdir(job.summary["report_dir"])
+
+def _plugin_files(p):
+    found = {}
+    for folder, _dirs, names in os.walk(p):
+        if "__i18n_tmp__" in folder:
+            continue
+        for name in names:
+            path = os.path.join(folder, name)
+            with open(path, "rb") as f:
+                found[os.path.relpath(path, p)] = f.read()
+    return found
+
+def test_autosync_publishes_its_own_backup_which_undoes_everything(plugin_dir, isolated_config):
+    with open(os.path.join(plugin_dir, "New.lua"), "w", encoding="utf-8") as f:
+        f.write('LrDialogs.message("Brand new dialog text")\n')
+    before = _plugin_files(plugin_dir)
+    m = jobs.JobManager()
+    job = m.wait(m.start("autosync", actions.runner("autosync", plugin_dir)).id, timeout=120)
+    assert job.status == "done", job.error
+    assert _plugin_files(plugin_dir) != before
+    params = {"backup_dir": job.summary["backup_dir"]}
+    job = m.wait(m.start("restore", actions.runner("restore", plugin_dir, params)).id, timeout=60)
+    assert job.status == "done", job.error
+    assert _plugin_files(plugin_dir) == before

@@ -7498,6 +7498,18 @@ msgid "Si vos traductions sont sur une autre branche, revenez-y avant de trier o
 msgstr "If your translations are on another branch, go back to it before sorting or preparing: everything would have to be redone here. If you deliberately put the plugin back to its original state, ignore this message."
 
 #: gui/api.py
+msgid "Mettre à jour et traduire ›"
+msgstr "Update and translate ›"
+
+#: gui/api.py
+msgid "{n} nouveau(x) texte(s) à faire entrer dans le plugin ({m} fichier(s) Lua modifié(s), sauvegarde automatique)."
+msgstr "{n} new text(s) to bring into the plugin ({m} Lua file(s) modified, automatic backup)."
+
+#: gui/api.py
+msgid "Plugin mis à jour : {n} nouveau(x) texte(s) à traduire ci-dessous."
+msgstr "Plugin updated: {n} new text(s) to translate below."
+
+#: gui/api.py
 msgid "Ouvrir le fichier à cet endroit"
 msgstr "Open the file at this place"
 

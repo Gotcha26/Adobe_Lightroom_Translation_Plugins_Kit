@@ -281,6 +281,7 @@ def test_counts_new_keys_by_origin(plugin_dir):
     _add_lua(plugin_dir, "New.lua", 'LrDialogs.message("Brand new dialog text")\n'
                                     'return "Sorted text one"\n')
     counts = compute_review(plugin_dir, {})["counts"]
+    assert counts["update_files"] == base["update_files"] + 1
     assert counts["new_auto"] == base["new_auto"] + 1 and counts["new_from_review"] == base["new_from_review"]
     set_decision(plugin_dir, "Sorted text one", "New.lua", "translate")
     counts = compute_review(plugin_dir, {})["counts"]

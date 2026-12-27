@@ -62,3 +62,16 @@ export function languageToOpen(plugin) {
   const best = [...plugin.languages].sort((a, b) => left(b) - left(a))[0];
   return best ? best.code : null;
 }
+
+// Après le tri, mise à jour et ouverture de l'éditeur en un clic : seulement s'il y a une
+// langue à traduire ensuite
+export function canExpress(from, plugin, counts) {
+  return from === 2 && nextStep(from, plugin, counts) === 3 && plugin.languages.length > 0;
+}
+
+// Mise à jour lancée depuis le tri : la confirmation est sautée sauf imprévu (action refusée,
+// textes déjà traduits qui ont changé, textes apparus et pas encore triés)
+export function skipsConfirm(analysis) {
+  const changed = (analysis.details && analysis.details.changed) || [];
+  return Boolean(analysis.allowed) && changed.length === 0 && !analysis.review_pending;
+}

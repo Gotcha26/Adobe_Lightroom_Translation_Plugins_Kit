@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 
 // Chargé par une URL data: (voir rows.test.mjs)
 const source = readFileSync(new URL("../../gui/static/views/steps_rules.js", import.meta.url), "utf-8");
-const { stepStates, nextStep, languageToOpen } = await import(
+const { stepStates, nextStep, languageToOpen, canExpress, skipsConfirm } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 
 const fr = (ok, total = 10) => ({ code: "fr", ok, total });
@@ -68,5 +68,17 @@ assert.equal(nextStep(4, plugin(true, fr(8)), counts(0)), null);
 assert.equal(languageToOpen(plugin(true, fr(9), { code: "de", ok: 4, total: 10 })), "de");
 assert.equal(languageToOpen(plugin(true, fr(10))), "fr");
 assert.equal(languageToOpen(plugin(true)), null);
+
+// Raccourci « Mettre à jour et traduire »
+assert.equal(canExpress(2, plugin(true, fr(10)), counts(0, 3)), true);
+assert.equal(canExpress(2, plugin(true, fr(10)), counts(1, 3)), false);
+assert.equal(canExpress(2, plugin(true), counts(0, 3)), false);
+assert.equal(canExpress(2, plugin(false), counts(0, 3)), false);
+assert.equal(canExpress(2, plugin(true, fr(8)), counts(0)), false);
+const analysis = (over) => ({ allowed: true, review_pending: 0, details: { changed: [] }, ...over });
+assert.equal(skipsConfirm(analysis({})), true);
+assert.equal(skipsConfirm(analysis({ allowed: false })), false);
+assert.equal(skipsConfirm(analysis({ review_pending: 2 })), false);
+assert.equal(skipsConfirm(analysis({ details: { changed: ["$$$/A"] } })), false);
 
 console.log("steps rules: ok");
