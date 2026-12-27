@@ -142,6 +142,8 @@ def write_review_export(plugin: str, review: Dict[str, Any], chunk: int = 150,
 
     functions = []
     for group in review["functions"]:
+        if group.get("generic"):
+            continue  # string.format, table.insert… : ses textes se décident un par un (blocs T)
         items = [item for item in group["items"] if leaves(item)]
         if items:
             functions.append(dict(group, items=items, count=len(items)))

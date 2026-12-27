@@ -115,6 +115,9 @@ class ReportGenerator:
             "log": _("argument de {fn} : journal seulement ({where})"),
             "compare": _("argument de {fn} : comparaison seulement ({where})"),
             "unused": _("argument de {fn} : inutilisé ({where})"),
+            "search": _("{fn} : texte recherché par le code ({where}), le traduire casserait la recherche"),
+            "var_log": _("variable {fn} : journal seulement ({where})"),
+            "var_compare": _("{fn} : comparé mot pour mot par le code ({where})"),
         }
         return uses.get(kind, "{fn}").format(fn=reason.get("function"), where=where)
 

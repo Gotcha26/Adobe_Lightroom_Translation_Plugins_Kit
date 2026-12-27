@@ -91,9 +91,9 @@ const byFn = groupRows(rows, "fn", data.functions);
 assert.deepEqual(byFn.map((g) => g.key), ["LrDialogs.message·1", "mkInfoRow·0", ""]);
 assert.deepEqual(ids(byFn[1].rows), ["T1", "T5"]);
 assert.deepEqual([byFn[1].pending, byFn[1].total], [2, 2]);
-assert.deepEqual(byFn[1].rule, { name: "mkInfoRow", arg: 0, pending: 3, defined: false, usage: null });
+assert.deepEqual(byFn[1].rule, { name: "mkInfoRow", arg: 0, pending: 3, defined: false, generic: false, usage: null });
 // defined et usage viennent du groupe serveur
-const withUsage = groupRows(rows, "fn", [{ ...data.functions[0], defined: true, usage: { kind: "ui", why: "ui", file: "A.lua", line: 9 } }]);
+const withUsage = groupRows(rows, "fn", [{ ...data.functions[0], defined: true, generic: false, usage: { kind: "ui", why: "ui", file: "A.lua", line: 9 } }]);
 assert.deepEqual([withUsage[1].rule.defined, withUsage[1].rule.usage.line], [true, 9]);
 assert.deepEqual([byFn[2].pending, byFn[2].total, byFn[2].rule], [1, 2, null]);
 const byFile = groupRows(rows, "file", data.functions);

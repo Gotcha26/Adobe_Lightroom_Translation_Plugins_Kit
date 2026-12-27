@@ -424,11 +424,14 @@ Keyboard shortcuts (outside input fields; `?` or the "Keyboard shortcuts" button
 | / | Go to the search box |
 | ? | Show / hide the help |
 
-**Auto-ignored**: a text that would be to review but cannot be displayed does not reach the list. Three kinds of evidence:
+**Auto-ignored**: a text that would be to review but cannot be displayed does not reach the list. Four kinds of evidence:
 
 - its shape: format without words (`%.1f`, `%%%02X`, date format `%Y-%m-%d %H:%M`), identifier with `_` (`LR_size_maxWidth`), path or address template (`C:/Program Files/…`, `%s/picture.php?/%s`), file type (`video/mp4`), command line (` --log-file "`, ` 2>nul`, `winget install …`), template (`{{title}}`, `<nil>`), SQL sort order (`rank ASC`);
 - an argument of a Lua system function (`os.date`, `os.getenv`, `io.open`…);
-- the plugin function receiving it: the tool reads its definition and follows the argument; if it only goes to the log (`log:info`…), only to a comparison (`value == mode`) or nowhere, the text is ignored. The function is found by its exact name (`utils.handleError`); a call through `self:` or an alias leaves the text to review.
+- the plugin function receiving it: the tool reads its definition and follows the argument; if it only goes to the log (`log:info`…), only to a comparison (`value == mode`) or nowhere, the text is ignored. The function is found by its exact name (`utils.handleError`); a call through `self:` or an alias leaves the text to review;
+- what the code does with the variable or field holding the text: it is **searched for** in a reply (`local msg = "Comments are disabled"` then `string.find(reply, msg)`), **compared word for word** (`r.state = "Not connected"` then `r.state == "Not connected"`), or only written to the log. Translating a searched or compared text would break the plugin: it is ignored even if it is also displayed, and even in a recognised context (`label =`, `statusMsg =`…).
+
+An argument merely stored in a field (`callStatus.statusMsg = msg`) is no proof of display: the page says so ("display not proven") and leaves the text to review. Lua functions (`string.format`, `table.insert`…) have no "Always / Never translate" button: they receive both messages and technical values, so their texts are decided one by one.
 
 The page gives their count under the introduction, and the "Auto-ignored" Decision filter shows them, greyed out, with their reason ("argument of PiwigoAPI.withTokenRetry: log only (PiwigoAPI.lua:2441)"). **Translate** on one of these rows recovers a mistake: the decision wins over the auto-ignore. The extraction report lists them too ("AUTO-IGNORED" section).
 

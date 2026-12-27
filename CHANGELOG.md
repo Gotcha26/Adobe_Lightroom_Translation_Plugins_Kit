@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+- Extractor: texts the code reads back are auto-ignored, with their reason: a variable searched for in another text (`string.find(reply, disabledMsg)`), a value compared word for word under the same name (`r.state == "Not connected"`), a function argument used as a search text. Translating them would break the plugin, so this also applies in the recognised contexts (`label =`, `statusMsg =`…); a "Translate" decision still wins. A local variable that only goes to the log is auto-ignored too
+
+### Changed
+- Extractor and GUI: an argument stored in a status field (`callStatus.statusMsg = msg`) is no longer presented as "shown"; the page says "display not proven"
+- GUI: no "Always / Never translate" button on the functions of the Lua library (`string.format`, `table.insert`…), which receive both messages and technical values
+
+### Fixed
+- Extractor: a parameter concatenated without a space (`"Error: "..msg`) was not seen as used, and a displayed text could be auto-ignored as "unused"
+
 ## [1.3.0] - 2026-12-18
 
 ### Added

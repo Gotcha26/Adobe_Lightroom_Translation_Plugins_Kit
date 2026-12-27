@@ -6925,6 +6925,26 @@ msgid "argument de {fn} : comparaison seulement ({where})"
 msgstr ""
 
 #: tools/extractor/report.py
+msgid "{fn} : texte recherché par le code ({where}), le traduire casserait la recherche"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "variable {fn} : journal seulement ({where})"
+msgstr ""
+
+#: tools/extractor/report.py
+msgid "{fn} : comparé mot pour mot par le code ({where})"
+msgstr ""
+
+#: gui/api.py
+msgid "rangé dans un champ ({where}) : affichage non prouvé"
+msgstr ""
+
+#: gui/api.py
+msgid "fonction de Lua : à décider texte par texte"
+msgstr ""
+
+#: tools/extractor/report.py
 msgid "argument de {fn} : inutilisé ({where})"
 msgstr ""
 

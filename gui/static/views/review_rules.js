@@ -103,7 +103,8 @@ export function groupRows(rows, by, functions) {
       const server = (functions || []).find((group) => group.name === owner && group.arg === arg);
       rule = {
         name: owner, arg, pending: server ? server.count : pendingOf(list),
-        defined: Boolean(server && server.defined), usage: (server && server.usage) || null,
+        defined: Boolean(server && server.defined), generic: Boolean(server && server.generic),
+        usage: (server && server.usage) || null,
       };
     }
     return { key, label: key, rows: list, pending: pendingOf(list), total: list.length, rule };
