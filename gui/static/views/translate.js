@@ -25,6 +25,7 @@ import {
 } from "./rows.js";
 import { exportResult, importPanel as sharedImportPanel } from "./ai_panel.js";
 import { createSourceViewer } from "./source.js";
+import { pageHeader } from "./steps.js";
 
 // Nombre de modifications non enregistrées de la vue affichée (garde-fou beforeunload)
 let unsaved = 0;
@@ -62,16 +63,19 @@ export function renderTranslate(ctx, params) {
   // Textes du plugin absents de cette liste : encore à trier, ou triés mais pas entrés dans
   // le plugin (étapes 2 et 3). Lecture non bloquante ; en cas d'échec, pas de note
   const waitingBox = h("p", { class: "note tr-waiting", role: "status", hidden: true });
-  if (!ctx.state.busy) {
-    get("/api/review").then((data) => {
-      // Textes à décider + clés que la mise à jour ajoutera (tri et reconnus d'office)
-      const n = data.counts.texts + (data.counts.new_keys || 0);
-      if (!n) return;
-      waitingBox.hidden = false;
-      waitingBox.replaceChildren(fmt(t("tr.waiting"), { n }), " ",
-        h("button", { type: "button", class: "btn small", onclick: () => goReview() }, t("tr.waiting.go")));
-    }, () => {});
-  }
+  const head = pageHeader(ctx, {
+    step: 4, title: fmt(t("tr.title"), { lang }), desc: t("path.desc.translate"), next: t("path.next.translate"),
+    leave: (go) => leaveTo(go),
+  });
+  head.ready.then((counts) => {
+    if (!counts) return;
+    // Textes à décider + clés que la mise à jour ajoutera (tri et reconnus d'office)
+    const n = counts.texts + (counts.new_keys || 0);
+    if (!n) return;
+    waitingBox.hidden = false;
+    waitingBox.replaceChildren(fmt(t("tr.waiting"), { n }), " ",
+      h("button", { type: "button", class: "btn small", onclick: () => goReview() }, t("tr.waiting.go")));
+  });
   const search = h("input", {
     type: "search", class: "input", id: "tr-search", autocomplete: "off", placeholder: t("tr.search"),
     oninput: (event) => {
@@ -100,17 +104,15 @@ export function renderTranslate(ctx, params) {
     unsaved = st.rows.filter(isChanged).length;
   }
 
-  function back() {
+  // Garde-fou de toute sortie (retour, étapes du parcours, page de tri) : modifications en attente
+  function leaveTo(go) {
     if (unsaved > 0 && !window.confirm(t("tr.leave"))) return;
     unsaved = 0;
-    ctx.goHome();
+    go();
   }
 
-  // Vers la page de tri, avec le même garde-fou que le retour
   function goReview() {
-    if (unsaved > 0 && !window.confirm(t("tr.leave"))) return;
-    unsaved = 0;
-    ctx.navigate("review");
+    leaveTo(() => ctx.navigate("review"));
   }
 
   // st porte la vue {filter, query, selected} : l'entrée ouverte reste affichée hors filtre d'état
@@ -562,6 +564,7 @@ export function renderTranslate(ctx, params) {
       setUnsaved();
       // L'entrée ouverte écrite affiche la valeur enregistrée (\n au lieu du saut de ligne
       // saisi) et « Valider » au lieu de « Retirer la validation » : le finally la redessine
+      if (result.saved > 0) head.refresh();
       const failed = Object.keys(errors).length;
       if (failed) {
         setMessage(fmt(t("tr.errors"), { n: failed }), "error");
@@ -597,6 +600,7 @@ export function renderTranslate(ctx, params) {
     try {
       await post(`/api/translations/${encodeURIComponent(lang)}/restore`, { backup_dir: backupDir });
       const lost = await load();
+      head.refresh();
       setMessage(lost ? fmt(t("tr.lost"), { n: lost }) : t("tr.undone"), lost ? "error" : "ok");
     } catch (e) {
       setMessage(e.message, "error");
@@ -695,12 +699,22 @@ export function renderTranslate(ctx, params) {
   }
 
   root.append(
-    h("header", { class: "topbar" },
-      h("button", { type: "button", class: "btn small", onclick: back }, t("dashboard.back")),
-      h("h1", {}, fmt(t("tr.title"), { lang }))),
-    waitingBox, toolbar, hintBox, aiBox, messageBox,
+    head.el, waitingBox, toolbar, hintBox, aiBox, messageBox,
     tableBox);
   drawToolbar();
-  reload();
+  const updated = params.updated;
+  reload().then(() => {
+    // Arrivée par « Mettre à jour et traduire » : dire ce qui vient d'être fait, et l'annuler.
+    // Un message de chargement (erreur) passe avant
+    if (!updated || st.message) return;
+    const undoUpdate = {
+      label: t("result.undo"),
+      run: () => leaveTo(() => ctx.navigate("action", { name: "restore", params: { backup_dir: updated.backup_dir } })),
+    };
+    // La liste montre tout ce qui reste à faire : dire combien de textes attendaient déjà
+    const older = counts().todo - updated.added;
+    setMessage(fmt(t(older > 0 ? "tr.updated.more" : "tr.updated"), { n: updated.added, m: older }), "ok",
+      updated.backup_dir && undoUpdate);
+  });
   return root;
 }

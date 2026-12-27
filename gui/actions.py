@@ -49,6 +49,16 @@ def is_prepared(plugin_path: str) -> bool:
     return bool(glob.glob(os.path.join(plugin_path, "TranslatedStrings_*.txt")))
 
 
+def lost_preparation(plugin_path: str) -> bool:
+    """
+    Vrai si l'outil a déjà écrit dans ce plugin (session Applicator avec sauvegardes) alors
+    qu'aucun fichier de langue n'est présent : le plus souvent, une autre branche Git.
+    """
+    from tools.toolbox.restore_backup import find_applicator_sessions
+
+    return not is_prepared(plugin_path) and bool(find_applicator_sessions(plugin_path))
+
+
 def _backup_parent(plugin_path: str) -> str:
     """Dossier qui contiendra la session Applicator (et ses sauvegardes) à l'exécution."""
     return os.path.join(get_i18n_kit_path(plugin_path), TOOL_FOLDER_NAMES.get("Applicator", "2_Applicator"))
@@ -277,13 +287,19 @@ def _runner_autosync(plugin_path: str, params: Optional[Dict]) -> Callable[[JobC
         raise NotAllowed(_("Ce plugin n'est pas encore préparé : utilisez Préparer"))
 
     def run(ctx: JobContext) -> Dict:
+        from tools.toolbox.restore_backup import count_backup_files
         from tools.translator.autosync import run_autosync
         from tools.translator.config_loader import get_update_filename
 
         ctx.step(_("Analyse et sauvegarde"))
         ctx.step(_("Synchronisation (AUTOSYNC)"))
         results = run_autosync(plugin_path, assume_yes=True)
+        # Sauvegarde propre à cette mise à jour (code et langues), connue aussi en cas d'échec :
+        # « Annuler (restaurer) » vise celle-ci, jamais une plus ancienne
+        backup_dir = results.get("backup_dir")
+        backup = {"backup_dir": backup_dir} if backup_dir and count_backup_files(backup_dir) else {}
         if results["errors"]:
+            ctx.set_summary(dict(backup))
             raise RuntimeError("; ".join(results["errors"]))
 
         ctx.step(_("Rapport"))
@@ -296,7 +312,7 @@ def _runner_autosync(plugin_path: str, params: Optional[Dict]) -> Callable[[JobC
             added, changed = stats.get("added", 0), stats.get("changed", 0)
         todo = {lang: total - ok for lang, (ok, total) in language_progress(plugin_path).items()}
         summary = {"added": added, "changed": changed, "todo": todo,
-                   "errors": results["errors"], "report_dir": compare_dir}
+                   "errors": results["errors"], "report_dir": compare_dir, **backup}
         ctx.set_summary(summary)
         return summary
 

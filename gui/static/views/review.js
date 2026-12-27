@@ -26,6 +26,7 @@ import {
   openRows, restoreValue, rowsOf, sameDecision, sortRows,
 } from "./review_rules.js";
 import { createSourceViewer } from "./source.js";
+import { pageHeader } from "./steps.js";
 
 // Lignes de code montrées avant et après un endroit
 const CONTEXT_BEFORE = 3;
@@ -105,6 +106,12 @@ export function renderReview(ctx) {
 
   const busy = () => Boolean(ctx.state.busy) || st.sending;
 
+  // L'état du tri vient de la liste elle-même : pas de seconde lecture pour l'en-tête
+  const head = pageHeader(ctx, {
+    step: 2, title: t("review.title"), desc: t("review.desc"),
+    next: ctx.state.plugin.prepared ? t("path.next.review") : t("path.next.review_prepare"), fetchCounts: false,
+  });
+
   // Relecture de la liste ; une réponse plus ancienne que la dernière demandée est ignorée
   async function fetchData() {
     const seq = ++st.seq;
@@ -114,6 +121,7 @@ export function renderReview(ctx) {
       st.data = data;
       st.rows = rowsOf(data);
       st.error = null;
+      head.setCounts(data.counts);
     } catch (e) {
       if (seq === st.seq) st.error = e.message;
     }
@@ -749,9 +757,7 @@ export function renderReview(ctx) {
   rulesButton.setAttribute("aria-expanded", "false");
   // append (méthode DOM) écrirait « null » : enfants optionnels filtrés
   root.append(...[
-    h("header", { class: "topbar" },
-      h("button", { type: "button", class: "btn small", onclick: () => ctx.goHome() }, t("back")),
-      h("h1", {}, t("review.title"))),
+    head.el,
     h("p", { class: "muted" }, t("review.intro")),
     autoNote,
     ctx.state.busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,

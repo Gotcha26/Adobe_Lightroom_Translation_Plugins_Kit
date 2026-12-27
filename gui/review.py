@@ -105,6 +105,9 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
                    # issues du tri ou d'un contexte reconnu d'office
                    "new_keys": new_keys["review"] + new_keys["auto"],
                    "new_from_review": new_keys["review"], "new_auto": new_keys["auto"],
+                   # Fichiers Lua que la mise à jour réécrira
+                   "update_files": len({e.file_path for e in extractor.extracted
+                                        if e.pattern_name != "existing_loc"}),
                    "auto_ignored": sum(1 for t in texts if t["decision"] == "auto")},
         "prepared": is_prepared(plugin),
     }

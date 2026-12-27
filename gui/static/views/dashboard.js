@@ -16,6 +16,7 @@
 import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
+import { lostNotice } from "./steps.js";
 
 function header(ctx) {
   const { state } = ctx;
@@ -247,6 +248,7 @@ export function renderDashboard(ctx) {
   return h("main", { class: "page" },
     header(ctx),
     plugin.warning ? h("p", { class: "warning" }, plugin.warning) : null,
+    lostNotice(plugin),
     busy ? h("p", { class: "note", role: "status" }, t("busy")) : null,
     h("section", { class: "tiles" },
       prepareTile(ctx, plugin, openConfig, busy), reviewTile(ctx, plugin, review, busy),

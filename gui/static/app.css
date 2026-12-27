@@ -108,6 +108,41 @@ h2 { font-size: 1.15rem; margin: 0; }
 }
 
 /* Tuiles */
+/* Plugin déjà préparé, fichiers de langue absents (autre branche Git ?) */
+.lost-notice {
+  display: grid; gap: 4px; margin: 10px 0 16px; padding: 12px 16px; background: var(--surface);
+  border: 1px solid var(--warning); border-left-width: 4px; border-radius: var(--radius);
+}
+.lost-notice p { margin: 0; }
+.lost-notice strong { color: var(--warning); }
+/* En-tête commun des écrans : retour, parcours des quatre étapes, place, titre, suite */
+.page-head { display: grid; gap: 6px; margin-bottom: 24px; }
+.page-head p { margin: 0; }
+.page-head-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.page-place { margin-top: 6px !important; color: var(--accent); font-size: 0.85rem; font-weight: 600; }
+.page-next { font-size: 0.92rem; }
+.path-more:empty { display: none; }
+.path-more { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.path-steps {
+  list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 0; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.path-steps li { flex: 1 1 auto; }
+.path-steps button {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px;
+  background: none; border: 0; border-radius: 8px; font: inherit; color: inherit; cursor: pointer;
+}
+.path-steps button:hover:not(:disabled) { background: var(--surface-2); }
+.path-steps button:disabled { cursor: default; color: var(--muted); }
+.path-steps .step-num { background: var(--surface-2); color: var(--text); }
+.path-steps .current button { background: var(--surface-2); color: var(--text); font-weight: 700; }
+.path-steps .current .step-num { background: var(--accent); color: var(--accent-text); }
+.path-done { color: var(--success); font-weight: 700; }
+.path-todo {
+  border: 1px solid var(--warning); color: var(--warning); border-radius: 999px; padding: 0 8px;
+  font-size: 0.8rem; font-weight: 600;
+}
+
 .tiles { display: grid; grid-template-columns: 1fr; gap: 16px; }
 @media (min-width: 900px) {
   .tiles { grid-template-columns: 1fr 1fr; }
@@ -171,9 +206,8 @@ summary { cursor: pointer; padding: 4px 0; }
 [hidden] { display: none !important; }
 
 /* Action : confirmation, étapes, résumé */
-.page.action .topbar h1, .page.translate .topbar h1 { margin-right: 0; }
 .confirm { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; display: grid; gap: 12px; max-width: 760px; margin: 0 auto; }
-.detail-list { margin: 0; padding-left: 20px; }
+.detail-list { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
 .detail { max-height: 40vh; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
 .detail h3 { font-size: 0.95rem; margin: 8px 0 4px; }
 code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }

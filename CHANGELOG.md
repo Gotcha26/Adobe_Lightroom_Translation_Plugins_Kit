@@ -11,14 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Extractor: texts the code reads back are auto-ignored, with their reason: a variable searched for in another text (`string.find(reply, disabledMsg)`), a value compared word for word under the same name (`r.state == "Not connected"`), a function argument used as a search text. Translating them would break the plugin, so this also applies in the recognised contexts (`label =`, `statusMsg =`…); a "Translate" decision still wins. A local variable that only goes to the log is auto-ignored too
+- GUI: every screen now says where you are and what it is for. A common header shows the four steps (current one, ✓ when nothing is left to do, number of remaining texts, click to open), "Step 3 of 4", the purpose of the screen and what comes next. Tools outside the workflow say so, with their effect on the plugin. A "Continue: … ›" button leads to the next step at the end of an action or of the sorting
+- GUI: once the sorting is finished, "Update and translate ›" updates the plugin and opens the editor in one click. The button says what will be written; the usual confirmation comes back if texts already translated have changed or if texts are still to sort, and the editor offers to undo the update
+- GUI: a warning when the plugin has already been prepared but its translation files are missing, with the name of the current Git branch: sorting or preparing on the wrong branch would mean starting over
 
 ### Changed
+- Extractor: a function name followed by a dash at the head of a message (`"PiwigoAPI.getInfos - " .. reason`) is no longer extracted: there is nothing to translate in it
 - Extractor: a short word between two values (`n .. " of " .. total`, `size .. " MB"`) is no longer dropped silently by the minimal length: it is extracted in the recognised contexts and listed to review elsewhere. Values without a space (`"rb"`, `"ok"`) and single letters (`" x "`) are still ignored
 - Extractor and GUI: an argument stored in a status field (`callStatus.statusMsg = msg`) is no longer presented as "shown"; the page says "display not proven"
 - GUI: no "Always / Never translate" button on the functions of the Lua library (`string.format`, `table.insert`…), which receive both messages and technical values
 - GUI: on the sorting page, the "Always / Never translate" buttons are aligned on the right; the Prepare tile only says that the plugin is already prepared
+- GUI: when a language file has been modified elsewhere, the translation editor says that nothing was written and that what you typed is kept after reloading
 
 ### Fixed
+- GUI: "Undo (restore)" after an update targets the backup of that update, no longer the first one of the list
 - Extractor: the space after a final dash or ellipsis is kept: `"Server unreachable - " .. name` became `LOC "…=Server unreachable" .. " -" .. name`, which glued the value to the dash. Plugins already prepared are not repaired: look for `" -" ..` in the code
 - Extractor: a parameter concatenated without a space (`"Error: "..msg`) was not seen as used, and a displayed text could be auto-ignored as "unused"
 

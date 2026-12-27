@@ -103,3 +103,21 @@ def test_system_function_argument_is_auto_ignored(tmp_path):
     extractor = _run(tmp_path, 'local user = os.getenv("USERNAME")\n')
     [item] = extractor.auto_ignored
     assert item.reason == {"kind": "system", "function": "os.getenv", "file": None, "line": None}
+
+
+def test_function_name_before_a_dash_is_not_a_text(tmp_path):
+    """« Api.getInfos - » suivi de la raison : rien à traduire ; une phrase, elle, reste extraite."""
+    from tools.extractor.engine import LocalizableStringExtractor
+    (tmp_path / "a.lua").write_text('''st.statusMsg = "Api.getInfos - " .. why
+st.statusMsg = "listFormatMismatches - " .. why
+LrDialogs.message("Api:move - " .. why)
+local s = "Api.setRank - " .. why
+st.statusMsg = "Upload failed - " .. why
+st.statusMsg = "Api.getInfos - cannot connect"
+st.statusMsg = "Album - " .. why
+''', encoding="utf-8")
+    extractor = LocalizableStringExtractor(str(tmp_path))
+    extractor.extract_all()
+    assert [e.clean_text for e in extractor.extracted] == [
+        "Upload failed -", "Api.getInfos - cannot connect", "Album -"]
+    assert extractor.to_review == []

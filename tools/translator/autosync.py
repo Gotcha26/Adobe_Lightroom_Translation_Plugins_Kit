@@ -270,7 +270,8 @@ def run_autosync(plugin_path: str, *, assume_yes: bool = False) -> Dict:
         'inject': {},
         'sync': {},
         'errors': [],
-        'compare_dir': None
+        'compare_dir': None,
+        'backup_dir': None
     }
 
     if not plugin_path or not os.path.isdir(plugin_path):
@@ -287,6 +288,7 @@ def run_autosync(plugin_path: str, *, assume_yes: bool = False) -> Dict:
     applicator_output = get_tool_output_path(plugin_path, "Applicator", create=True)
     backup_dir = os.path.join(applicator_output, "backups")
     os.makedirs(backup_dir, exist_ok=True)
+    results['backup_dir'] = backup_dir
 
     # Paramètres d'extraction issus de la configuration
     config = load_config()

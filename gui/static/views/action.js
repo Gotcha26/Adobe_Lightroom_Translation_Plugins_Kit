@@ -13,6 +13,8 @@
 import { get, post } from "../api.js";
 import { fmt, h, notify } from "../dom.js";
 import { t } from "../i18n.js";
+import { pageHeader } from "./steps.js";
+import { skipsConfirm } from "./steps_rules.js";
 
 // Flux SSE en cours (fermé quand on quitte la vue ou à la fin du job)
 let stream = null;
@@ -31,12 +33,25 @@ function closeStream() {
 const TITLES = {
   prepare: () => t("prepare.title"),
   autosync: () => t("update.title"),
-  addlang: () => t("translate.add"),
+  addlang: () => t("tool.addlang"),
   restore: () => t("tool.restore"),
   revert: () => t("tool.revert"),
   delete_temp: () => t("tool.clean"),
   compare_versions: () => t("tool.compare_versions"),
   compare_langs: () => t("tool.compare_langs"),
+};
+
+// Place de chaque action : étape du parcours, sinon outil (0). desc : à quoi elle sert ; next : ce
+// qui vient ensuite, ou l'effet de l'outil sur le plugin
+const PLACES = {
+  prepare: { step: 1, desc: () => t("prepare.desc"), next: () => t("path.next.prepare") },
+  autosync: { step: 3, desc: () => t("update.desc"), next: () => t("path.next.update") },
+  addlang: { step: 0, desc: () => t("tool.addlang.desc"), next: () => t("tool.addlang.effect") },
+  restore: { step: 0, desc: () => t("tool.restore.desc"), next: () => t("tool.restore.effect") },
+  revert: { step: 0, desc: () => t("tool.revert.desc"), next: () => t("tool.revert.effect") },
+  delete_temp: { step: 0, desc: () => t("tool.clean.desc"), next: () => t("tool.clean.effect") },
+  compare_versions: { step: 0, desc: () => t("tool.compare_versions.desc"), next: () => t("tool.compare.effect") },
+  compare_langs: { step: 0, desc: () => t("tool.compare_langs.desc"), next: () => t("tool.compare.effect") },
 };
 
 // Libellés des nombres du résumé (clés présentes dans l'API)
@@ -73,17 +88,26 @@ function listOf(items) {
 export function renderAction(ctx, params) {
   const name = params.name;
   let actionParams = params.params || {};
+  // Lancée depuis la fin du tri : sans confirmation (sauf imprévu), puis ouverture de l'éditeur.
+  // Consommé tout de suite : un nouvel affichage de la vue ne relance rien
+  let express = Boolean(params.express);
+  params.express = false;
   const body = h("div", { class: "action-body" });
   const title = (TITLES[name] || (() => name))();
-  const root = h("main", { class: "page action" },
-    h("header", { class: "topbar" },
-      h("button", { type: "button", class: "btn small", onclick: () => { closeStream(); ctx.goHome(); } },
-        t("dashboard.back")),
-      h("h1", {}, title)),
-    body);
+  const place = PLACES[name] || { step: 0, desc: () => "", next: () => "" };
+  const head = pageHeader(ctx, {
+    step: place.step, title, desc: place.desc(), next: place.next(),
+    place: name === "addlang" ? t("path.out_of_steps") : t("path.tool"),
+    leave: (go) => {
+      closeStream();
+      go();
+    },
+  });
+  const root = h("main", { class: "page action" }, head.el, body);
   closeStream();
 
   function fail(error) {
+    head.setRunning(false);
     notify(error.message, "error");
     body.replaceChildren(
       h("p", { class: "warning", role: "alert" }, error.message),
@@ -168,6 +192,11 @@ export function renderAction(ctx, params) {
     body.replaceChildren(h("p", { class: "muted" }, t("action.analyzing")));
     try {
       const analysis = await post(`/api/actions/${name}/analyze`, { params: actionParams });
+      if (express && root.isConnected && skipsConfirm(analysis)) {
+        start(analysis);
+        return;
+      }
+      express = false;
       showConfirm(analysis);
     } catch (e) {
       fail(e);
@@ -246,8 +275,10 @@ export function renderAction(ctx, params) {
     // Un second clic pendant le démarrage ne doit ni relancer ni remplacer la vue
     if (starting) return;
     starting = true;
-    applyButton.disabled = true;
-    applyButton.textContent = t("action.starting");
+    if (applyButton) {
+      applyButton.disabled = true;
+      applyButton.textContent = t("action.starting");
+    }
     let jobId;
     try {
       jobId = (await post(`/api/actions/${name}/run`, { params: actionParams })).job_id;
@@ -256,6 +287,7 @@ export function renderAction(ctx, params) {
       return;
     }
     ctx.state.busy = true;
+    head.setRunning(true);
     const stepList = h("ol", { class: "steps", "aria-live": "polite" });
     const log = h("pre", { class: "log" });
     const logBox = h("details", { class: "log-box" }, h("summary", {}, t("action.log")), log);
@@ -276,11 +308,7 @@ export function renderAction(ctx, params) {
       finished = true;
       closeStream();
       noteBox.replaceChildren();
-      try {
-        await ctx.loadState();
-      } catch (e) {
-        // L'état sera relu au retour sur le tableau de bord
-      }
+      await head.refresh();
       if (status === "failed") {
         logBox.open = true;
         // Échec après écriture : la sauvegarde connue permet d'annuler tout de suite.
@@ -295,6 +323,12 @@ export function renderAction(ctx, params) {
         return;
       }
       notify(t("action.done"), "ok");
+      const lang = express ? mostToDo(summary) : null;
+      // Vue quittée entre-temps : ne pas ramener l'utilisateur ailleurs
+      if (lang && root.isConnected) {
+        ctx.navigate("translate", { lang, updated: { added: summary.added, backup_dir: summary.backup_dir } });
+        return;
+      }
       showSummary(result, summary || {}, analysis);
     };
 
@@ -403,6 +437,12 @@ export function renderAction(ctx, params) {
     }, t("result.undo"));
   }
 
+  // Langue où il reste le plus à traduire d'après le résumé, ou null
+  function mostToDo(summary) {
+    const todo = Object.entries((summary && summary.todo) || {}).filter(([, n]) => n > 0);
+    return todo.length ? todo.sort((a, b) => b[1] - a[1])[0][0] : null;
+  }
+
   // -- résumé --------------------------------------------------------------
 
   function showSummary(result, summary, analysis) {
@@ -419,7 +459,11 @@ export function renderAction(ctx, params) {
     const buttons = h("div", { class: "actions" });
     const best = todo.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
     const nextLang = best ? best[0] : summary.lang;
-    if (nextLang) {
+    // Étape du parcours : la suite mène à l'étape suivante ; outil : à la langue concernée
+    const proceed = place.step ? head.continueButton() : null;
+    if (proceed) {
+      buttons.append(proceed);
+    } else if (nextLang && !place.step) {
       buttons.append(h("button", {
         type: "button", class: "btn primary",
         onclick: () => ctx.navigate("translate", { lang: nextLang }),
