@@ -1340,7 +1340,7 @@ msgid "Enregistrer quand même"
 msgstr ""
 
 #: gui/api.py:158
-msgid "Le fichier a changé, rechargez"
+msgid "Rien n'a été écrit : le fichier a été modifié ailleurs depuis l'ouverture de cette page. Rechargez pour voir la version actuelle ; vos saisies seront conservées."
 msgstr ""
 
 #: gui/api.py:159

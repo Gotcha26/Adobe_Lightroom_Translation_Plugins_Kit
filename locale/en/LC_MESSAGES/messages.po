@@ -1345,8 +1345,8 @@ msgid "Enregistrer quand même"
 msgstr "Save anyway"
 
 #: gui/api.py:158
-msgid "Le fichier a changé, rechargez"
-msgstr "The file changed, reload it"
+msgid "Rien n'a été écrit : le fichier a été modifié ailleurs depuis l'ouverture de cette page. Rechargez pour voir la version actuelle ; vos saisies seront conservées."
+msgstr "Nothing was written: the file has been modified elsewhere since this page was opened. Reload to see the current version; what you typed will be kept."
 
 #: gui/api.py:159
 msgid "Recharger"

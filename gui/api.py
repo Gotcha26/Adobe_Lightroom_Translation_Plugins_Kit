@@ -291,7 +291,8 @@ UI_STRINGS = {
     "tr.progress.label": N_("Avancement"),
     "tr.save": N_("Enregistrer ({n} modifiées)"),
     "tr.save.force": N_("Enregistrer quand même"),
-    "tr.stale": N_("Le fichier a changé, rechargez"),
+    "tr.stale": N_("Rien n'a été écrit : le fichier a été modifié ailleurs depuis l'ouverture de cette page. "
+                   "Rechargez pour voir la version actuelle ; vos saisies seront conservées."),
     "tr.reload": N_("Recharger"),
     "tr.saved": N_("Enregistré · sauvegarde dans {dir}"),
     "tr.undo": N_("Annuler les modifications"),
