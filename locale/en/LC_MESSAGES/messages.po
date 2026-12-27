@@ -7382,12 +7382,108 @@ msgid "Fait entrer dans le plugin les textes triés « à traduire » et resynch
 msgstr "Brings the texts sorted as \"to translate\" into the plugin and resynchronises the translation files with the code."
 
 #: gui/api.py
-msgid "La plupart des textes du plugin sont reconnus sans aide et proposés d'office à la traduction. Ceux de cette page sont les cas incertains : selon la façon dont le code est écrit, une même expression est tantôt affichée à l'écran (à traduire), tantôt purement technique (faux positif). Malgré le soin apporté à l'extraction, une décision humaine reste nécessaire pour eux. Rien n'est remplacé tant que vous n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."
-msgstr "Most texts of the plugin are recognised without help and offered for translation automatically. Those on this page are the uncertain cases: depending on how the code is written, the same expression is sometimes shown on screen (to translate), sometimes purely technical (false positive). Despite the care put into the extraction, a human decision is still needed for them. Nothing is replaced until you choose \"Translate\". Decisions are saved in .i18n_kit.json."
+msgid "« Traduire » : le texte entrera dans les fichiers de langue. « Non » : il restera tel quel dans le code. Rien n'est remplacé avant l'étape suivante ; vos choix sont gardés dans .i18n_kit.json."
+msgstr "\"Translate\": the text will enter the language files. \"No\": it will stay as it is in the code. Nothing is replaced before the next step; your choices are kept in .i18n_kit.json."
 
 #: gui/api.py
 msgid "La plupart des textes sont reconnus d'office et proposés à la traduction. Pour quelques-uns, le code ne permet pas de savoir s'ils sont affichés à l'écran ou purement techniques : c'est vous qui tranchez."
 msgstr "Most texts are recognised automatically and offered for translation. For a few, the code does not tell whether they are shown on screen or purely technical: you decide."
+
+#: gui/api.py
+msgid "Préparer"
+msgstr "Prepare"
+
+#: gui/api.py
+msgid "Étapes du parcours"
+msgstr "Workflow steps"
+
+#: gui/api.py
+msgid "Étape {n} sur {total}"
+msgstr "Step {n} of {total}"
+
+#: gui/api.py
+msgid "{n} restant(s)"
+msgstr "{n} left"
+
+#: gui/api.py
+msgid "Continuer : {step} ›"
+msgstr "Continue: {step} ›"
+
+#: gui/api.py
+msgid "Outil avancé — hors parcours"
+msgstr "Advanced tool — outside the workflow"
+
+#: gui/api.py
+msgid "Hors parcours — quand vous voulez"
+msgstr "Outside the workflow — whenever you want"
+
+#: gui/api.py
+msgid "Ensuite : trier les textes incertains (étape 2)."
+msgstr "Next: sort the uncertain texts (step 2)."
+
+#: gui/api.py
+msgid "Ensuite : mettre à jour (étape 3) pour faire entrer vos choix dans le plugin."
+msgstr "Next: update (step 3) to bring your choices into the plugin."
+
+#: gui/api.py
+msgid "Ensuite : préparer le plugin (étape 1), vos choix y seront pris en compte."
+msgstr "Next: prepare the plugin (step 1), your choices will be taken into account."
+
+#: gui/api.py
+msgid "Ensuite : traduire les nouveaux textes (étape 4)."
+msgstr "Next: translate the new texts (step 4)."
+
+#: gui/api.py
+msgid "Écrivez, relisez et enregistrez les textes affichés par le plugin dans cette langue."
+msgstr "Write, review and save the texts the plugin shows in this language."
+
+#: gui/api.py
+msgid "Dernière étape : une fois enregistré, redémarrez Lightroom pour voir le résultat."
+msgstr "Last step: once saved, restart Lightroom to see the result."
+
+#: gui/api.py
+msgid "Prépare un nouveau fichier de langue, à remplir ensuite à l'étape 4 (Traduire)."
+msgstr "Prepares a new language file, to be filled in at step 4 (Translate)."
+
+#: gui/api.py
+msgid "Effet sur le plugin : un fichier de langue ajouté, le code n'est pas touché."
+msgstr "Effect on the plugin: one language file added, the code is left alone."
+
+#: gui/api.py
+msgid "Revient en arrière : remet les fichiers d'une sauvegarde faite par l'outil."
+msgstr "Goes back: puts back the files of a backup made by the tool."
+
+#: gui/api.py
+msgid "Effet sur le plugin : ses fichiers sont remplacés, après une copie de sûreté."
+msgstr "Effect on the plugin: its files are replaced, after a safety copy."
+
+#: gui/api.py
+msgid "Remet le code du plugin comme avant le premier passage de l'outil."
+msgstr "Puts the plugin code back as it was before the tool first ran."
+
+#: gui/api.py
+msgid "Effet sur le plugin : la localisation est retirée du code, après une copie de sûreté."
+msgstr "Effect on the plugin: the localization is removed from the code, after a safety copy."
+
+#: gui/api.py
+msgid "Supprime le dossier temporaire de l'outil pour libérer de la place."
+msgstr "Deletes the tool's temporary folder to free some space."
+
+#: gui/api.py
+msgid "Effet sur le plugin : ni le code ni les traductions ne changent, mais les sauvegardes sont perdues : plus de retour en arrière possible."
+msgstr "Effect on the plugin: neither the code nor the translations change, but the backups are lost: no going back afterwards."
+
+#: gui/api.py
+msgid "Montre ce qui a été ajouté, modifié ou retiré entre deux fichiers de langue."
+msgstr "Shows what was added, changed or removed between two language files."
+
+#: gui/api.py
+msgid "Montre les écarts entre deux langues installées."
+msgstr "Shows the differences between two installed languages."
+
+#: gui/api.py
+msgid "Effet sur le plugin : aucun, seul un rapport est écrit dans le dossier temporaire."
+msgstr "Effect on the plugin: none, only a report is written in the temporary folder."
 
 #: gui/api.py
 msgid "Ouvrir le fichier à cet endroit"

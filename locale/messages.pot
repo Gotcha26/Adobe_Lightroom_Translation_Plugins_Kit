@@ -7001,11 +7001,107 @@ msgid "Fait entrer dans le plugin les textes triés « à traduire » et resynch
 msgstr ""
 
 #: gui/api.py
-msgid "La plupart des textes du plugin sont reconnus sans aide et proposés d'office à la traduction. Ceux de cette page sont les cas incertains : selon la façon dont le code est écrit, une même expression est tantôt affichée à l'écran (à traduire), tantôt purement technique (faux positif). Malgré le soin apporté à l'extraction, une décision humaine reste nécessaire pour eux. Rien n'est remplacé tant que vous n'avez pas choisi « Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."
+msgid "« Traduire » : le texte entrera dans les fichiers de langue. « Non » : il restera tel quel dans le code. Rien n'est remplacé avant l'étape suivante ; vos choix sont gardés dans .i18n_kit.json."
 msgstr ""
 
 #: gui/api.py
 msgid "La plupart des textes sont reconnus d'office et proposés à la traduction. Pour quelques-uns, le code ne permet pas de savoir s'ils sont affichés à l'écran ou purement techniques : c'est vous qui tranchez."
+msgstr ""
+
+#: gui/api.py
+msgid "Préparer"
+msgstr ""
+
+#: gui/api.py
+msgid "Étapes du parcours"
+msgstr ""
+
+#: gui/api.py
+msgid "Étape {n} sur {total}"
+msgstr ""
+
+#: gui/api.py
+msgid "{n} restant(s)"
+msgstr ""
+
+#: gui/api.py
+msgid "Continuer : {step} ›"
+msgstr ""
+
+#: gui/api.py
+msgid "Outil avancé — hors parcours"
+msgstr ""
+
+#: gui/api.py
+msgid "Hors parcours — quand vous voulez"
+msgstr ""
+
+#: gui/api.py
+msgid "Ensuite : trier les textes incertains (étape 2)."
+msgstr ""
+
+#: gui/api.py
+msgid "Ensuite : mettre à jour (étape 3) pour faire entrer vos choix dans le plugin."
+msgstr ""
+
+#: gui/api.py
+msgid "Ensuite : préparer le plugin (étape 1), vos choix y seront pris en compte."
+msgstr ""
+
+#: gui/api.py
+msgid "Ensuite : traduire les nouveaux textes (étape 4)."
+msgstr ""
+
+#: gui/api.py
+msgid "Écrivez, relisez et enregistrez les textes affichés par le plugin dans cette langue."
+msgstr ""
+
+#: gui/api.py
+msgid "Dernière étape : une fois enregistré, redémarrez Lightroom pour voir le résultat."
+msgstr ""
+
+#: gui/api.py
+msgid "Prépare un nouveau fichier de langue, à remplir ensuite à l'étape 4 (Traduire)."
+msgstr ""
+
+#: gui/api.py
+msgid "Effet sur le plugin : un fichier de langue ajouté, le code n'est pas touché."
+msgstr ""
+
+#: gui/api.py
+msgid "Revient en arrière : remet les fichiers d'une sauvegarde faite par l'outil."
+msgstr ""
+
+#: gui/api.py
+msgid "Effet sur le plugin : ses fichiers sont remplacés, après une copie de sûreté."
+msgstr ""
+
+#: gui/api.py
+msgid "Remet le code du plugin comme avant le premier passage de l'outil."
+msgstr ""
+
+#: gui/api.py
+msgid "Effet sur le plugin : la localisation est retirée du code, après une copie de sûreté."
+msgstr ""
+
+#: gui/api.py
+msgid "Supprime le dossier temporaire de l'outil pour libérer de la place."
+msgstr ""
+
+#: gui/api.py
+msgid "Effet sur le plugin : ni le code ni les traductions ne changent, mais les sauvegardes sont perdues : plus de retour en arrière possible."
+msgstr ""
+
+#: gui/api.py
+msgid "Montre ce qui a été ajouté, modifié ou retiré entre deux fichiers de langue."
+msgstr ""
+
+#: gui/api.py
+msgid "Montre les écarts entre deux langues installées."
+msgstr ""
+
+#: gui/api.py
+msgid "Effet sur le plugin : aucun, seul un rapport est écrit dans le dossier temporaire."
 msgstr ""
 
 #: gui/api.py

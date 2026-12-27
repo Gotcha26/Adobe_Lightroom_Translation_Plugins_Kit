@@ -133,6 +133,34 @@ UI_STRINGS = {
     "update.reused": N_("{n} texte(s) trié(s) reprennent une traduction déjà présente : ils n'ajoutent rien "
                         "à traduire."),
     "step.label": N_("Étape {n}"),
+    # En-tête commun des écrans : parcours, place, suite ; outils hors parcours
+    "prepare.short": N_("Préparer"),
+    "path.label": N_("Étapes du parcours"),
+    "path.place": N_("Étape {n} sur {total}"),
+    "path.done": N_("terminé"),
+    "path.todo": N_("{n} restant(s)"),
+    "path.continue": N_("Continuer : {step} ›"),
+    "path.tool": N_("Outil avancé — hors parcours"),
+    "path.out_of_steps": N_("Hors parcours — quand vous voulez"),
+    "path.next.prepare": N_("Ensuite : trier les textes incertains (étape 2)."),
+    "path.next.review": N_("Ensuite : mettre à jour (étape 3) pour faire entrer vos choix dans le plugin."),
+    "path.next.review_prepare": N_("Ensuite : préparer le plugin (étape 1), vos choix y seront pris en compte."),
+    "path.next.update": N_("Ensuite : traduire les nouveaux textes (étape 4)."),
+    "path.desc.translate": N_("Écrivez, relisez et enregistrez les textes affichés par le plugin dans cette langue."),
+    "path.next.translate": N_("Dernière étape : une fois enregistré, redémarrez Lightroom pour voir le résultat."),
+    "tool.addlang": N_("Ajouter une langue"),
+    "tool.addlang.desc": N_("Prépare un nouveau fichier de langue, à remplir ensuite à l'étape 4 (Traduire)."),
+    "tool.addlang.effect": N_("Effet sur le plugin : un fichier de langue ajouté, le code n'est pas touché."),
+    "tool.restore.desc": N_("Revient en arrière : remet les fichiers d'une sauvegarde faite par l'outil."),
+    "tool.restore.effect": N_("Effet sur le plugin : ses fichiers sont remplacés, après une copie de sûreté."),
+    "tool.revert.desc": N_("Remet le code du plugin comme avant le premier passage de l'outil."),
+    "tool.revert.effect": N_("Effet sur le plugin : la localisation est retirée du code, après une copie de sûreté."),
+    "tool.clean.desc": N_("Supprime le dossier temporaire de l'outil pour libérer de la place."),
+    "tool.clean.effect": N_("Effet sur le plugin : ni le code ni les traductions ne changent, mais les "
+        "sauvegardes sont perdues : plus de retour en arrière possible."),
+    "tool.compare_versions.desc": N_("Montre ce qui a été ajouté, modifié ou retiré entre deux fichiers de langue."),
+    "tool.compare_langs.desc": N_("Montre les écarts entre deux langues installées."),
+    "tool.compare.effect": N_("Effet sur le plugin : aucun, seul un rapport est écrit dans le dossier temporaire."),
     "zone.filters": N_("Filtrer"),
     "zone.actions": N_("Actions"),
     "update.disabled": N_("Ce plugin n'est pas encore préparé : utilisez Préparer mon plugin"),
@@ -299,12 +327,8 @@ UI_STRINGS = {
     "review.desc": N_("La plupart des textes sont reconnus d'office et proposés à la traduction. Pour quelques-uns, "
                       "le code ne permet pas de savoir s'ils sont affichés à l'écran ou purement techniques : "
                       "c'est vous qui tranchez."),
-    "review.intro": N_("La plupart des textes du plugin sont reconnus sans aide et proposés d'office à la "
-                       "traduction. Ceux de cette page sont les cas incertains : selon la façon dont le code est "
-                       "écrit, une même expression est tantôt affichée à l'écran (à traduire), tantôt purement "
-                       "technique (faux positif). Malgré le soin apporté à l'extraction, une décision humaine "
-                       "reste nécessaire pour eux. Rien n'est remplacé tant que vous n'avez pas choisi "
-                       "« Traduire ». Les décisions sont enregistrées dans .i18n_kit.json."),
+    "review.intro": N_("« Traduire » : le texte entrera dans les fichiers de langue. « Non » : il restera tel quel dans le code. "
+                       "Rien n'est remplacé avant l'étape suivante ; vos choix sont gardés dans .i18n_kit.json."),
     "review.open": N_("Trier ces textes"),
     "review.count": N_("{n} texte(s) à décider"),
     "review.none": N_("Aucun texte à trier."),

@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Extractor: texts the code reads back are auto-ignored, with their reason: a variable searched for in another text (`string.find(reply, disabledMsg)`), a value compared word for word under the same name (`r.state == "Not connected"`), a function argument used as a search text. Translating them would break the plugin, so this also applies in the recognised contexts (`label =`, `statusMsg =`…); a "Translate" decision still wins. A local variable that only goes to the log is auto-ignored too
 
+- GUI: every screen now says where you are and what it is for. A common header shows the four steps (current one, ✓ when nothing is left to do, number of remaining texts, click to open), "Step 3 of 4", the purpose of the screen and what comes next. Tools outside the workflow say so, with their effect on the plugin. A "Continue: … ›" button leads to the next step at the end of an action or of the sorting
+
 ### Changed
 - Extractor: a short word between two values (`n .. " of " .. total`, `size .. " MB"`) is no longer dropped silently by the minimal length: it is extracted in the recognised contexts and listed to review elsewhere. Values without a space (`"rb"`, `"ok"`) and single letters (`" x "`) are still ignored
 - Extractor and GUI: an argument stored in a status field (`callStatus.statusMsg = msg`) is no longer presented as "shown"; the page says "display not proven"
