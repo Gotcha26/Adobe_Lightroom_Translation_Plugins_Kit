@@ -491,6 +491,7 @@ title = LOC "$$$/App/Title=Title"  -- ✗ Déjà localisé
 
 -- Chaînes trop courtes
 x = "OK"                         -- ✗ Ignoré si min_length > 2
+x = n .. " of " .. total         -- ✓ Gardé : mot isolé entre deux valeurs, avec ses espaces
 
 -- Identifiants techniques
 color = "red"                    -- ✗ Ignoré (snake_case, minuscules)

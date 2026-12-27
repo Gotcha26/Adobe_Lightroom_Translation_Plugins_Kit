@@ -491,6 +491,7 @@ title = LOC "$$$/App/Title=Title"  -- ✗ Already localized
 
 -- Strings too short
 x = "OK"                         -- ✗ Ignored if min_length > 2
+x = n .. " of " .. total         -- ✓ Kept: single word between two values, with its spaces
 
 -- Technical identifiers
 color = "red"                    -- ✗ Ignored (snake_case, lowercase)

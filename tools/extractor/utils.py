@@ -543,6 +543,18 @@ def literal_owner(text: str, start: int) -> Tuple[str | None, int | None]:
     return ui_slot(text, start)
 
 
+def is_joining_word(text: str, line: str, start: int, end: int) -> bool:
+    """
+    Vrai si le littéral line[start:end] (texte réel text) est un mot isolé d'une phrase
+    concaténée : `n .. " of " .. total`, `size .. " MB"`. Il est gardé même sous la longueur
+    minimale : une valeur technique courte ("rb", "ok") n'a jamais d'espace autour. Une lettre
+    seule (`w .. " x " .. h`, `n .. " s"`) est un signe ou une unité, pas un mot.
+    """
+    word = text.strip()
+    return (len(word) >= 2 and word.isalpha() and text != word
+            and (line[:start].rstrip().endswith('..') or line[end:].lstrip().startswith('..')))
+
+
 def is_table_index(text: str, start: int, end: int) -> bool:
     """Vrai si le littéral text[start:end] est un index de table : t["k"], { ["k"] = … }."""
     return text[:start].rstrip().endswith('[') and text[end:].lstrip().startswith(']')

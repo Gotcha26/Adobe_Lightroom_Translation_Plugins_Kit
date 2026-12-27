@@ -40,7 +40,7 @@ from .utils import (
     extract_spacing, extract_all_string_literals, is_line_concatenated,
     extract_suffix, is_technical_string, generate_loc_key, generate_replacement_code,
     is_in_technical_context, is_non_ui_position, unescape_lua_string, has_undecoded_escape,
-    is_button_label,
+    is_button_label, is_joining_word,
     find_literal_positions, log_call_spans, blank_spans, non_code_spans
 )
 from .value_use import ValueIndex
@@ -257,6 +257,10 @@ class LocalizableStringExtractor:
         return (has_undecoded_escape(real_text)
                 or is_technical_string(real_text, line_context,
                                        self.button_rules if button else self.rules))
+
+    def _too_short(self, text: str, line: str, start: int, end: int) -> bool:
+        """Vrai sous la longueur minimale, sauf mot isolé d'une phrase concaténée (« of »)."""
+        return len(text.strip()) < self.min_length and not is_joining_word(text, line, start, end)
 
     def _decided_ignore(self, original_text: str, rel_path: str) -> bool:
         """Vrai (et compté) si une décision « Ne pas traduire » vise ce littéral (forme source)."""
@@ -583,7 +587,7 @@ class LocalizableStringExtractor:
             if pattern is not None:
                 # Une décision vise (texte, fichier) : ses autres occurrences en
                 # index de table ou en argument technique restent intouchées
-                if (len(original_text.strip()) < self.min_length
+                if (self._too_short(original_text, combined, start, end)
                         or is_non_ui_position(window, w_start, w_end)
                         or is_table_index(window, w_start, w_end) or is_technical_owner(owner)
                         or self._is_ignored_text(real_text, tech_line)):
@@ -601,7 +605,7 @@ class LocalizableStringExtractor:
             if (is_non_ui_position(window, w_start, w_end) or is_table_index(window, w_start, w_end)
                     or is_technical_owner(owner) or tech_line is not None
                     or self._is_ignored_text(real_text, None)
-                    or len(real_text.strip()) < self.min_length
+                    or self._too_short(real_text, combined, start, end)
                     or not any(ch.isalpha() for ch in real_text)):
                 self.stats.technical_ignored += 1
                 continue
@@ -667,7 +671,7 @@ class LocalizableStringExtractor:
             occurrence = occurrences.get((original_text, quote), 0)
             occurrences[(original_text, quote)] = occurrence + 1
 
-            if len(original_text.strip()) < self.min_length:
+            if self._too_short(original_text, combined, start_pos, end_pos):
                 continue
 
             if self._decided_ignore(original_text, rel_path):
@@ -754,7 +758,7 @@ class LocalizableStringExtractor:
         # Filtrer les chaînes valides
         valid_members = []
         for original_text, start_pos, end_pos in non_localized:
-            if len(original_text.strip()) < self.min_length:
+            if self._too_short(original_text, line, start_pos, end_pos):
                 continue
 
             if self._decided_ignore(original_text, rel_path):
@@ -814,7 +818,8 @@ class LocalizableStringExtractor:
         # ÉTAPE 1: Extraire les espaces de formatage (sur le texte réel)
         clean_text, leading, trailing = extract_spacing(unescape_lua_string(original_text))
 
-        if len(clean_text) < self.min_length:
+        # Mot isolé (« of ») : déjà admis par _too_short malgré sa longueur
+        if len(clean_text) < self.min_length and not (clean_text.isalpha() and leading + trailing):
             return None
 
         # ÉTAPE 2: Extraire les suffixes communs
