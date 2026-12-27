@@ -762,7 +762,7 @@ msgid "Préparer le plugin"
 msgstr ""
 
 #: gui/actions.py:134 gui/actions.py:171 gui/api.py:54
-msgid "Ce plugin est déjà préparé : utilisez Mettre à jour"
+msgid "Ce plugin est déjà préparé"
 msgstr ""
 
 #: gui/actions.py:137

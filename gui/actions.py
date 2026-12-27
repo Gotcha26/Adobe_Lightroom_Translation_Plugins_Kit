@@ -175,7 +175,7 @@ def _analyze_prepare(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any]
     if is_prepared(plugin_path):
         return {"title": title, "lines": [], "backup_dir": None,
                 "details": {"files": [], "added": [], "changed": []}, "allowed": False,
-                "reason": _("Ce plugin est déjà préparé : utilisez Mettre à jour")}
+                "reason": _("Ce plugin est déjà préparé")}
     data = _dry_run(plugin_path, compare=False)
     lines = [
         _("{n} textes extraits dans {m} fichiers Lua").format(n=data["strings"], m=len(data["files"])),
@@ -222,7 +222,7 @@ def _analyze_autosync(plugin_path: str, params: Optional[Dict]) -> Dict[str, Any
 
 def _runner_prepare(plugin_path: str, params: Optional[Dict]) -> Callable[[JobContext], Dict]:
     if is_prepared(plugin_path):
-        raise NotAllowed(_("Ce plugin est déjà préparé : utilisez Mettre à jour"))
+        raise NotAllowed(_("Ce plugin est déjà préparé"))
 
     def run(ctx: JobContext) -> Dict:
         from tools.applicator.main import process_plugin_directory

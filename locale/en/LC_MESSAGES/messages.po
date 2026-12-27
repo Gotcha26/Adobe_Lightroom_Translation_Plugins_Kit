@@ -762,8 +762,8 @@ msgid "Préparer le plugin"
 msgstr "Prepare the plugin"
 
 #: gui/actions.py:134 gui/actions.py:171 gui/api.py:54
-msgid "Ce plugin est déjà préparé : utilisez Mettre à jour"
-msgstr "This plugin is already prepared: use Update"
+msgid "Ce plugin est déjà préparé"
+msgstr "This plugin is already prepared"
 
 #: gui/actions.py:137
 #, python-brace-format

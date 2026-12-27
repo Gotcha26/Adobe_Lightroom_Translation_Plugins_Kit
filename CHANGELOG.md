@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Extractor and GUI: an argument stored in a status field (`callStatus.statusMsg = msg`) is no longer presented as "shown"; the page says "display not proven"
 - GUI: no "Always / Never translate" button on the functions of the Lua library (`string.format`, `table.insert`…), which receive both messages and technical values
+- GUI: on the sorting page, the "Always / Never translate" buttons are aligned on the right; the Prepare tile only says that the plugin is already prepared
 
 ### Fixed
 - Extractor: a parameter concatenated without a space (`"Error: "..msg`) was not seen as used, and a displayed text could be auto-ignored as "unused"

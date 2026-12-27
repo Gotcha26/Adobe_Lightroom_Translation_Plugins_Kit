@@ -119,7 +119,7 @@ UI_STRINGS = {
     "app.title": N_("Lightroom Translation Kit"),
     "prepare.title": N_("Préparer mon plugin"),
     "prepare.desc": N_("Rend le plugin traduisible : extraction des textes et remplacement dans le code."),
-    "prepare.done": N_("Ce plugin est déjà préparé : utilisez Mettre à jour"),
+    "prepare.done": N_("Ce plugin est déjà préparé"),
     "prepare.options": N_("Options"),
     "prepare.exclude": N_("Fichiers Lua à exclure (séparés par des virgules)"),
     "prepare.min_length": N_("Longueur minimale d'un texte extrait"),

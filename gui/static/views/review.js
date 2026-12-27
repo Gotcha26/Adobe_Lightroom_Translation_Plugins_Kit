@@ -499,7 +499,6 @@ export function renderReview(ctx) {
   // fonction de Lua (string.format, table.insert…), aucune règle : elle reçoit à la fois de vrais
   // messages et des valeurs techniques, ses textes se décident un par un
   function ruleButtons(fnRule, ids, disabled) {
-    if (fnRule.generic) return h("span", { class: "muted" }, " ", t("review.fn.generic"));
     const off = disabled || !fnRule.pending;
     const never = h("button", {
       type: "button", class: fnRule.defined ? "btn small primary" : "btn small", disabled: off,
@@ -520,7 +519,7 @@ export function renderReview(ctx) {
     const fnRule = group.rule;
     const ids = group.rows.map((row) => row.key);
     const head = h("tr", { class: "rv-group" },
-      h("td", { colspan: String(COLUMNS) },
+      h("td", { colspan: String(COLUMNS) }, h("div", { class: "rv-group-line" }, h("span", {},
         h("button", {
           type: "button", class: "rv-group-toggle", "aria-expanded": String(!closed),
           onclick: () => {
@@ -532,9 +531,10 @@ export function renderReview(ctx) {
         h("span", { class: "muted" }, " — ", fmt(t("review.fn.progress"), { n: group.pending, total: group.total })),
         fnRule && fnRule.usage && fnRule.usage.kind === "ui" && h("span", { class: "rv-proof" },
           fmt(t("review.fn.shown"), { where: `${fnRule.usage.file}:${fnRule.usage.line}` })),
-        fnRule && fnRule.usage && fnRule.usage.why === "stored" && h("span", { class: "muted" }, " ",
+        fnRule && fnRule.usage && fnRule.usage.why === "stored" && h("span", { class: "muted" }, " — ",
           fmt(t("review.fn.stored"), { where: `${fnRule.usage.file}:${fnRule.usage.line}` })),
-        fnRule && ruleButtons(fnRule, ids, disabled)));
+        fnRule && fnRule.generic && h("span", { class: "muted" }, " — ", t("review.fn.generic"))),
+        fnRule && !fnRule.generic && ruleButtons(fnRule, ids, disabled))));
     if (closed) return [head];
     return [head, ...group.rows.flatMap((row) => rowLines(row, disabled))];
   }
