@@ -89,13 +89,23 @@ def owner_reason(owner: Optional[str]) -> Optional[str]:
     return "system" if owner and _SYSTEM_OWNER.match(owner) else None
 
 
+def is_generic_owner(owner: Optional[str]) -> bool:
+    """Vrai pour une fonction de la bibliothèque de Lua (string.format, table.insert…)."""
+    return bool(owner and _GENERIC_OWNER.match(owner))
+
+
+def word_pattern(name: str) -> re.Pattern:
+    """Variable name comme mot entier : ni `x.name`, ni `x:name`, mais bien `"texte"..name`."""
+    return re.compile(r'(?:(?<![\w.:])|(?<=\.\.))' + re.escape(name) + r'\b')
+
+
 # -- lecture des fonctions du plugin ---------------------------------------------
 
 @dataclass(frozen=True)
 class ArgVerdict:
     """Ce que fait une fonction du plugin de son argument de rang donné."""
     kind: str                 # "technical" | "ui" | "unknown"
-    why: str                  # "log" | "compare" | "unused" | "ui" | "nodef" | "other"
+    why: str                  # "log" | "compare" | "unused" | "search" | "ui" | "stored" | "nodef" | "other"
     file: Optional[str]       # fichier (relatif, '/') de la preuve : usage décisif ou définition
     line: Optional[int]
     function: str             # fonction dont le paramètre décide (après transmission éventuelle)
@@ -114,6 +124,17 @@ _REQUEST_PARAM = re.compile(r'\bname\s*=.*\bvalue\s*=')
 _CALLEE = re.compile(r'([A-Za-z_][\w.:]*)\s*$')
 # Appels transparents : on regarde l'appel qui les contient
 _TRANSPARENT = {"tostring"}
+# Appel dont un argument est cherché dans un texte : string.find(s, x) ou s:find(x)
+_SEARCH_CALLEE = re.compile(r'(\bstring\s*\.|:)\s*(?:find|match|gmatch|gsub)\s*$')
+_CASE_CALLEE = re.compile(r'\b(?:string\s*\.\s*(?:lower|upper)|tostring)\s*$')
+# Champs qui rangent une valeur sans l'afficher : statut d'un appel, valeur d'un réglage. Ce qui
+# est rangé là est peut-être affiché plus loin, ou seulement journalisé : ce n'est pas une preuve
+_STORED_FIELDS = {"statusMsg", "message", "info", "label", "value"}
+# Fonctions de la bibliothèque de Lua : elles servent à tout, un même argument reçoit des textes
+# affichés et des valeurs techniques. Aucune règle « toujours » / « jamais » n'y a de sens
+_GENERIC_OWNER = re.compile(
+    r'^(?:(?:string|table)\.\w+|tostring|tonumber|type|print|pairs|ipairs|select|unpack|assert'
+    r'|rawget|rawset|rawequal|setmetatable|getmetatable|pcall|xpcall)$')
 _MAX_DEPTH = 2
 
 
@@ -178,6 +199,19 @@ class FunctionIndex:
                 continue
         return cls(sources)
 
+    def files(self) -> List[str]:
+        """Fichiers lus (relatifs au plugin, séparateur '/')."""
+        return list(self._plain)
+
+    def code(self, file: str) -> Tuple[List[str], List[str]]:
+        """(code sans commentaires, code sans commentaires ni littéraux) d'un fichier, par ligne."""
+        return self._plain.get(file, []), self._masked.get(file, [])
+
+    def classify_use(self, start: int, end: int, masked: str, spans: List[Tuple[int, int]],
+                     file: str) -> Tuple[str, Optional[ArgVerdict]]:
+        """Classe l'usage d'une variable, hors de toute fonction suivie (voir _classify)."""
+        return self._classify(start, end, masked, spans, file, set(), 0)
+
     def _resolve(self, owner: Optional[str], file: Optional[str]) -> Optional[_Definition]:
         """
         Définition visible depuis file pour le nom complet owner, ou None (absente, ambiguë).
@@ -224,7 +258,7 @@ class FunctionIndex:
         if body is None:
             return ArgVerdict("unknown", "other", d.file, d.line, owner)
         name = d.params[rank]
-        word = re.compile(r'(?<![\w.:])' + re.escape(name) + r'\b')
+        word = word_pattern(name)
         # Paramètre réaffecté ou masqué (`nom = …`, `local nom`) : il ne porte plus forcément le
         # texte. Un champ de table `nom = nom,` (virgule finale) n'est pas une réaffectation.
         reassigned = re.compile(r'^\s*(?:local\s+' + re.escape(name) + r'\b|' + re.escape(name)
@@ -244,14 +278,22 @@ class FunctionIndex:
                              + (line_no,))
         if not found:
             return ArgVerdict("technical", "unused", d.file, d.line, owner)
+        # Texte cherché dans un autre : le traduire fausserait la recherche, même s'il est aussi affiché
+        for cls, sub, line_no in found:
+            if cls == "search":
+                return ArgVerdict("technical", "search", d.file, line_no, owner)
+            if sub and sub.why == "search":
+                return sub
         for cls, sub, line_no in found:
             if cls == "ui" or (sub and sub.kind == "ui"):
                 return sub if sub and sub.kind == "ui" else ArgVerdict("ui", "ui", d.file, line_no, owner)
         unsure = [(cls, sub, n) for cls, sub, n in found
                   if not (cls in ("log", "compare") or (sub and sub.kind == "technical"))]
         if unsure:
-            _cls, sub, line_no = unsure[0]
-            return ArgVerdict("unknown", "other", d.file, line_no, owner)
+            line_no = next((n for c, _s, n in unsure if c == "stored"), None)
+            if line_no is not None:
+                return ArgVerdict("unknown", "stored", d.file, line_no, owner)
+            return ArgVerdict("unknown", "other", d.file, unsure[0][2], owner)
         cls, sub, line_no = found[0]
         if sub:
             return sub
@@ -278,24 +320,59 @@ class FunctionIndex:
 
     def _classify(self, start: int, end: int, masked: str, spans: List[Tuple[int, int]], file: str,
                   seen: Set[Tuple[str, int]], depth: int) -> Tuple[str, Optional[ArgVerdict]]:
-        """Classe un usage : (« log » | « compare » | « ui » | « call » | « other », verdict transmis)."""
+        """
+        Classe un usage : (« log » | « search » | « compare » | « ui » | « stored » | « call » |
+        « other », verdict transmis).
+        """
         if any(a <= start < b for a, b in spans) or _inside_call(masked, start, _PRINT):
             return "log", None
+        if _is_searched(masked, start):
+            return "search", None
         before, after = masked[:start].rstrip(), masked[end:].lstrip()
         if before.endswith(("==", "~=")) or after.startswith(("==", "~=")):
             return "compare", None
         # Paramètre de requête ({ name = …, value = … }) ou contexte HTTP : « value = » n'y est
         # pas un champ affiché
         request = _REQUEST_PARAM.search(masked) or is_in_technical_context(masked)
-        if not request and (_LOC.search(masked)
-                            or any(pattern.search(masked) for _name, pattern in UI_CONTEXT_PATTERNS)):
+        contexts = set() if request else {name for name, pattern in UI_CONTEXT_PATTERNS if pattern.search(masked)}
+        if not request and (_LOC.search(masked) or contexts - _STORED_FIELDS):
             return "ui", None
+        if contexts:
+            return "stored", None
         call = _enclosing_call(masked, start)
         while call and call[0] in _TRANSPARENT:
             call = _enclosing_call(masked, call[2])
         if call and self.defined(call[0], file):
             return "call", self._verdict(call[0], call[1], file, seen, depth + 1)
         return "other", None
+
+
+def _is_searched(masked: str, pos: int) -> bool:
+    """Vrai si la valeur en pos est le texte cherché : string.find(s, x), s:find(x:lower())…"""
+    while True:
+        level, commas = 0, 0
+        for i in range(pos - 1, -1, -1):
+            ch = masked[i]
+            if ch in ")]}":
+                level += 1
+            elif ch in "([{" and level:
+                level -= 1
+            elif ch in "[{":
+                return False
+            elif ch == "(":
+                break
+            elif ch == "," and not level:
+                commas += 1
+        else:
+            return False
+        before = masked[:i]
+        m = _SEARCH_CALLEE.search(before)
+        if m:
+            return commas == (0 if m.group(1) == ":" else 1)
+        case = _CASE_CALLEE.search(before)
+        if not case:
+            return False
+        pos = case.start()
 
 
 def _enclosing_call(masked: str, pos: int) -> Optional[Tuple[str, int, int]]:

@@ -37,7 +37,7 @@ const COLUMNS = 6;
 // Raison lisible d'un écart d'office (mêmes libellés que le rapport d'extraction)
 function reasonText(reason) {
   const where = `${reason.file}:${reason.line}`;
-  if (["log", "compare", "unused"].includes(reason.kind)) {
+  if (["log", "compare", "unused", "search", "var_log", "var_compare"].includes(reason.kind)) {
     return fmt(t(`review.reason.${reason.kind}`), { fn: reason.function, where });
   }
   return t(`review.reason.${reason.kind}`);
@@ -495,8 +495,9 @@ export function renderReview(ctx) {
   }
 
   // Règles d'une fonction. Prudence : pour une fonction du plugin, « Ne jamais traduire » est le
-  // bouton principal ; pour une fonction de Lua ou du SDK (string.format…), aucun bouton n'est
-  // mis en avant : une règle y viserait d'un coup des dizaines de vrais messages
+  // bouton principal ; pour une fonction du SDK, aucun bouton n'est mis en avant. Pour une
+  // fonction de Lua (string.format, table.insert…), aucune règle : elle reçoit à la fois de vrais
+  // messages et des valeurs techniques, ses textes se décident un par un
   function ruleButtons(fnRule, ids, disabled) {
     const off = disabled || !fnRule.pending;
     const never = h("button", {
@@ -518,7 +519,7 @@ export function renderReview(ctx) {
     const fnRule = group.rule;
     const ids = group.rows.map((row) => row.key);
     const head = h("tr", { class: "rv-group" },
-      h("td", { colspan: String(COLUMNS) },
+      h("td", { colspan: String(COLUMNS) }, h("div", { class: "rv-group-line" }, h("span", {},
         h("button", {
           type: "button", class: "rv-group-toggle", "aria-expanded": String(!closed),
           onclick: () => {
@@ -530,7 +531,10 @@ export function renderReview(ctx) {
         h("span", { class: "muted" }, " — ", fmt(t("review.fn.progress"), { n: group.pending, total: group.total })),
         fnRule && fnRule.usage && fnRule.usage.kind === "ui" && h("span", { class: "rv-proof" },
           fmt(t("review.fn.shown"), { where: `${fnRule.usage.file}:${fnRule.usage.line}` })),
-        fnRule && ruleButtons(fnRule, ids, disabled)));
+        fnRule && fnRule.usage && fnRule.usage.why === "stored" && h("span", { class: "muted" }, " — ",
+          fmt(t("review.fn.stored"), { where: `${fnRule.usage.file}:${fnRule.usage.line}` })),
+        fnRule && fnRule.generic && h("span", { class: "muted" }, " — ", t("review.fn.generic"))),
+        fnRule && !fnRule.generic && ruleButtons(fnRule, ids, disabled))));
     if (closed) return [head];
     return [head, ...group.rows.flatMap((row) => rowLines(row, disabled))];
   }

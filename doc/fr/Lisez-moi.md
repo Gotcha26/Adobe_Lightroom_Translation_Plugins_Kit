@@ -429,11 +429,14 @@ Raccourcis clavier (hors champ de saisie ; `?` ou le bouton « Raccourcis clavie
 | / | Aller à la recherche |
 | ? | Afficher / masquer l'aide |
 
-**Écartés d'office** : un texte qui serait à vérifier mais qui ne peut pas être affiché n'arrive pas dans la liste. Trois sortes de preuves :
+**Écartés d'office** : un texte qui serait à vérifier mais qui ne peut pas être affiché n'arrive pas dans la liste. Quatre sortes de preuves :
 
 - sa forme : format sans mot (`%.1f`, `%%%02X`, format de date `%Y-%m-%d %H:%M`), identifiant avec `_` (`LR_size_maxWidth`), chemin ou gabarit d'adresse (`C:/Program Files/…`, `%s/picture.php?/%s`), type de fichier (`video/mp4`), ligne de commande (` --log-file "`, ` 2>nul`, `winget install …`), gabarit (`{{title}}`, `<nil>`), ordre de tri SQL (`rank ASC`) ;
 - un argument d'une fonction système de Lua (`os.date`, `os.getenv`, `io.open`…) ;
-- la fonction du plugin qui le reçoit : l'outil lit sa définition et suit l'argument ; s'il ne sert qu'au journal (`log:info`…), qu'à une comparaison (`value == mode`) ou à rien, le texte est écarté. La fonction est retrouvée par son nom exact (`utils.handleError`) ; un appel par `self:` ou par un alias laisse le texte à vérifier.
+- la fonction du plugin qui le reçoit : l'outil lit sa définition et suit l'argument ; s'il ne sert qu'au journal (`log:info`…), qu'à une comparaison (`value == mode`) ou à rien, le texte est écarté. La fonction est retrouvée par son nom exact (`utils.handleError`) ; un appel par `self:` ou par un alias laisse le texte à vérifier ;
+- ce que le code fait de la variable ou du champ qui porte le texte : il est **recherché** dans une réponse (`local msg = "Comments are disabled"` puis `string.find(reponse, msg)`), **comparé mot pour mot** (`r.state = "Not connected"` puis `r.state == "Not connected"`), ou n'est écrit que dans le journal. Traduire un texte recherché ou comparé casserait le plugin : il est écarté même s'il est aussi affiché, et même dans un contexte reconnu (`label =`, `statusMsg =`…).
+
+Un argument seulement rangé dans un champ (`callStatus.statusMsg = msg`) n'est pas une preuve d'affichage : la page l'indique (« affichage non prouvé ») et laisse le texte à vérifier. Les fonctions de Lua (`string.format`, `table.insert`…) n'ont pas de bouton « Toujours / Ne jamais traduire » : elles reçoivent à la fois des messages et des valeurs techniques, leurs textes se décident un par un.
 
 La page annonce leur nombre sous l'introduction, et le filtre Décision « Écartés d'office » les montre, grisés, avec leur raison (« argument de PiwigoAPI.withTokenRetry : journal seulement (PiwigoAPI.lua:2441) »). **Traduire** sur une de ces lignes rattrape une erreur : la décision l'emporte sur l'écart. Le rapport d'extraction les liste aussi (section « ÉCARTÉS D'OFFICE »).
 

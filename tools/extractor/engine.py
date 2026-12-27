@@ -40,9 +40,10 @@ from .utils import (
     extract_spacing, extract_all_string_literals, is_line_concatenated,
     extract_suffix, is_technical_string, generate_loc_key, generate_replacement_code,
     is_in_technical_context, is_non_ui_position, unescape_lua_string, has_undecoded_escape,
-    is_button_label,
+    is_button_label, is_joining_word,
     find_literal_positions, log_call_spans, blank_spans, non_code_spans
 )
+from .value_use import ValueIndex
 
 
 # Appel LOC déjà posé, avec ou sans parenthèses : LOC "$$$/Clé=valeur" ou
@@ -219,6 +220,8 @@ class LocalizableStringExtractor:
         self.auto_ignored: List[ReviewItem] = []
         # Fonctions du plugin (construit par extract_all ; vide pour extract_from_file seul)
         self.functions = FunctionIndex({})
+        # Usages des variables et champs qui portent un texte (idem)
+        self.values = ValueIndex(self.functions)
 
         # Contexte multi-ligne
         self.multi_line_ctx = MultiLineContext()
@@ -254,6 +257,10 @@ class LocalizableStringExtractor:
         return (has_undecoded_escape(real_text)
                 or is_technical_string(real_text, line_context,
                                        self.button_rules if button else self.rules))
+
+    def _too_short(self, text: str, line: str, start: int, end: int) -> bool:
+        """Vrai sous la longueur minimale, sauf mot isolé d'une phrase concaténée (« of »)."""
+        return len(text.strip()) < self.min_length and not is_joining_word(text, line, start, end)
 
     def _decided_ignore(self, original_text: str, rel_path: str) -> bool:
         """Vrai (et compté) si une décision « Ne pas traduire » vise ce littéral (forme source)."""
@@ -456,7 +463,7 @@ class LocalizableStringExtractor:
         return extracted
 
     def _auto_reason(self, text: str, owner: Optional[str], arg: Optional[int],
-                     rel_path: str) -> Optional[Dict[str, Any]]:
+                     rel_path: str, line_num: int) -> Optional[Dict[str, Any]]:
         """Raison d'un écart d'office (voir auto_ignore.py), ou None si le texte reste à vérifier."""
         kind = form_reason(text)
         if kind is not None:
@@ -468,7 +475,32 @@ class LocalizableStringExtractor:
             if verdict.kind == "technical":
                 return {"kind": verdict.why, "function": verdict.function,
                         "file": verdict.file, "line": verdict.line}
+        if owner and arg is None:
+            return self.values.reason(text, owner, rel_path, line_num)
         return None
+
+    def _reread_by_code(self, original_text: str, line: str, start: int, rel_path: str,
+                        line_num: int, column: Optional[int], line_content: str) -> bool:
+        """
+        Vrai (et noté comme écarté d'office) si un texte d'un contexte sûr est relu par le code :
+        `local label = "x"` puis `s:find(label)`, `statusMsg = "x"` puis `r.statusMsg == "x"`.
+        Une décision « Traduire » l'emporte.
+        """
+        owner, arg = literal_owner(line, start)
+        if owner is None or arg is not None:
+            return False
+        rel, text = normalize_rel_path(rel_path), unescape_lua_string(original_text)
+        if decision_matches(self.rules.review_translate, text, rel):
+            return False
+        reason = self.values.reason(text, owner, rel, line_num)
+        if reason is None:
+            return False
+        self.auto_ignored.append(ReviewItem(
+            file_path=rel, line_num=line_num, column=column, quote=line[start],
+            original_text=original_text, text=text, line_content=line_content,
+            owner=owner, arg=None, decision="auto", reason=reason))
+        self.stats.auto_ignored += 1
+        return True
 
     def _classify_statement(self, ctx: MultiLineContext, rel_path: str, file_name: str,
                             handled_lines: set) -> bool:
@@ -555,7 +587,7 @@ class LocalizableStringExtractor:
             if pattern is not None:
                 # Une décision vise (texte, fichier) : ses autres occurrences en
                 # index de table ou en argument technique restent intouchées
-                if (len(original_text.strip()) < self.min_length
+                if (self._too_short(original_text, combined, start, end)
                         or is_non_ui_position(window, w_start, w_end)
                         or is_table_index(window, w_start, w_end) or is_technical_owner(owner)
                         or self._is_ignored_text(real_text, tech_line)):
@@ -573,14 +605,14 @@ class LocalizableStringExtractor:
             if (is_non_ui_position(window, w_start, w_end) or is_table_index(window, w_start, w_end)
                     or is_technical_owner(owner) or tech_line is not None
                     or self._is_ignored_text(real_text, None)
-                    or len(real_text.strip()) < self.min_length
+                    or self._too_short(real_text, combined, start, end)
                     or not any(ch.isalpha() for ch in real_text)):
                 self.stats.technical_ignored += 1
                 continue
 
             # 5. Écart d'office : forme technique, ou argument qu'une fonction du plugin ne sert
             # qu'au journal, à une comparaison ou à rien (#51). Visible et rattrapable
-            reason = self._auto_reason(real_text, owner, arg, rel)
+            reason = self._auto_reason(real_text, owner, arg, rel, line_num)
             if reason is not None:
                 self.auto_ignored.append(ReviewItem(
                     file_path=rel, line_num=line_num, column=column, quote=quote,
@@ -639,7 +671,7 @@ class LocalizableStringExtractor:
             occurrence = occurrences.get((original_text, quote), 0)
             occurrences[(original_text, quote)] = occurrence + 1
 
-            if len(original_text.strip()) < self.min_length:
+            if self._too_short(original_text, combined, start_pos, end_pos):
                 continue
 
             if self._decided_ignore(original_text, rel_path):
@@ -665,6 +697,10 @@ class LocalizableStringExtractor:
                 actual_line_content = source.strip()
                 if position is not None:
                     column = position - (len(source) - len(source.lstrip()))
+
+            if self._reread_by_code(original_text, combined, start_pos, rel_path,
+                                    actual_line_num, column, actual_line_content):
+                continue
 
             entry = self._create_entry(
                 original_text, actual_line_content, rel_path, file_name,
@@ -722,7 +758,7 @@ class LocalizableStringExtractor:
         # Filtrer les chaînes valides
         valid_members = []
         for original_text, start_pos, end_pos in non_localized:
-            if len(original_text.strip()) < self.min_length:
+            if self._too_short(original_text, line, start_pos, end_pos):
                 continue
 
             if self._decided_ignore(original_text, rel_path):
@@ -733,6 +769,10 @@ class LocalizableStringExtractor:
                                              line if is_tech_context else None,
                                              is_button_label(line, start_pos))):
                 self.stats.technical_ignored += 1
+                continue
+
+            if self._reread_by_code(original_text, line, start_pos, rel_path,
+                                    line_num, start_pos - indent, line_stripped):
                 continue
 
             valid_members.append((original_text, start_pos, end_pos))
@@ -778,13 +818,17 @@ class LocalizableStringExtractor:
         # ÉTAPE 1: Extraire les espaces de formatage (sur le texte réel)
         clean_text, leading, trailing = extract_spacing(unescape_lua_string(original_text))
 
-        if len(clean_text) < self.min_length:
+        # Mot isolé (« of ») : déjà admis par _too_short malgré sa longueur
+        if len(clean_text) < self.min_length and not (clean_text.isalpha() and leading + trailing):
             return None
 
         # ÉTAPE 2: Extraire les suffixes communs
         base_text, suffix = extract_suffix(clean_text)
 
         if suffix:
+            # Les espaces qui suivent le suffixe en font partie : « X - » suivi d'une valeur
+            # doit garder l'espace après le tiret (extract_spacing les a déjà retirés du texte)
+            suffix += ' ' * trailing
             trailing = 0
 
         # Vérifier si ce TEXTE DE BASE a déjà une clé assignée
@@ -929,6 +973,7 @@ class LocalizableStringExtractor:
                      if f.name not in self.exclude_files]
         self._reserve_existing_keys(lua_files)
         self.functions = FunctionIndex.from_plugin(self.plugin_path, self.exclude_files)
+        self.values = ValueIndex(self.functions)
 
         for lua_file in lua_files:
             self.extract_from_file(str(lua_file))

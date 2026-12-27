@@ -762,8 +762,8 @@ msgid "Préparer le plugin"
 msgstr "Prepare the plugin"
 
 #: gui/actions.py:134 gui/actions.py:171 gui/api.py:54
-msgid "Ce plugin est déjà préparé : utilisez Mettre à jour"
-msgstr "This plugin is already prepared: use Update"
+msgid "Ce plugin est déjà préparé"
+msgstr "This plugin is already prepared"
 
 #: gui/actions.py:137
 #, python-brace-format
@@ -7304,6 +7304,26 @@ msgstr "argument of {fn}: log only ({where})"
 #: tools/extractor/report.py
 msgid "argument de {fn} : comparaison seulement ({where})"
 msgstr "argument of {fn}: comparison only ({where})"
+
+#: tools/extractor/report.py
+msgid "{fn} : texte recherché par le code ({where}), le traduire casserait la recherche"
+msgstr "{fn}: text searched for by the code ({where}), translating it would break the search"
+
+#: tools/extractor/report.py
+msgid "variable {fn} : journal seulement ({where})"
+msgstr "variable {fn}: log only ({where})"
+
+#: tools/extractor/report.py
+msgid "{fn} : comparé mot pour mot par le code ({where})"
+msgstr "{fn}: compared word for word by the code ({where})"
+
+#: gui/api.py
+msgid "rangé dans un champ ({where}) : affichage non prouvé"
+msgstr "stored in a field ({where}): display not proven"
+
+#: gui/api.py
+msgid "fonction de Lua : à décider texte par texte"
+msgstr "Lua function: decide text by text"
 
 #: tools/extractor/report.py
 msgid "argument de {fn} : inutilisé ({where})"

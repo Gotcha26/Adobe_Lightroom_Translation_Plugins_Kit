@@ -46,6 +46,7 @@ def _decision_dict(text: str, file: Optional[str]) -> Dict[str, str]:
 def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
     """Textes à vérifier et décisions prises, d'après une extraction en mémoire."""
     from core.defaults import DEFAULT_PREFIX
+    from tools.extractor.auto_ignore import is_generic_owner
     from tools.extractor.engine import LocalizableStringExtractor
 
     extractor = LocalizableStringExtractor(
@@ -77,6 +78,8 @@ def compute_review(plugin: str, config: Any) -> Dict[str, Any]:
         caller = group["items"][0]["file"] if group["items"] else None
         verdict = extractor.functions.verdict(group["name"], group["arg"], caller)
         group["defined"] = extractor.functions.defined(group["name"], caller)
+        # string.format, table.insert… : la page n'y propose pas de règle de groupe
+        group["generic"] = is_generic_owner(group["name"])
         group["usage"] = {"kind": verdict.kind, "why": verdict.why, "file": verdict.file, "line": verdict.line}
     translate = [_decision_dict(d.text, d.file) for d in rules.review_translate]
     ignore = [_decision_dict(d.text, d.file) for d in rules.review_ignore]

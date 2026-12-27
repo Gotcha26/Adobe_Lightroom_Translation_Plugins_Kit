@@ -78,3 +78,44 @@ def test_export_skips_auto_ignored(plugin_dir):
     assert '"Album created"' in text
     assert '"Busy now"' not in text and '"%.1f"' not in text
     assert "M.retry" not in text
+
+
+FAIL = '''local function fail(msg)
+    st.statusMsg = msg
+    log:info("sync - " .. msg)
+end
+fail("No album here")
+table.insert(lines, "Nothing to create")
+local mark = "Comments are off"
+if string.find(reply, mark, 1, true) then stop() end
+'''
+
+
+def test_stored_argument_is_not_shown_and_lua_functions_are_generic(plugin_dir):
+    _write(plugin_dir, {"A.lua": FAIL})
+    result = compute_review(plugin_dir, {})
+    groups = {g["name"]: g for g in result["functions"]}
+    assert (groups["fail"]["usage"]["kind"], groups["fail"]["usage"]["why"]) == ("unknown", "stored")
+    assert groups["fail"]["generic"] is False
+    assert groups["table.insert"]["generic"] is True
+    assert _entry(result, "Comments are off")["reason"] == {
+        "kind": "search", "function": "mark", "file": "A.lua", "line": 8}
+
+
+def test_export_has_no_function_block_for_lua_functions(plugin_dir):
+    _write(plugin_dir, {"A.lua": FAIL})
+    result = write_review_export(plugin_dir, compute_review(plugin_dir, {}), 0)
+    with open(os.path.join(result["dir"], result["files"][0]), encoding="utf-8") as f:
+        text = f.read()
+    assert "### F1 fail arg 0" in text
+    assert "table.insert arg" not in text
+    assert 'TEXT: "Nothing to create"' in text
+
+
+def test_every_auto_reason_has_a_label():
+    from gui.api import UI_STRINGS
+    from tools.extractor.report import ReportGenerator
+    for kind in ("log", "compare", "unused", "search", "var_log", "var_compare"):
+        assert "review.reason." + kind in UI_STRINGS
+        text = ReportGenerator.auto_reason_text({"kind": kind, "function": "f", "file": "A.lua", "line": 3})
+        assert "A.lua:3" in text and text != "f"

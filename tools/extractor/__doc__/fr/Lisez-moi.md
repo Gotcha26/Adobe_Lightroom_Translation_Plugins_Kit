@@ -491,6 +491,7 @@ title = LOC "$$$/App/Title=Title"  -- ✗ Déjà localisé
 
 -- Chaînes trop courtes
 x = "OK"                         -- ✗ Ignoré si min_length > 2
+x = n .. " of " .. total         -- ✓ Gardé : mot isolé entre deux valeurs, avec ses espaces
 
 -- Identifiants techniques
 color = "red"                    -- ✗ Ignoré (snake_case, minuscules)
@@ -620,7 +621,7 @@ flowchart TD
     style Sortie fill:#4CAF50,color:#fff
 ```
 
-> Quand un suffixe est détecté, les `trailing_spaces` sont remis à 0 car le suffixe inclut généralement l'espace de séparation.
+> Quand un suffixe est détecté, les `trailing_spaces` sont remis à 0 car les espaces qui suivent sont gardés dans le suffixe (`"Serveur - "` → `" - "`).
 
 #### Étape 2 : Génération de la clé LOC
 

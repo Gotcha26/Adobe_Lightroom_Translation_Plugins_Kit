@@ -326,7 +326,11 @@ pre.rv-code {
   padding: 6px 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; line-height: 1.5; tab-size: 4;
 }
 .rv-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.rv-actions.inline { display: inline-flex; margin: 0 0 0 12px; vertical-align: middle; }
+/* En-tête de groupe : libellé à gauche, boutons de règle alignés à droite */
+.rv-group-line { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+/* Un libellé long se replie sur lui-même ; les boutons ne passent dessous que sur une fenêtre étroite */
+.rv-group-line > span:first-child { flex: 1 1 240px; }
+.rv-actions.inline { margin-left: auto; }
 .rv-panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 16px; margin-bottom: 12px; }
 .rv-panel .actions { margin-top: 8px; }
 .rv-ai-result:empty { display: none; }
