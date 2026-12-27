@@ -821,6 +821,9 @@ class LocalizableStringExtractor:
         base_text, suffix = extract_suffix(clean_text)
 
         if suffix:
+            # Les espaces qui suivent le suffixe en font partie : « X - » suivi d'une valeur
+            # doit garder l'espace après le tiret (extract_spacing les a déjà retirés du texte)
+            suffix += ' ' * trailing
             trailing = 0
 
         # Vérifier si ce TEXTE DE BASE a déjà une clé assignée

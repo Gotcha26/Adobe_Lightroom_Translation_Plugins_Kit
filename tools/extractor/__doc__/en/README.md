@@ -620,7 +620,7 @@ flowchart TD
     style Output fill:#4CAF50,color:#fff
 ```
 
-> When a suffix is detected, `trailing_spaces` are reset to 0 because the suffix typically includes the separating space.
+> When a suffix is detected, `trailing_spaces` are reset to 0 because the spaces that follow are kept in the suffix (`"Server - "` → `" - "`).
 
 #### Stage 2: LOC Key Generation
 

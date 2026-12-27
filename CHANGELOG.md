@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GUI: on the sorting page, the "Always / Never translate" buttons are aligned on the right; the Prepare tile only says that the plugin is already prepared
 
 ### Fixed
+- Extractor: the space after a final dash or ellipsis is kept: `"Server unreachable - " .. name` became `LOC "…=Server unreachable" .. " -" .. name`, which glued the value to the dash. Plugins already prepared are not repaired: look for `" -" ..` in the code
 - Extractor: a parameter concatenated without a space (`"Error: "..msg`) was not seen as used, and a displayed text could be auto-ignored as "unused"
 
 ## [1.3.0] - 2026-12-18

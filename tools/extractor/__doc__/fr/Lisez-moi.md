@@ -620,7 +620,7 @@ flowchart TD
     style Sortie fill:#4CAF50,color:#fff
 ```
 
-> Quand un suffixe est détecté, les `trailing_spaces` sont remis à 0 car le suffixe inclut généralement l'espace de séparation.
+> Quand un suffixe est détecté, les `trailing_spaces` sont remis à 0 car les espaces qui suivent sont gardés dans le suffixe (`"Serveur - "` → `" - "`).
 
 #### Étape 2 : Génération de la clé LOC
 
