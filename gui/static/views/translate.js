@@ -711,7 +711,10 @@ export function renderTranslate(ctx, params) {
       label: t("result.undo"),
       run: () => leaveTo(() => ctx.navigate("action", { name: "restore", params: { backup_dir: updated.backup_dir } })),
     };
-    setMessage(fmt(t("tr.updated"), { n: updated.added }), "ok", updated.backup_dir && undoUpdate);
+    // La liste montre tout ce qui reste à faire : dire combien de textes attendaient déjà
+    const older = counts().todo - updated.added;
+    setMessage(fmt(t(older > 0 ? "tr.updated.more" : "tr.updated"), { n: updated.added, m: older }), "ok",
+      updated.backup_dir && undoUpdate);
   });
   return root;
 }

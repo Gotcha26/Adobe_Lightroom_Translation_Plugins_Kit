@@ -150,6 +150,8 @@ UI_STRINGS = {
     "path.express.note": N_("{n} nouveau(x) texte(s) à faire entrer dans le plugin "
                             "({m} fichier(s) Lua modifié(s), sauvegarde automatique)."),
     "tr.updated": N_("Plugin mis à jour : {n} nouveau(x) texte(s) à traduire ci-dessous."),
+    "tr.updated.more": N_("Plugin mis à jour : {n} nouveau(x) texte(s) à traduire ci-dessous, "
+                          "en plus des {m} qui attendaient déjà."),
     "path.tool": N_("Outil avancé — hors parcours"),
     "path.out_of_steps": N_("Hors parcours — quand vous voulez"),
     "path.next.prepare": N_("Ensuite : trier les textes incertains (étape 2)."),

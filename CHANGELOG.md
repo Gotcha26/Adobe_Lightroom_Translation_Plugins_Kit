@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GUI: a warning when the plugin has already been prepared but its translation files are missing, with the name of the current Git branch: sorting or preparing on the wrong branch would mean starting over
 
 ### Changed
+- Extractor: a function name followed by a dash at the head of a message (`"PiwigoAPI.getInfos - " .. reason`) is no longer extracted: there is nothing to translate in it
 - Extractor: a short word between two values (`n .. " of " .. total`, `size .. " MB"`) is no longer dropped silently by the minimal length: it is extracted in the recognised contexts and listed to review elsewhere. Values without a space (`"rb"`, `"ok"`) and single letters (`" x "`) are still ignored
 - Extractor and GUI: an argument stored in a status field (`callStatus.statusMsg = msg`) is no longer presented as "shown"; the page says "display not proven"
 - GUI: no "Always / Never translate" button on the functions of the Lua library (`string.format`, `table.insert`…), which receive both messages and technical values

@@ -7506,6 +7506,10 @@ msgid "{n} nouveau(x) texte(s) à faire entrer dans le plugin ({m} fichier(s) Lu
 msgstr "{n} new text(s) to bring into the plugin ({m} Lua file(s) modified, automatic backup)."
 
 #: gui/api.py
+msgid "Plugin mis à jour : {n} nouveau(x) texte(s) à traduire ci-dessous, en plus des {m} qui attendaient déjà."
+msgstr "Plugin updated: {n} new text(s) to translate below, on top of the {m} that were already waiting."
+
+#: gui/api.py
 msgid "Plugin mis à jour : {n} nouveau(x) texte(s) à traduire ci-dessous."
 msgstr "Plugin updated: {n} new text(s) to translate below."
 

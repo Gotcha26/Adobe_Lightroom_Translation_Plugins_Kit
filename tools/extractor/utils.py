@@ -768,6 +768,10 @@ def is_in_technical_context(line: str, rules: PluginRules | None = None) -> bool
 _LOWERCASE_WORD = re.compile(r'^[a-z]+$')
 
 
+# Nom de fonction ou de méthode suivi d'un tiret, en tête d'un message (« PiwigoAPI.getInfos - »)
+_CODE_NAME_PREFIX = re.compile(r'^(?:[A-Za-z_]\w*(?:[.:][A-Za-z_]\w*)+|[a-z]+[A-Z]\w*) -$')
+
+
 def is_technical_string(text: str, line_context: str | None = None,
                         rules: PluginRules | None = None) -> bool:
     """
@@ -794,6 +798,10 @@ def is_technical_string(text: str, line_context: str | None = None,
     # concaténé, pas un identifiant, qui n'a jamais d'espace autour (#51)
     if text != text_original and _LOWERCASE_WORD.match(text_original):
         return False
+
+    # Seul, ce nom serait déjà écarté : le tiret qui le sépare de la suite n'en fait pas un texte
+    if _CODE_NAME_PREFIX.match(text_original):
+        return True
 
     # Patterns techniques
     for pattern in rules.technical_patterns:
