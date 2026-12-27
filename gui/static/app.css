@@ -110,7 +110,7 @@ h2 { font-size: 1.15rem; margin: 0; }
 /* Tuiles */
 /* En-tête commun des écrans : retour, parcours des quatre étapes, place, titre, suite */
 .page-head { display: grid; gap: 6px; margin-bottom: 24px; }
-.page-head p { margin: 0; max-width: 80ch; }
+.page-head p { margin: 0; }
 .page-head-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .page-place { margin-top: 6px !important; color: var(--accent); font-size: 0.85rem; font-weight: 600; }
 .page-next { font-size: 0.92rem; }
